@@ -1,0 +1,7 @@
+# Secrets and key material
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
