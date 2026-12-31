@@ -44,6 +44,8 @@ export type ClipCandidatesViewProps = {
 	tab: ClipCandidateStatus;
 	/** A message about the last change, such as a refused time or a failed request. */
 	notice: string | null;
+	/** A refused time, shown at the time field of its candidate. */
+	rangeError: { candidateId: string; message: string } | null;
 	isBusy: boolean;
 	sourceMediaListPath: string;
 	onRetry: () => void;
@@ -107,6 +109,7 @@ function TranscriptPanel({
 function ClipCandidatesTable({
 	candidates,
 	tab,
+	rangeError,
 	isBusy,
 	onDecide,
 	onReviseRange,
@@ -116,6 +119,7 @@ function ClipCandidatesTable({
 }: {
 	candidates: ReadonlyArray<ClipCandidate>;
 	tab: ClipCandidateStatus;
+	rangeError: ClipCandidatesViewProps["rangeError"];
 	isBusy: boolean;
 	onDecide: ClipCandidatesViewProps["onDecide"];
 	onReviseRange: ClipCandidatesViewProps["onReviseRange"];
@@ -140,6 +144,9 @@ function ClipCandidatesTable({
 					startSeconds={candidate.startSeconds}
 					endSeconds={candidate.endSeconds}
 					disabled={isBusy}
+					error={
+						rangeError?.candidateId === candidate.id ? rangeError.message : null
+					}
 					onCommit={(text) => onReviseRange(candidate.id, text)}
 				/>
 			),
@@ -239,6 +246,7 @@ export function ClipCandidatesView({
 	transcript,
 	tab,
 	notice,
+	rangeError,
 	isBusy,
 	sourceMediaListPath,
 	onRetry,
@@ -313,6 +321,7 @@ export function ClipCandidatesView({
 			<ClipCandidatesTable
 				candidates={filterClipCandidatesByStatus(items, tab)}
 				tab={tab}
+				rangeError={rangeError}
 				isBusy={isBusy}
 				onDecide={onDecide}
 				onReviseRange={onReviseRange}

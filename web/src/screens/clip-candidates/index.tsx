@@ -33,6 +33,10 @@ export function ClipCandidatesScreen({
 	const changes = useClipCandidateChanges(tenantId, sourceMediaId);
 	const [tab, setTab] = useState<ClipCandidateStatus>("proposed");
 	const [notice, setNotice] = useState<string | null>(null);
+	const [rangeError, setRangeError] = useState<{
+		candidateId: string;
+		message: string;
+	} | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 	const [playback, setPlayback] = useState<PlaybackRequest | null>(null);
 	const wasProcessing = useRef(false);
@@ -72,9 +76,10 @@ export function ClipCandidatesScreen({
 			candidates.state.data.sourceMedia.durationSeconds,
 		);
 		if (!parsed.ok) {
-			setNotice(parsed.message);
+			setRangeError({ candidateId: clipCandidateId, message: parsed.message });
 			return;
 		}
+		setRangeError(null);
 		runChange(
 			() => changes.reviseCandidateRange(clipCandidateId, parsed.range),
 			"時刻を保存できませんでした。",
@@ -91,6 +96,7 @@ export function ClipCandidatesScreen({
 			}
 			tab={tab}
 			notice={notice}
+			rangeError={rangeError}
 			isBusy={isBusy}
 			sourceMediaListPath={routePaths.tenantSection(tenantId, "source-media")}
 			onRetry={candidates.reload}
