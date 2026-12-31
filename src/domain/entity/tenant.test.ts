@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createTenant, type TenantInput } from "./tenant";
+import {
+	createTenant,
+	maximumSourceMediaRetentionDays,
+	type TenantInput,
+} from "./tenant";
 
 const base: TenantInput = {
 	id: "tenant-1",
@@ -28,6 +32,22 @@ const cases: readonly {
 		name: "fractional retention days",
 		input: { ...base, sourceMediaRetentionDays: 1.5 },
 		expectedReason: "retention_days_not_positive_integer",
+	},
+	{
+		name: "retention days at the maximum",
+		input: {
+			...base,
+			sourceMediaRetentionDays: maximumSourceMediaRetentionDays,
+		},
+		expectedReason: null,
+	},
+	{
+		name: "retention days above the maximum",
+		input: {
+			...base,
+			sourceMediaRetentionDays: maximumSourceMediaRetentionDays + 1,
+		},
+		expectedReason: "retention_days_too_large",
 	},
 ];
 

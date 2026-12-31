@@ -3,6 +3,8 @@ import { parseUtcTimestamp, type Timestamp } from "./timestamp";
 
 export type TenantStatus = "active" | "suspended";
 
+export const maximumSourceMediaRetentionDays = 3650;
+
 export type Tenant = {
 	id: string;
 	name: string;
@@ -16,6 +18,7 @@ export type TenantInput = Omit<Tenant, "status">;
 export type TenantError =
 	| { reason: "name_empty" }
 	| { reason: "retention_days_not_positive_integer" }
+	| { reason: "retention_days_too_large" }
 	| { reason: "created_at_not_utc" };
 
 export const createTenant = (
@@ -29,6 +32,9 @@ export const createTenant = (
 		input.sourceMediaRetentionDays < 1
 	) {
 		return fail({ reason: "retention_days_not_positive_integer" });
+	}
+	if (input.sourceMediaRetentionDays > maximumSourceMediaRetentionDays) {
+		return fail({ reason: "retention_days_too_large" });
 	}
 	if (!parseUtcTimestamp(input.createdAt).ok) {
 		return fail({ reason: "created_at_not_utc" });
