@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createStyleGuideRule } from "./createStyleGuideRule";
 import type { PermissionActor } from "../../entity/permissionDecision";
 const actor: PermissionActor = {
+	isSuperAdmin: false,
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
 	tenantUserStatus: "active",
