@@ -16,7 +16,7 @@ const actor: PermissionActor = {
 		{
 			roleKind: "custom",
 			permissionCode: "media",
-			operations: ["delete", "view"],
+			operations: ["delete", "register"],
 			visibleScope: "tenant",
 			roleOrganizationIds: [],
 		},
