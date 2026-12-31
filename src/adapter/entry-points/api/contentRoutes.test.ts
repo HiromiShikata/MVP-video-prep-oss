@@ -395,7 +395,12 @@ describe("contentRoutes", () => {
 				member,
 				env,
 			);
-			expect((await list.json()) as { total: number }).toEqual({ total: 0 });
+			expect(
+				(await list.json()) as { items: unknown[]; total: number },
+			).toEqual({
+				items: [],
+				total: 0,
+			});
 			expect(
 				(
 					await request(

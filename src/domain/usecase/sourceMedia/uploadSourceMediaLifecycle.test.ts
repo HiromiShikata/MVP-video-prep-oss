@@ -92,7 +92,7 @@ describe("source media upload lifecycle", () => {
 		expect((await startSourceMediaUpload(deps, input)).ok).toBe(true);
 		expect(await startSourceMediaUpload(deps, input)).toEqual({
 			ok: false,
-			error: { reason: "invalid_input", detail: "upload already started" },
+			error: { reason: "upload_already_started" },
 		});
 		expect(
 			(
