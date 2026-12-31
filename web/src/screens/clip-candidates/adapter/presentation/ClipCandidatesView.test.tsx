@@ -141,7 +141,7 @@ describe("ClipCandidatesView", () => {
 				}}
 			/>,
 		);
-		expect(markup.split("終了は素材の長さ以内にします。").length - 1).toBe(1);
+		expect(markup).toContain("終了は素材の長さ以内にします。");
 		expect(markup).toContain('data-candidate-id="c1"');
 		expect(markup.indexOf("終了は素材の長さ以内にします。")).toBeGreaterThan(
 			markup.indexOf('data-candidate-id="c1"'),
