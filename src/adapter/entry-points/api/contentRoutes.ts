@@ -58,13 +58,15 @@ const parseStyleGuideRuleBody = (value: unknown): StyleGuideRuleBody | null => {
 
 const parseSourceMediaBody = (value: unknown): SourceMediaBody | null => {
 	if (!isRecord(value)) return null;
+	if ("rightsConfirmed" in value && typeof value.rightsConfirmed !== "boolean")
+		return null;
 	return typeof value.name === "string" &&
 		typeof value.durationSeconds === "number" &&
-		typeof value.rightsConfirmed === "boolean"
+		Number.isFinite(value.durationSeconds)
 		? {
 				name: value.name,
 				durationSeconds: value.durationSeconds,
-				rightsConfirmed: value.rightsConfirmed,
+				rightsConfirmed: value.rightsConfirmed === true,
 			}
 		: null;
 };
@@ -270,7 +272,13 @@ contentRoutes.post(
 	},
 );
 contentRoutes.post("/source-media", async (c) => {
-	const b = parseSourceMediaBody(await c.req.json<unknown>());
+	let body: unknown;
+	try {
+		body = await c.req.json<unknown>();
+	} catch {
+		return c.json({ error: "invalid_input", detail: "source_media" }, 400);
+	}
+	const b = parseSourceMediaBody(body);
 	if (!b)
 		return c.json({ error: "invalid_input", detail: "source_media" }, 400);
 	return result(

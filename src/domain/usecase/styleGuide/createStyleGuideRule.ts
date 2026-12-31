@@ -4,6 +4,21 @@ import { allowed } from "../helpers";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { StyleRuleValue } from "../../entity/styleGuideRule";
+
+const isStyleRuleValue = (value: unknown): value is StyleRuleValue => {
+	if (typeof value !== "object" || value === null || !("itemCode" in value))
+		return false;
+	if (value.itemCode === "duration")
+		return "targetSeconds" in value && typeof value.targetSeconds === "number";
+	if (value.itemCode === "subtitle_position")
+		return "position" in value && typeof value.position === "string";
+	return (
+		value.itemCode === "subtitle_chars_per_line" &&
+		"maxCharsPerLine" in value &&
+		typeof value.maxCharsPerLine === "number"
+	);
+};
 export const createStyleGuideRule = async (
 	d: {
 		styleGuides: Pick<StyleGuideRepository, "findById" | "saveRule">;
@@ -15,13 +30,15 @@ export const createStyleGuideRule = async (
 		styleGuideId: string;
 		ruleId: string;
 		status: "draft" | "confirmed";
-		value: any;
+		value: unknown;
 	},
 ) => {
 	if (!(await allowed(i.actor, i.tenantId, "style_guide", "edit", d.grants)))
 		return fail({ reason: "forbidden" as const });
 	if (!(await d.styleGuides.findById(i.tenantId, i.styleGuideId)))
 		return fail({ reason: "not_found" as const });
+	if (!isStyleRuleValue(i.value))
+		return fail({ reason: "invalid_input" as const, detail: "rule_value" });
 	const v = validateStyleRuleValue(i.value);
 	if (!v.ok)
 		return fail({ reason: "invalid_input" as const, detail: v.error.reason });
