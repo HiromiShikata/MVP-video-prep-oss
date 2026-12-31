@@ -72,6 +72,8 @@ export const failureResponse = (c: Context, reason: string) => {
 		c,
 		mapped.status,
 		mapped.code,
-		mapped.code === "validation_failed" ? { reason } : {},
+		mapped.code === "validation_failed" || reason === "role_target_not_found"
+			? { reason }
+			: {},
 	);
 };
