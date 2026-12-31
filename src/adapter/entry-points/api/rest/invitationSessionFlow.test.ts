@@ -95,10 +95,12 @@ describe("invitation acceptance then session", () => {
 				token,
 				name: "Example Owner",
 				password: "owner-password",
-				displayLanguage: "en",
 			},
 		});
 		expect(accepted.status).toBe(201);
+		expect(await accepted.clone().json()).toMatchObject({
+			user: { email: ownerEmail, displayLanguage: "ja" },
+		});
 		const ownerCookie = cookieOf(accepted);
 		expect(ownerCookie).not.toBe("");
 

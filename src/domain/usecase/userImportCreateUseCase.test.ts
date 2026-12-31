@@ -187,8 +187,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\ninvalid,User,en,Org A\n",
+			csvText: "email,name,organizationName\ninvalid,User,Org A\n",
 		});
 		expect(result).toEqual({
 			ok: false,
@@ -220,8 +219,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+			csvText: "email,name,organizationName\nnew@example.com,New,Org A\n",
 			dryRun: true,
 		});
 		expect(result).toEqual({ ok: true, value: { rowCount: 1 } });
@@ -259,8 +257,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\nexisting@example.com,User,en,Org A\n",
+			csvText: "email,name,organizationName\nexisting@example.com,User,Org A\n",
 		});
 		expect(result).toEqual({
 			ok: false,
@@ -278,14 +275,20 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+			csvText: "email,name,organizationName\nnew@example.com,New,Org A\n",
 		});
 		expect(result.ok).toBe(true);
 		expect(setupValue.imports.calls).toHaveLength(1);
 		expect(setupValue.imports.calls[0]).toMatchObject({
 			kind: "users",
-			users: [{ email: "new@example.com", passwordHash: null }],
+			users: [
+				{
+					email: "new@example.com",
+					name: "New",
+					displayLanguage: "ja",
+					passwordHash: null,
+				},
+			],
 			invitations: [
 				{
 					invitation: { email: "new@example.com" },
@@ -312,8 +315,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId,
-			csvText:
-				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+			csvText: "email,name,organizationName\nnew@example.com,New,Org A\n",
 		});
 		expect(result).toEqual({ ok: false, error: { reason } });
 		expect(imports.calls).toHaveLength(0);
@@ -332,8 +334,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+			csvText: "email,name,organizationName\nnew@example.com,New,Org A\n",
 		});
 		expect(result).toEqual({
 			ok: false,
