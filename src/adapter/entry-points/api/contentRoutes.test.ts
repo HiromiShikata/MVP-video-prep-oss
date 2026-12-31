@@ -1,7 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { Hono } from "hono";
 import { getPlatformProxy } from "wrangler";
-import { readFileSync } from "node:fs";
+import {
+	applyMigrations,
+	emptyLocalEnv,
+} from "../../repository/d1/testDatabase";
 import { createContentRoutes } from "./contentRoutes";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
 import { D1StyleGuideRepository } from "../../repository/d1/D1StyleGuideRepository";
@@ -15,6 +26,30 @@ import type { TranscriptSegment } from "../../../domain/entity/sourceMediaTransc
 import type { ExternalServiceError } from "../../../domain/usecase/adapter-interface/external/ExternalServiceError";
 
 vi.setConfig({ testTimeout: 30_000 });
+
+type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
+let platform: Platform | undefined;
+
+// One runtime serves the whole file: started and given its schema once, then emptied before each test.
+beforeAll(async () => {
+	platform = await getPlatformProxy({
+		persist: false,
+		remoteBindings: false,
+	});
+	await createSchema(toEnv(platform.env as Record<string, unknown>).DB);
+});
+
+afterAll(async () => {
+	await platform?.dispose();
+});
+
+const platformEnv = async () => {
+	if (platform === undefined) throw new Error("Platform was not started");
+	const bindings = platform.env as Record<string, unknown>;
+	await emptyLocalEnv(bindings);
+	await seedTenants(toEnv(bindings).DB);
+	return { env: bindings, dispose: async () => undefined };
+};
 const toEnv = (env: Record<string, unknown>): Env => {
 	if (typeof env.DB !== "object" || env.DB === null)
 		throw new Error("Missing DB binding");
@@ -28,24 +63,33 @@ const toEnv = (env: Record<string, unknown>): Env => {
 		AI: env.AI as Ai,
 	};
 };
-const applyDatabaseSetup = async (db: D1Database) => {
-	const migration = readFileSync(
-		new URL(
-			"../../../../migrations/0003_style_guides_and_source_media.sql",
-			import.meta.url,
-		),
-		"utf8",
-	);
-	for (const statement of migration
-		.split(";")
-		.map((value) => value.trim())
-		.filter(Boolean))
-		await db.prepare(statement).run();
+const createTenantsTable = async (db: D1Database) => {
 	await db
 		.prepare(
 			"CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, source_media_retention_days INTEGER NOT NULL, created_at TEXT NOT NULL)",
 		)
 		.run();
+};
+const createSchema = async (db: D1Database) => {
+	await applyMigrations(db, ["0003_style_guides_and_source_media.sql"]);
+	await createTenantsTable(db);
+	await db
+		.prepare(
+			"CREATE TABLE organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL)",
+		)
+		.run();
+	await db
+		.prepare(
+			"CREATE TABLE tenant_users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL)",
+		)
+		.run();
+	await db
+		.prepare(
+			"CREATE TABLE tenant_user_organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, tenant_user_id TEXT NOT NULL, organization_id TEXT NOT NULL)",
+		)
+		.run();
+};
+const seedTenants = async (db: D1Database) => {
 	await db
 		.prepare(
 			"INSERT INTO tenants (id, name, status, source_media_retention_days, created_at) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)",
@@ -61,21 +105,6 @@ const applyDatabaseSetup = async (db: D1Database) => {
 			"active",
 			30,
 			"2026-01-01T00:00:00Z",
-		)
-		.run();
-	await db
-		.prepare(
-			"CREATE TABLE organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL)",
-		)
-		.run();
-	await db
-		.prepare(
-			"CREATE TABLE tenant_users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL)",
-		)
-		.run();
-	await db
-		.prepare(
-			"CREATE TABLE tenant_user_organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, tenant_user_id TEXT NOT NULL, organization_id TEXT NOT NULL)",
 		)
 		.run();
 };
@@ -212,13 +241,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("returns list envelopes and style guide state transitions", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["create", "view", "edit"]);
 			const created = await request(
 				"/api/tenants/tenant-a/style-guides",
@@ -285,13 +310,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("fails the list when a rules read fails", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["create", "view", "edit"]);
 			const created = await request(
 				"/api/tenants/tenant-a/style-guides",
@@ -327,13 +348,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("uses error envelopes for forbidden, cross-tenant, and unconfirmed rights", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const forbidden = await request(
 				"/api/tenants/tenant-a/style-guides",
 				{},
@@ -386,13 +403,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("returns 500 and stores nothing when tenant lookup fails", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			await env.DB.prepare("DROP TABLE tenants").run();
 			const response = await request(
 				"/api/tenants/tenant-a/source-media",
@@ -426,17 +439,14 @@ describe("contentRoutes", () => {
 					.objects,
 			).toHaveLength(0);
 		} finally {
+			await createTenantsTable(env.DB);
 			await dispose();
 		}
 	});
 	it("covers reference video multipart playback, ranges, and own scope", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const currentActor = actor([
 				"create",
 				"view",
@@ -610,13 +620,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("streams completed source media with full-response headers", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["view", "register", "delete"]);
 			const registered = await request(
 				"/api/tenants/tenant-a/source-media",
@@ -685,13 +691,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("accepts the content type allow list and uses it for playback", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["view", "register"]);
 			for (const [contentType, bytes] of [
 				["video/webm", [1, 2]] as const,
@@ -813,13 +815,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("guards draft analysis, records AI calls, and is idempotent", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["create", "view", "edit", "register"]);
 			const guideResponse = await request(
 				"/api/tenants/tenant-a/style-guides",
@@ -942,13 +940,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("returns service_failed without calling AI when ports are absent", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["create", "view", "edit", "register"]);
 			const guideResponse = await request(
 				"/api/tenants/tenant-a/style-guides",
@@ -992,13 +986,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("keeps list visibility identical to item visibility for every content list", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			const tenantActor = actor([
 				"create",
 				"view",
@@ -1167,13 +1157,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("scopes style guides by the creator membership for item and mixed-list reads", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			await env.DB.batch([
 				env.DB.prepare(
 					"INSERT INTO organizations (id, tenant_id, name, status) VALUES (?, ?, ?, ?), (?, ?, ?, ?)",
@@ -1282,13 +1268,9 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("scopes source media by the registrant membership for item and mixed-list reads", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyDatabaseSetup(env.DB);
 			await env.DB.batch([
 				env.DB.prepare(
 					"INSERT INTO organizations (id, tenant_id, name, status) VALUES (?, ?, ?, ?), (?, ?, ?, ?)",
