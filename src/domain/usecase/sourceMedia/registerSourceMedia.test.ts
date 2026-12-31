@@ -60,6 +60,7 @@ describe("registerSourceMedia", () => {
 			sourceMediaId: "media-a",
 			name: "Example Recording",
 			durationSeconds: 120,
+			contentType: "video/mp4",
 			rightsConfirmed: true,
 			now: "2026-01-01T00:00:00Z",
 		});
@@ -85,6 +86,7 @@ describe("registerSourceMedia", () => {
 				sourceMediaId: "media-a",
 				name: "Example Recording",
 				durationSeconds: 120,
+				contentType: "video/mp4",
 				rightsConfirmed: true,
 				now: "2026-01-01T00:00:00Z",
 			}),
@@ -99,6 +101,7 @@ describe("registerSourceMedia", () => {
 			sourceMediaId: "media-a",
 			name: "Example Recording",
 			durationSeconds: 120,
+			contentType: "video/mp4",
 			rightsConfirmed: false,
 			now: "2026-01-01T00:00:00Z",
 		});
@@ -115,6 +118,7 @@ describe("registerSourceMedia", () => {
 			sourceMediaId: "media-a",
 			name: "Example Recording",
 			durationSeconds: 120,
+			contentType: "video/mp4",
 			rightsConfirmed: true,
 			now: "2026-01-01T00:00:00Z",
 		});
@@ -132,6 +136,7 @@ describe("registerSourceMedia permission boundaries", () => {
 			sourceMediaId: "media-a",
 			name: "Example Recording",
 			durationSeconds: 120,
+			contentType: "video/mp4",
 			rightsConfirmed: true,
 			now: "2026-01-01T00:00:00Z",
 		});

@@ -28,6 +28,7 @@ const media = {
 	name: "Example Recording",
 	fileKey: "tenants/tenant-a/source-media/media-a",
 	durationSeconds: 30,
+	contentType: "video/mp4",
 	processingState: { kind: "waiting" as const },
 	rightsConfirmedAt: "2026-01-01T00:00:00Z",
 	registeredByTenantUserId: "user-a",

@@ -1,11 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { getPlatformProxy } from "wrangler";
 import { readFileSync } from "node:fs";
-import { contentRoutes } from "./contentRoutes";
+import { createContentRoutes } from "./contentRoutes";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
 import type { Env } from "../../../worker/env";
 import type { PermissionActor } from "../../../domain/entity/permissionDecision";
+import type { ImageReader } from "../../../domain/usecase/adapter-interface/external/ImageReader";
+import type { TranscriptionService } from "../../../domain/usecase/adapter-interface/external/TranscriptionService";
+import type { ClipObservation } from "../../../domain/entity/clipCandidateCheck";
+import type { TranscriptSegment } from "../../../domain/entity/sourceMediaTranscript";
+import type { ExternalServiceError } from "../../../domain/usecase/adapter-interface/external/ExternalServiceError";
 
 vi.setConfig({ testTimeout: 30_000 });
 const toEnv = (env: Record<string, unknown>): Env => {
@@ -57,6 +62,30 @@ const applyDatabaseSetup = async (db: D1Database) => {
 		)
 		.run();
 };
+const observations: ClipObservation = {
+	durationSeconds: 30,
+	subtitlePosition: "bottom",
+	maxSubtitleCharsPerLine: null,
+};
+const segments: readonly TranscriptSegment[] = [
+	{ startMs: 0, endMs: 1000, text: "Example subtitle" },
+];
+const aiCalls = { image: 0, transcription: 0 };
+let aiFailure: ExternalServiceError | null = null;
+const imageReader: ImageReader = {
+	readObservation: async () => {
+		aiCalls.image += 1;
+		if (aiFailure) return { ok: false, error: aiFailure };
+		return { ok: true, value: observations };
+	},
+};
+const transcriptionService: TranscriptionService = {
+	transcribe: async () => {
+		aiCalls.transcription += 1;
+		if (aiFailure) return { ok: false, error: aiFailure };
+		return { ok: true, value: segments };
+	},
+};
 const app = new Hono<{
 	Bindings: Env;
 	Variables: { actor: PermissionActor | undefined };
@@ -66,7 +95,23 @@ app.use("/api/tenants/:tenantId/*", async (c, next) => {
 	c.set("actor", value ? (JSON.parse(value) as PermissionActor) : undefined);
 	await next();
 });
-app.route("/api/tenants/:tenantId", contentRoutes);
+app.route(
+	"/api/tenants/:tenantId",
+	createContentRoutes({ imageReader, transcriptionService }),
+);
+const noPortsApp = new Hono<{
+	Bindings: Env;
+	Variables: { actor: PermissionActor | undefined };
+}>();
+noPortsApp.use("/api/tenants/:tenantId/*", async (c, next) => {
+	const value = c.req.header("x-test-actor");
+	c.set("actor", value ? (JSON.parse(value) as PermissionActor) : undefined);
+	await next();
+});
+noPortsApp.route(
+	"/api/tenants/:tenantId",
+	createContentRoutes({ imageReader: null, transcriptionService: null }),
+);
 const actor = (
 	operations: readonly ("view" | "create" | "edit" | "register" | "delete")[],
 	options: {
@@ -108,8 +153,30 @@ const request = (
 		},
 		env,
 	);
+const requestWithoutPorts = (
+	path: string,
+	init: RequestInit,
+	currentActor: PermissionActor,
+	env: Env,
+) =>
+	noPortsApp.request(
+		path,
+		{
+			...init,
+			headers: {
+				...(init.headers ?? {}),
+				"x-test-actor": JSON.stringify(currentActor),
+			},
+		},
+		env,
+	);
 
 describe("contentRoutes", () => {
+	beforeEach(() => {
+		aiCalls.image = 0;
+		aiCalls.transcription = 0;
+		aiFailure = null;
+	});
 	it("returns the error envelope for every route without an actor", async () => {
 		const paths = [
 			"/api/tenants/tenant-a/style-guides",
@@ -233,6 +300,7 @@ describe("contentRoutes", () => {
 					body: JSON.stringify({
 						name: "Example Recording",
 						durationSeconds: 10,
+						contentType: "video/mp4",
 					}),
 					headers: { "content-type": "application/json" },
 				},
@@ -275,6 +343,7 @@ describe("contentRoutes", () => {
 					body: JSON.stringify({
 						name: "Example Recording",
 						durationSeconds: 10,
+						contentType: "video/mp4",
 						rightsConfirmed: true,
 					}),
 					headers: { "content-type": "application/json" },
@@ -332,7 +401,10 @@ describe("contentRoutes", () => {
 				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
 				{
 					method: "POST",
-					body: JSON.stringify({ durationSeconds: 42 }),
+					body: JSON.stringify({
+						durationSeconds: 42,
+						contentType: "video/mp4",
+					}),
 					headers: { "content-type": "application/json" },
 				},
 				currentActor,
@@ -495,6 +567,7 @@ describe("contentRoutes", () => {
 					body: JSON.stringify({
 						name: "Example Recording",
 						durationSeconds: 10,
+						contentType: "video/mp4",
 						rightsConfirmed: true,
 					}),
 					headers: { "content-type": "application/json" },
@@ -549,6 +622,313 @@ describe("contentRoutes", () => {
 			expect(Array.from(new Uint8Array(await full.arrayBuffer()))).toEqual(
 				Array.from(bytes),
 			);
+		} finally {
+			await dispose();
+		}
+	});
+	it("accepts the content type allow list and uses it for playback", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor(["view", "register"]);
+			for (const [contentType, bytes] of [
+				["video/webm", [1, 2]] as const,
+				["video/quicktime", [3, 4]] as const,
+			]) {
+				const registered = await request(
+					"/api/tenants/tenant-a/source-media",
+					{
+						method: "POST",
+						body: JSON.stringify({
+							name: "Example Recording",
+							durationSeconds: 10,
+							rightsConfirmed: true,
+							contentType,
+						}),
+						headers: { "content-type": "application/json" },
+					},
+					currentActor,
+					env,
+				);
+				expect(registered.status).toBe(201);
+				const media = (await registered.json()) as { id: string };
+				const base = `/api/tenants/tenant-a/source-media/${media.id}`;
+				expect(
+					(
+						await request(
+							`${base}/upload-parts`,
+							{ method: "POST" },
+							currentActor,
+							env,
+						)
+					).status,
+				).toBe(201);
+				expect(
+					(
+						await request(
+							`${base}/upload-parts/1`,
+							{
+								method: "PUT",
+								body: new Uint8Array(bytes),
+								headers: { "content-type": "application/octet-stream" },
+							},
+							currentActor,
+							env,
+						)
+					).status,
+				).toBe(200);
+				expect(
+					(
+						await request(
+							`${base}/upload-parts/complete`,
+							{ method: "POST" },
+							currentActor,
+							env,
+						)
+					).status,
+				).toBe(200);
+				const playback = await request(
+					`${base}/content`,
+					{},
+					currentActor,
+					env,
+				);
+				expect(playback.status).toBe(200);
+				expect(playback.headers.get("content-type")).toBe(contentType);
+			}
+			for (const contentType of [
+				"video/mp4",
+				"video/webm",
+				"video/quicktime",
+			] as const) {
+				const response = await request(
+					"/api/tenants/tenant-a/source-media",
+					{
+						method: "POST",
+						body: JSON.stringify({
+							name: "Example Recording",
+							durationSeconds: 10,
+							rightsConfirmed: true,
+							contentType,
+						}),
+						headers: { "content-type": "application/json" },
+					},
+					currentActor,
+					env,
+				);
+				expect(response.status).toBe(201);
+			}
+			for (const body of [
+				{
+					name: "Example Recording",
+					durationSeconds: 10,
+					rightsConfirmed: true,
+					contentType: "image/png",
+				},
+				{
+					name: "Example Recording",
+					durationSeconds: 10,
+					rightsConfirmed: true,
+				},
+			]) {
+				const response = await request(
+					"/api/tenants/tenant-a/source-media",
+					{
+						method: "POST",
+						body: JSON.stringify(body),
+						headers: { "content-type": "application/json" },
+					},
+					currentActor,
+					env,
+				);
+				expect(response.status).toBe(400);
+				expect(
+					((await response.json()) as { error: { code: string } }).error.code,
+				).toBe("invalid_input");
+			}
+		} finally {
+			await dispose();
+		}
+	});
+	it("guards draft analysis, records AI calls, and is idempotent", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor(["create", "view", "edit", "register"]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
+			await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/rules`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						status: "confirmed",
+						value: { itemCode: "duration", targetSeconds: 10 },
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const videoResponse = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						durationSeconds: 30,
+						contentType: "video/mp4",
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const video = (await videoResponse.json()) as { id: string };
+			const base = `/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos/${video.id}`;
+			await request(
+				`${base}/upload-parts`,
+				{ method: "POST" },
+				currentActor,
+				env,
+			);
+			const incomplete = await request(
+				`${base}/draft-rules`,
+				{ method: "POST" },
+				currentActor,
+				env,
+			);
+			expect(incomplete.status).toBe(409);
+			expect(aiCalls.transcription).toBe(0);
+			expect(aiCalls.image).toBe(0);
+			await request(
+				`${base}/upload-parts/1`,
+				{
+					method: "PUT",
+					body: new Uint8Array([1]),
+					headers: { "content-type": "application/octet-stream" },
+				},
+				currentActor,
+				env,
+			);
+			await request(
+				`${base}/upload-parts/complete`,
+				{ method: "POST" },
+				currentActor,
+				env,
+			);
+			const first = await request(
+				`${base}/draft-rules`,
+				{ method: "POST" },
+				currentActor,
+				env,
+			);
+			expect(first.status).toBe(200);
+			expect(await first.json()).toMatchObject({
+				total: 3,
+				items: expect.any(Array),
+			});
+			const second = await request(
+				`${base}/draft-rules`,
+				{ method: "POST" },
+				currentActor,
+				env,
+			);
+			expect(second.status).toBe(200);
+			expect(await second.json()).toMatchObject({ total: 3 });
+			expect(aiCalls.transcription).toBe(2);
+			expect(aiCalls.image).toBe(2);
+			const otherTenant = await request(
+				`/api/tenants/tenant-b/style-guides/${guide.id}/reference-videos/${video.id}/draft-rules`,
+				{ method: "POST" },
+				actor(["edit"]),
+				env,
+			);
+			expect(otherTenant.status).toBe(404);
+			aiFailure = { reason: "service_failed" };
+			const failed = await request(
+				`${base}/draft-rules`,
+				{ method: "POST" },
+				currentActor,
+				env,
+			);
+			expect(failed.status).toBe(502);
+			expect(
+				((await failed.json()) as { error: { code: string } }).error.code,
+			).toBe("service_failed");
+			const noPermission = await request(
+				`${base}/draft-rules`,
+				{ method: "POST" },
+				actor(["view"]),
+				env,
+			);
+			expect(noPermission.status).toBe(403);
+		} finally {
+			await dispose();
+		}
+	});
+	it("returns service_failed without calling AI when ports are absent", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor(["create", "view", "edit", "register"]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
+			const videoResponse = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						durationSeconds: 30,
+						contentType: "video/mp4",
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const video = (await videoResponse.json()) as { id: string };
+			const response = await requestWithoutPorts(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos/${video.id}/draft-rules`,
+				{ method: "POST" },
+				currentActor,
+				env,
+			);
+			expect(response.status).toBe(502);
+			expect(
+				((await response.json()) as { error: { code: string } }).error.code,
+			).toBe("service_failed");
+			expect(aiCalls.transcription).toBe(0);
+			expect(aiCalls.image).toBe(0);
 		} finally {
 			await dispose();
 		}
