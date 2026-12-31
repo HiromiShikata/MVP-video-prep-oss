@@ -140,7 +140,11 @@ const buildExportContent = async (
 			job.tenantId,
 			candidate.id,
 		);
-		return srtFor(stored?.lines ?? []);
+		const lines = stored?.lines ?? [];
+		if (lines.length === 0) {
+			return fail({ reason: "subtitle_lines_missing" });
+		}
+		return srtFor(lines);
 	}
 	const adopted = (
 		await deps.clipCandidates.findBySourceMedia(job.tenantId, job.sourceMediaId)
