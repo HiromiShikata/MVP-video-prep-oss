@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+	--font-sans: "Noto Sans JP", system-ui, sans-serif;
+	--color-primary: #143fea;
+	--color-primary-foreground: #ffffff;
+	--color-foreground: #101114;
+	--color-background: #ffffff;
+	--color-muted: #f1f3f7;
+	--color-muted-foreground: #4a5160;
+	--color-selected: #e9eeff;
+	--color-border: #dfe3ea;
+	--color-sidebar: #f7f8fa;
+	--color-success: #166534;
+	--color-success-background: #dcfce7;
+	--color-pending: #7a4b00;
+	--color-pending-background: #fff1cc;
+	--color-fix: #b45309;
+	--color-fix-foreground: #ffffff;
+	--color-danger: #b91c1c;
+	--color-danger-background: #fee2e2;
+	--radius-md: 8px;
+}
+
+@layer base {
+	body {
+		@apply bg-background font-sans text-foreground antialiased;
+		font-size: 14px;
+	}
+}

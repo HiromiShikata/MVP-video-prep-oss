@@ -1,0 +1,96 @@
+import { useState } from "react";
+import { ForbiddenState } from "../../components/ui/ForbiddenState";
+import { routePaths } from "../../routing/routes";
+import { canOperate, type SessionState } from "../../session/session";
+import {
+	csvColumnStatusesOf,
+	csvTemplateHrefOf,
+	type CsvImportKind,
+	type CsvImportResult,
+} from "./domain/csvImport";
+import { CsvImportView } from "./adapter/presentation/CsvImportView";
+import {
+	csvImportFailureOf,
+	registerCsvImport,
+} from "./adapter/repository/useCsvImport";
+
+export type UserImportScreenProps = {
+	tenantId: string;
+	kind: CsvImportKind;
+	session: SessionState;
+};
+
+/** Imports users (`users`) or organizations (`organizations`) from a CSV file. */
+export function UserImportScreen({
+	tenantId,
+	kind,
+	session,
+}: UserImportScreenProps) {
+	if (!canOperate(session, "user_invitation", "import")) {
+		return <ForbiddenState title="この取り込みを行う権限がありません" />;
+	}
+	return <ImportLoaded tenantId={tenantId} kind={kind} />;
+}
+
+function ImportLoaded({
+	tenantId,
+	kind,
+}: Omit<UserImportScreenProps, "session">) {
+	const [fileName, setFileName] = useState<string | null>(null);
+	const [csvText, setCsvText] = useState<string | null>(null);
+	const [result, setResult] = useState<CsvImportResult>({ status: "none" });
+	const [isBusy, setIsBusy] = useState(false);
+
+	const selectFile = (file: File) => {
+		setFileName(file.name);
+		setCsvText(null);
+		setResult({ status: "none" });
+		file.text().then(
+			(text) => setCsvText(text),
+			() =>
+				setResult({
+					status: "failed",
+					message: "ファイルを読めませんでした。別のファイルを選んでください。",
+				}),
+		);
+	};
+
+	const register = () => {
+		if (csvText === null) {
+			return;
+		}
+		setIsBusy(true);
+		registerCsvImport(tenantId, kind, csvText).then(
+			(response) => {
+				setIsBusy(false);
+				setResult({
+					status: "registered",
+					registeredCount: response.import.registeredCount,
+				});
+			},
+			(error: unknown) => {
+				setIsBusy(false);
+				setResult(csvImportFailureOf(error));
+			},
+		);
+	};
+
+	return (
+		<CsvImportView
+			kind={kind}
+			parentHref={
+				kind === "users"
+					? routePaths.tenantSection(tenantId, "users")
+					: routePaths.tenantSection(tenantId, "organizations")
+			}
+			templateHref={csvTemplateHrefOf(kind)}
+			fileName={fileName}
+			columnStatuses={csvColumnStatusesOf(kind, csvText)}
+			result={result}
+			canImport
+			isBusy={isBusy}
+			onSelectFile={selectFile}
+			onRegister={register}
+		/>
+	);
+}
