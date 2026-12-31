@@ -55,6 +55,7 @@ describe("stale processing rule", () => {
 		expect(expireStaleMedia(stale, now).processingState).toEqual({
 			kind: "failed",
 			reason: CLIP_STALE_REASON,
+			reasonCode: "stale",
 		});
 		const fresh = mediaFixture({
 			processingState: { kind: "processing", queuedAt: queuedAgo(1000) },
@@ -124,10 +125,12 @@ describe("stale processing through the use cases", () => {
 		expect(result.ok && result.value.processingState).toEqual({
 			kind: "failed",
 			reason: CLIP_STALE_REASON,
+			reasonCode: "stale",
 		});
 		expect(fakes.state.media.get(media.id)?.processingState).toEqual({
 			kind: "failed",
 			reason: CLIP_STALE_REASON,
+			reasonCode: "stale",
 		});
 	});
 

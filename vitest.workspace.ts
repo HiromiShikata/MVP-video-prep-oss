@@ -11,6 +11,7 @@ const workersRuntimeTests = [
 	"src/adapter/entry-points/api/rest/apiRoutes.test.ts",
 	"src/adapter/entry-points/api/rest/identityFlow.test.ts",
 	"src/adapter/entry-points/api/rest/invitationSessionFlow.test.ts",
+	"src/adapter/entry-points/api/rest/partBShapes.test.ts",
 	"src/adapter/entry-points/api/rest/tenantManagementRoutes.test.ts",
 	"src/adapter/external/queue/queueRoundTrip.test.ts",
 	"src/adapter/external/r2/R2FileStorage.test.ts",
