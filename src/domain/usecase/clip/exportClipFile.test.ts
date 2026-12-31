@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ClipExportJob } from "../../entity/clipExportJob";
-import { getExport, requestExport, runExport } from "./exportClipFile";
+import {
+	downloadExport,
+	getExport,
+	listExports,
+	requestExport,
+	runExport,
+} from "./exportClipFile";
 
 const actor = {
 	isSuperAdmin: false,
@@ -45,6 +51,8 @@ const dependencies = (
 	shouldFail = false,
 	options: {
 		candidates?: (typeof candidate)[];
+		medias?: (typeof media)[];
+		createdAt?: string;
 		subtitleLines?: Record<
 			string,
 			{ startMs: number; endMs: number; text: string }[]
@@ -54,17 +62,19 @@ const dependencies = (
 	const jobs = new Map<string, ClipExportJob>();
 	const files = new Map<string, Uint8Array>();
 	const candidates = options.candidates ?? [candidate];
+	const medias = options.medias ?? [media];
 	const subtitleLines = options.subtitleLines ?? {
 		[candidate.id]: [{ startMs: 0, endMs: 1000, text: "Example line" }],
 	};
 	return {
 		deps: {
 			sourceMedia: {
-				findById: async () => media,
+				findById: async (_tenantId: string, id: string) =>
+					medias.find((item) => item.id === id) ?? null,
 				findExpired: async () => [],
 				save: async () => undefined,
 				delete: async () => undefined,
-				findAll: async () => [],
+				findAll: async () => medias,
 				findUploadSession: async () => null,
 				saveUploadSession: async () => undefined,
 				deleteUploadSession: async () => undefined,
@@ -99,6 +109,8 @@ const dependencies = (
 				save: async (job: ClipExportJob) => jobs.set(job.id, job),
 				findById: async (_tenantId: string, id: string) => jobs.get(id) ?? null,
 				findAll: async () => [...jobs.values()],
+				findCreatedAt: async () =>
+					options.createdAt ?? "2026-01-01T00:00:00.000Z",
 			},
 			files: {
 				put: async (key: string, bytes: Uint8Array) => {
@@ -113,10 +125,17 @@ const dependencies = (
 				abortMultipartUpload: async () => undefined,
 			},
 			tenantUserOrganizations: {
-				findByTenantUserIds: async () => [],
+				findByTenantUserIds: async (tenantUserIds: readonly string[]) =>
+					tenantUserIds.map((tenantUserId) => ({
+						id: `${tenantUserId}-organization`,
+						tenantId: "tenant-a",
+						tenantUserId,
+						organizationId: `${tenantUserId}-organization`,
+					})),
 			},
 		},
 		jobs,
+		files,
 	};
 };
 
@@ -199,6 +218,130 @@ describe("export clip file use cases", () => {
 			exportJobId: "existing-export",
 		});
 		expect(result).toEqual({ ok: false, error: { reason: "forbidden" } });
+	});
+
+	it.each([
+		{
+			name: "listExports forbids an actor who can view only media-a",
+			operation: "list" as const,
+			actor: {
+				...actor,
+				grants: [
+					{
+						...actor.grants[0],
+						visibleScope: "organization" as const,
+						roleOrganizationIds: ["user-a-organization"],
+					},
+				],
+			},
+			listed: false,
+		},
+		{
+			name: "getExport forbids an actor who can view only media-a",
+			operation: "get" as const,
+			actor: {
+				...actor,
+				grants: [
+					{
+						...actor.grants[0],
+						visibleScope: "organization" as const,
+						roleOrganizationIds: ["user-a-organization"],
+					},
+				],
+			},
+			listed: false,
+		},
+		{
+			name: "downloadExport forbids an actor who can view only media-a",
+			operation: "download" as const,
+			actor: {
+				...actor,
+				grants: [
+					{
+						...actor.grants[0],
+						visibleScope: "organization" as const,
+						roleOrganizationIds: ["user-a-organization"],
+					},
+				],
+			},
+			listed: false,
+		},
+		{
+			name: "lists, gets and downloads for an actor who can view both media",
+			operation: "all" as const,
+			actor: {
+				...actor,
+				grants: [
+					{
+						...actor.grants[0],
+						visibleScope: "organization" as const,
+						roleOrganizationIds: ["user-a-organization", "user-b-organization"],
+					},
+				],
+			},
+			listed: true,
+		},
+	])("$name", async ({ actor, listed, operation }) => {
+		const mediaB = {
+			...media,
+			id: "media-b",
+			registeredByTenantUserId: "user-b",
+		};
+		const candidateB = {
+			...candidate,
+			id: "candidate-b",
+			sourceMediaId: mediaB.id,
+		};
+		const { deps, jobs, files } = dependencies(false, {
+			candidates: [candidate, candidateB],
+			medias: [media, mediaB],
+		});
+		const job: ClipExportJob = {
+			id: "mixed-export",
+			tenantId: "tenant-a",
+			sourceMediaId: media.id,
+			clipCandidateId: null,
+			clipCandidateIds: [candidate.id, candidateB.id],
+			format: "csv",
+			status: { kind: "completed" },
+			fileKey: "tenants/tenant-a/exports/mixed-export.csv",
+		};
+		jobs.set(job.id, job);
+		files.set(job.fileKey as string, new TextEncoder().encode("export"));
+
+		const listedExports = await listExports(deps, {
+			actor,
+			tenantId: "tenant-a",
+		});
+		if (operation === "list" || operation === "all") {
+			expect(
+				listedExports.ok && listedExports.value.map((item) => item.id),
+			).toEqual(listed ? [job.id] : []);
+		}
+		const fetched = await getExport(deps, {
+			actor,
+			tenantId: "tenant-a",
+			exportJobId: job.id,
+		});
+		if (operation === "get" || operation === "all") {
+			expect(fetched).toEqual(
+				listed
+					? { ok: true, value: job }
+					: { ok: false, error: { reason: "forbidden" } },
+			);
+		}
+		if (operation === "download" || operation === "all") {
+			const downloaded = await downloadExport(deps, {
+				actor,
+				tenantId: "tenant-a",
+				exportJobId: job.id,
+			});
+			expect(downloaded).toEqual(
+				listed
+					? expect.objectContaining({ ok: true })
+					: { ok: false, error: { reason: "forbidden" } },
+			);
+		}
 	});
 
 	it("records a failed write with a reason and retries the failed job", async () => {
