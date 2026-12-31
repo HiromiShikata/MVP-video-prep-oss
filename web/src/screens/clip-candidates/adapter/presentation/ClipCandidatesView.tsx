@@ -154,7 +154,11 @@ function ClipCandidatesTable({
 			header: "状態",
 			render: (candidate) => {
 				const badge = clipCandidateStatusBadge(candidate.status);
-				return <StatusBadge tone={badge.tone} label={badge.label} />;
+				return (
+					<div className="whitespace-nowrap">
+						<StatusBadge tone={badge.tone} label={badge.label} />
+					</div>
+				);
 			},
 		},
 		{
@@ -162,7 +166,7 @@ function ClipCandidatesTable({
 			header: "操作",
 			align: "end",
 			render: (candidate) => (
-				<div className="flex justify-end gap-2">
+				<div className="flex justify-end gap-2 whitespace-nowrap">
 					<Button
 						variant="secondary"
 						disabled={isBusy}
@@ -290,7 +294,7 @@ export function ClipCandidatesView({
 					{notice}
 				</p>
 			)}
-			<div className="grid gap-6 md:grid-cols-2">
+			<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 				<SourceVideoPlayer
 					src={sourceMediaUrl}
 					label="元の動画"

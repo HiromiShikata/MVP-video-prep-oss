@@ -2,13 +2,14 @@ import { useRef, useState } from "react";
 import { ApiError } from "../../api/apiClient";
 import { routePaths } from "../../routing/routes";
 import { navigateTo } from "../../routing/useLocation";
-import { parseTimecode } from "../../format/timecode";
 import { ReferenceVideoRegistrationView } from "./adapter/presentation/ReferenceVideoRegistrationView";
 import { registerStyleGuideReferenceVideo } from "./adapter/repository/registerStyleGuideReferenceVideo";
+import { readVideoDurationSeconds } from "./adapter/repository/readVideoDuration";
 import {
 	hasReferenceVideoFormErrors,
 	initialReferenceVideoForm,
 	NO_REFERENCE_VIDEO_FORM_ERRORS,
+	referenceVideoDurationError,
 	validateReferenceVideoForm,
 	type ReferenceVideoForm,
 	type ReferenceVideoFormErrors,
@@ -39,6 +40,7 @@ export function ReferenceVideoRegistrationScreen({
 	const [isSaving, setIsSaving] = useState(false);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
 	const controllerRef = useRef<AbortController | null>(null);
+	const chosenFileRef = useRef<File | null>(null);
 	const base = routePaths.tenantSection(
 		tenantId,
 		`style-guides/${encodeURIComponent(styleGuideId)}`,
@@ -47,14 +49,14 @@ export function ReferenceVideoRegistrationScreen({
 	const submit = () => {
 		const nextErrors = validateReferenceVideoForm(form);
 		setErrors(nextErrors);
-		const seconds = parseTimecode(form.durationText);
 		if (
 			hasReferenceVideoFormErrors(nextErrors) ||
 			form.file === null ||
-			seconds === null
+			form.durationSeconds === null
 		) {
 			return;
 		}
+		const seconds = form.durationSeconds;
 		const controller = new AbortController();
 		controllerRef.current = controller;
 		setIsSaving(true);
@@ -78,6 +80,29 @@ export function ReferenceVideoRegistrationScreen({
 		);
 	};
 
+	/** Reads the length of the chosen file; a result for a file replaced meanwhile is ignored. */
+	const selectFile = (file: File | null) => {
+		chosenFileRef.current = file;
+		setForm({ ...initialReferenceVideoForm, file });
+		setErrors(NO_REFERENCE_VIDEO_FORM_ERRORS);
+		if (file === null) {
+			return;
+		}
+		readVideoDurationSeconds(file).then(
+			(seconds) => {
+				if (chosenFileRef.current === file) {
+					setForm((current) => ({ ...current, durationSeconds: seconds }));
+				}
+			},
+			(error: unknown) => {
+				console.error(error);
+				if (chosenFileRef.current === file) {
+					setErrors({ file: null, duration: referenceVideoDurationError });
+				}
+			},
+		);
+	};
+
 	return (
 		<ReferenceVideoRegistrationView
 			breadcrumbs={[
@@ -92,10 +117,7 @@ export function ReferenceVideoRegistrationScreen({
 			errors={errors}
 			isSaving={isSaving}
 			failureMessage={failureMessage}
-			onSelectFile={(file) => setForm((current) => ({ ...current, file }))}
-			onChangeDuration={(durationText) =>
-				setForm((current) => ({ ...current, durationText }))
-			}
+			onSelectFile={selectFile}
 			onSubmit={submit}
 			onCancel={() => controllerRef.current?.abort()}
 		/>

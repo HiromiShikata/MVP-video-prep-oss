@@ -55,9 +55,15 @@ describe("dashboardCards", () => {
 	});
 
 	it.each<{ name: string; field: keyof DashboardCardsInput }>([
-		{ name: "a missing clip candidate count", field: "proposedClipCandidateCount" },
+		{
+			name: "a missing clip candidate count",
+			field: "proposedClipCandidateCount",
+		},
 		{ name: "a missing fix check count", field: "fixCheckCount" },
-		{ name: "a missing failed source media count", field: "failedSourceMediaCount" },
+		{
+			name: "a missing failed source media count",
+			field: "failedSourceMediaCount",
+		},
 		{ name: "a missing failed export count", field: "failedExportCount" },
 	])("throws instead of showing an empty card for $name", ({ field }) => {
 		const input = counts({ [field]: undefined });
@@ -69,8 +75,8 @@ describe("dashboardCards", () => {
 		{ name: "a negative count", value: -1 },
 		{ name: "a fractional count", value: 1.5 },
 	])("throws for $name", ({ value }) => {
-		expect(() =>
-			dashboardCards(counts({ fixCheckCount: value })),
-		).toThrow("fixCheckCount");
+		expect(() => dashboardCards(counts({ fixCheckCount: value }))).toThrow(
+			"fixCheckCount",
+		);
 	});
 });

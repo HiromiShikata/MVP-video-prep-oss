@@ -257,7 +257,7 @@ export function ClipChecksView({
 					{notice}
 				</p>
 			)}
-			<div className="grid gap-6 md:grid-cols-2">
+			<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 				<div className="sticky top-0 z-10 flex flex-col gap-3 bg-background md:static">
 					<SourceVideoPlayer
 						src={sourceMediaUrl}

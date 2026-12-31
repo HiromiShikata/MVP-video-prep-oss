@@ -1,11 +1,11 @@
 import { isAcceptedVideoFile } from "../../../format/videoFile";
-import { parseTimecode } from "../../../format/timecode";
 
 export type ReferenceVideoKind = "finished";
 
 export type ReferenceVideoForm = {
 	file: File | null;
-	durationText: string;
+	/** The length read from the chosen file, in whole seconds; null until it is read. */
+	durationSeconds: number | null;
 	kind: ReferenceVideoKind;
 };
 
@@ -21,14 +21,16 @@ export const NO_REFERENCE_VIDEO_FORM_ERRORS: ReferenceVideoFormErrors = {
 
 export const initialReferenceVideoForm: ReferenceVideoForm = {
 	file: null,
-	durationText: "",
+	durationSeconds: null,
 	kind: "finished",
 };
+
+export const referenceVideoDurationError =
+	"動画の尺を読み取れませんでした。1 秒以上の動画を選び直してください。";
 
 export const validateReferenceVideoForm = (
 	form: ReferenceVideoForm,
 ): ReferenceVideoFormErrors => {
-	const seconds = parseTimecode(form.durationText);
 	let file: string | null = null;
 	if (form.file === null) {
 		file = "動画のファイルを選んでください。";
@@ -38,8 +40,8 @@ export const validateReferenceVideoForm = (
 	return {
 		file,
 		duration:
-			seconds === null || seconds === 0
-				? "00:00:00 の形で、1 秒以上を入力してください。"
+			form.durationSeconds === null || form.durationSeconds < 1
+				? referenceVideoDurationError
 				: null,
 	};
 };

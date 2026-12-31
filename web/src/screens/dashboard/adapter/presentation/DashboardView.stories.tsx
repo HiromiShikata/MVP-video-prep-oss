@@ -5,8 +5,8 @@ import { DashboardView } from "./DashboardView";
 const cards = dashboardCards({
 	proposedClipCandidateCount: 3,
 	fixCheckCount: 2,
-	waitingExportCount: 1,
-	expiredInvitationCount: 0,
+	failedSourceMediaCount: 1,
+	failedExportCount: 0,
 }).map((card) => ({ ...card, href: `/tenants/t1/${card.section}` }));
 
 const meta = {
@@ -29,8 +29,8 @@ export const AllZero: Story = {
 			data: dashboardCards({
 				proposedClipCandidateCount: 0,
 				fixCheckCount: 0,
-				waitingExportCount: 0,
-				expiredInvitationCount: 0,
+				failedSourceMediaCount: 0,
+				failedExportCount: 0,
 			}).map((card) => ({ ...card, href: `/tenants/t1/${card.section}` })),
 		},
 	},

@@ -57,6 +57,8 @@ describe("validateReferenceVideoForm", () => {
 		expect(
 			validateReferenceVideoForm({ ...validForm, durationSeconds: null })
 				.duration,
-		).toBe("動画の尺を読み取れませんでした。1 秒以上の動画を選び直してください。");
+		).toBe(
+			"動画の尺を読み取れませんでした。1 秒以上の動画を選び直してください。",
+		);
 	});
 });

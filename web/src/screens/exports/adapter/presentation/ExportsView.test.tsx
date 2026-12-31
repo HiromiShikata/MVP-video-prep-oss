@@ -1,7 +1,18 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ExportsResponse } from "../../domain/api";
 import { ExportsView, type ExportsViewProps } from "./ExportsView";
+
+const originalTimeZone = process.env.TZ;
+
+/** The history shows the viewer's time zone, so the test fixes it to Tokyo. */
+beforeAll(() => {
+	process.env.TZ = "Asia/Tokyo";
+});
+
+afterAll(() => {
+	process.env.TZ = originalTimeZone;
+});
 
 const response: ExportsResponse = {
 	adoptedCandidates: [
@@ -16,6 +27,7 @@ const response: ExportsResponse = {
 			format: "srt",
 			status: { kind: "completed" },
 			fileKey: "e1.srt",
+			fileName: "Example title.srt",
 			createdAt: "2026-12-31T04:05:00Z",
 			clipCandidateIds: ["c1"],
 		},
@@ -27,6 +39,7 @@ const response: ExportsResponse = {
 			format: "csv",
 			status: { kind: "failed", reason: "Example failure reason" },
 			fileKey: null,
+			fileName: "Example title ほか 1 件.csv",
 			createdAt: "2026-12-31T05:00:00Z",
 			clipCandidateIds: ["c1"],
 		},
@@ -63,12 +76,12 @@ describe("ExportsView", () => {
 				'checked=""',
 				'value="srt"',
 				'value="csv"',
-				"e1.srt",
+				"Example title.srt",
 				'href="/api/tenants/t1/exports/e1"',
 				"ダウンロード",
 				"Example failure reason",
 				">再実行<",
-				"2026-12-31 04:05",
+				"2026-12-31 13:05",
 			],
 			absent: ["書き出しはまだありません"],
 		},

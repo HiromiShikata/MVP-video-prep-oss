@@ -16,6 +16,8 @@ export type ExportHistoryItem = ClipExportJob & {
 	createdAt: Timestamp;
 	/** The candidates the job exported, so that a failed job can run again. */
 	clipCandidateIds: ReadonlyArray<string>;
+	/** The download's file name, such as the first candidate's title and `.srt`. */
+	fileName: string;
 };
 
 /** `GET /api/tenants/{tenantId}/exports`. */
