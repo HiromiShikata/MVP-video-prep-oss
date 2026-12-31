@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import {
+	buildClipTableCsv,
+	buildSubtitleSrt,
+	formatClockTimestamp,
+	formatSrtTimestamp,
+	neutralizeSpreadsheetFormula,
+} from "./clipExportJob";
+
+describe("timestamp formatting", () => {
+	it("formats clock and SRT timestamps with hours, minutes, seconds and milliseconds", () => {
+		const cases = [
+			{ seconds: 0, clock: "00:00:00", ms: 0, srt: "00:00:00,000" },
+			{ seconds: 61.9, clock: "00:01:01", ms: 61_009, srt: "00:01:01,009" },
+			{ seconds: 3723, clock: "01:02:03", ms: 3_723_500, srt: "01:02:03,500" },
+		];
+		expect(
+			cases.map((c) => ({
+				clock: formatClockTimestamp(c.seconds),
+				srt: formatSrtTimestamp(c.ms),
+			})),
+		).toEqual(cases.map((c) => ({ clock: c.clock, srt: c.srt })));
+	});
+});
+
+describe("buildSubtitleSrt", () => {
+	it("writes numbered blocks with UTC-independent timestamps and keeps line breaks inside a block", () => {
+		const result = buildSubtitleSrt([
+			{ startMs: 0, endMs: 1500, text: "first" },
+			{ startMs: 2000, endMs: 3000, text: "second\nline two" },
+		]);
+		expect(result).toEqual({
+			ok: true,
+			value:
+				"1\n00:00:00,000 --> 00:00:01,500\nfirst\n\n2\n00:00:02,000 --> 00:00:03,000\nsecond\nline two\n",
+		});
+	});
+
+	it("returns the validation errors and writes nothing when the lines are invalid", () => {
+		const result = buildSubtitleSrt([
+			{ startMs: 0, endMs: 2000, text: "first" },
+			{ startMs: 1000, endMs: 3000, text: "overlap" },
+		]);
+		expect(result.ok ? "written" : result.error.errors).toEqual([
+			{ lineIndex: 2, reason: "overlap" },
+		]);
+	});
+
+	it("writes an empty file for no lines", () => {
+		expect(buildSubtitleSrt([])).toEqual({ ok: true, value: "" });
+	});
+});
+
+describe("neutralizeSpreadsheetFormula", () => {
+	it("prefixes a value that starts with one of the six formula characters and leaves the others", () => {
+		const cases = [
+			{ value: '=HYPERLINK("x")', expected: '\'=HYPERLINK("x")' },
+			{ value: "+1", expected: "'+1" },
+			{ value: "-Intro", expected: "'-Intro" },
+			{ value: "@SUM(A1)", expected: "'@SUM(A1)" },
+			{ value: "\t=1", expected: "'\t=1" },
+			{ value: "\rabc", expected: "'\rabc" },
+			{ value: " =1+1", expected: " =1+1" },
+			{ value: "\nabc", expected: "\nabc" },
+			{ value: "plain text", expected: "plain text" },
+			{ value: "a=b", expected: "a=b" },
+			{ value: "", expected: "" },
+		];
+		expect(cases.map((c) => neutralizeSpreadsheetFormula(c.value))).toEqual(
+			cases.map((c) => c.expected),
+		);
+	});
+});
+
+describe("buildClipTableCsv", () => {
+	it("writes a header and one row per clip with formula-safe text cells", () => {
+		const csv = buildClipTableCsv([
+			{
+				number: 1,
+				title: "=cmd",
+				startSeconds: 0,
+				endSeconds: 60,
+				reason: "a,b",
+			},
+		]);
+		expect(csv).toBe(
+			'No,Title,Start,End,Reason\r\n1,\'=cmd,00:00:00,00:01:00,"a,b"',
+		);
+	});
+});

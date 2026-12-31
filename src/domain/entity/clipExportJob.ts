@@ -1,0 +1,71 @@
+import { buildCsvText } from "../csv";
+import { type DomainResult, succeed } from "../result";
+import {
+	type SubtitleLineError,
+	type SubtitleLineInput,
+	validateSubtitleLines,
+} from "./clipSubtitle";
+import type { ProcessingState } from "./processingState";
+
+export type ClipExportFormat = "srt" | "csv";
+
+export type ClipExportJob = {
+	id: string;
+	tenantId: string;
+	format: ClipExportFormat;
+	status: ProcessingState;
+	fileKey: string | null;
+};
+
+export type ClipTableRow = {
+	number: number;
+	title: string;
+	startSeconds: number;
+	endSeconds: number;
+	reason: string;
+};
+
+const pad = (value: number, width: number): string =>
+	String(value).padStart(width, "0");
+
+export const formatClockTimestamp = (seconds: number): string => {
+	const whole = Math.floor(seconds);
+	return `${pad(Math.floor(whole / 3600), 2)}:${pad(Math.floor((whole % 3600) / 60), 2)}:${pad(whole % 60, 2)}`;
+};
+
+export const formatSrtTimestamp = (milliseconds: number): string => {
+	const whole = Math.floor(milliseconds / 1000);
+	return `${formatClockTimestamp(whole)},${pad(milliseconds % 1000, 3)}`;
+};
+
+export const buildSubtitleSrt = (
+	lines: readonly SubtitleLineInput[],
+): DomainResult<string, { errors: readonly SubtitleLineError[] }> => {
+	const valid = validateSubtitleLines(lines);
+	if (!valid.ok) {
+		return valid;
+	}
+	const blocks = valid.value.map(
+		(line, index) =>
+			`${index + 1}\n${formatSrtTimestamp(line.startMs)} --> ${formatSrtTimestamp(line.endMs)}\n${line.text}`,
+	);
+	return succeed(blocks.length === 0 ? "" : `${blocks.join("\n\n")}\n`);
+};
+
+const spreadsheetFormulaPattern = /^[=+\-@\t\r]/;
+
+export const neutralizeSpreadsheetFormula = (value: string): string => {
+	return spreadsheetFormulaPattern.test(value) ? `'${value}` : value;
+};
+
+export const buildClipTableCsv = (rows: readonly ClipTableRow[]): string => {
+	const header = ["No", "Title", "Start", "End", "Reason"];
+	const body = rows.map((row) => [
+		String(row.number),
+		neutralizeSpreadsheetFormula(row.title),
+		formatClockTimestamp(row.startSeconds),
+		formatClockTimestamp(row.endSeconds),
+		neutralizeSpreadsheetFormula(row.reason),
+	]);
+	return buildCsvText([header, ...body]);
+};
