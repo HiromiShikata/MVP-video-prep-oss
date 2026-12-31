@@ -48,6 +48,16 @@ import type { SourceMediaRepository } from "../../src/domain/usecase/adapter-int
 import type { StyleGuideRepository } from "../../src/domain/usecase/adapter-interface/repository/StyleGuideRepository";
 import type { TranscriptSegmentRepository } from "../../src/domain/usecase/adapter-interface/repository/TranscriptSegmentRepository";
 
+const countBySourceMedia = (
+	rows: readonly { sourceMediaId: string }[],
+): ReadonlyMap<string, number> => {
+	const counts = new Map<string, number>();
+	for (const row of rows) {
+		counts.set(row.sourceMediaId, (counts.get(row.sourceMediaId) ?? 0) + 1);
+	}
+	return counts;
+};
+
 export const tenantId = "tenant-a";
 export const ownerUserId = "user-a";
 
@@ -300,6 +310,15 @@ export const createClipFakes = (): ClipFakes => {
 			state.candidates.set(candidate.id, { ...candidate, tenantId: tenant });
 			return Promise.resolve();
 		},
+		countProposedBySourceMedia: (tenant) =>
+			Promise.resolve(
+				countBySourceMedia(
+					[...state.candidates.values()].filter(
+						(candidate) =>
+							candidate.tenantId === tenant && candidate.status === "proposed",
+					),
+				),
+			),
 	};
 	const subtitleDrafts: ClipSubtitleDraftRepository = {
 		findByClipCandidate: (tenant, candidateId) => {
@@ -320,6 +339,18 @@ export const createClipFakes = (): ClipFakes => {
 		},
 		findRunByClipCandidate: (_tenant, candidateId) =>
 			Promise.resolve(state.checkRuns.get(candidateId) ?? null),
+		countFixItemsBySourceMedia: (tenant) =>
+			Promise.resolve(
+				countBySourceMedia(
+					[...state.checkRuns.entries()].flatMap(([candidateId, run]) => {
+						const candidate = state.candidates.get(candidateId);
+						if (candidate?.tenantId !== tenant) return [];
+						return run.items
+							.filter((item) => item.check.verdict === "fix")
+							.map(() => candidate);
+					}),
+				),
+			),
 	};
 	const exportJobs: ClipExportJobRepository = {
 		save: (job) => {

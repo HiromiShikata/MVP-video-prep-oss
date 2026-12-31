@@ -270,7 +270,7 @@ describe("continueTranscription", () => {
 
 		const outcomes = await runUntil(fakes, transcription, generator);
 
-		expect(outcomes).toEqual(["failed"]);
+		expect(outcomes).toEqual(["chunk_transcribed", "failed"]);
 		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
 			kind: "failed",
 			reason: "AI returned no valid clip candidates. Run it again.",

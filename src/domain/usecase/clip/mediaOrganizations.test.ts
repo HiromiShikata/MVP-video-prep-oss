@@ -89,7 +89,7 @@ describe("organization scope of lists", () => {
 		expect(lookups).toEqual([["user-a", "user-b"]]);
 	});
 
-	it("counts the dashboard's exports waiting or failed in the actor's organization with one membership query", async () => {
+	it("counts the dashboard's failed exports in the actor's organization with one membership query", async () => {
 		const { fakes, lookups, tenantUserOrganizations } = seedMixedList();
 		fakes.state.exportJobs.set("job-in", {
 			...exportJob("job-in", "media-in"),
@@ -105,12 +105,11 @@ describe("organization scope of lists", () => {
 				clipCandidates: fakes.clipCandidates,
 				checks: fakes.checks,
 				exportJobs: fakes.exportJobs,
-				invitations: { countExpired: () => Promise.resolve(0) },
 				tenantUserOrganizations,
 			},
-			{ actor: scopedActorWithOrg, tenantId, now: "2026-01-15T00:00:00.000Z" },
+			{ actor: scopedActorWithOrg, tenantId },
 		);
-		expect(result.ok && result.value.exportsWaitingOrFailed).toBe(1);
+		expect(result.ok && result.value.failedExportCount).toBe(1);
 		expect(lookups).toEqual([["user-a", "user-b"]]);
 	});
 });

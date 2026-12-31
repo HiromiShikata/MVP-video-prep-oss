@@ -110,9 +110,12 @@ describe("clip job batch failures", () => {
 			() => unrecordable,
 		);
 		expect(outcome).toEqual({ acked: false, retried: true });
-		expect(logged).toHaveBeenCalledWith("clip job failure could not be recorded", {
-			sourceMediaId: "media-a",
-		});
+		expect(logged).toHaveBeenCalledWith(
+			"clip job failure could not be recorded",
+			{
+				sourceMediaId: "media-a",
+			},
+		);
 		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
 			kind: "processing",
 		});

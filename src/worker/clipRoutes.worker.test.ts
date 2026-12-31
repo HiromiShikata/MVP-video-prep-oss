@@ -159,10 +159,10 @@ describe("worker clip route flow", () => {
 		);
 		expect(dashboardResponse.status).toBe(200);
 		expect(await dashboardResponse.json()).toEqual({
-			candidatesToConfirm: expect.any(Number),
-			itemsToFix: expect.any(Number),
-			exportsWaitingOrFailed: expect.any(Number),
-			expiredInvitations: expect.any(Number),
+			proposedClipCandidateCount: expect.any(Number),
+			fixCheckCount: expect.any(Number),
+			failedSourceMediaCount: expect.any(Number),
+			failedExportCount: expect.any(Number),
 		});
 
 		const unauthenticated = await request(`/api/tenants/${tenantId}/dashboard`);

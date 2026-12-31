@@ -63,7 +63,10 @@ describe("listSourceMedia", () => {
 
 		const result = await listSourceMedia(
 			{
-				sourceMedia: sourceMediaRepository([media("media-a"), media("media-b")]),
+				sourceMedia: sourceMediaRepository([
+					media("media-a"),
+					media("media-b"),
+				]),
 				grants: { findByTenantUser: async () => actor.grants },
 				clipCandidates,
 				checks,

@@ -39,9 +39,7 @@ type StreamSourceMediaContent = (
 		};
 		files: FileStorage;
 		tenantUserOrganizations?: {
-			findByTenantUserIds: (
-				tenantUserIds: readonly string[],
-			) => Promise<
+			findByTenantUserIds: (tenantUserIds: readonly string[]) => Promise<
 				readonly {
 					id: string;
 					tenantId: string;
@@ -112,14 +110,19 @@ const storage = (
 const grants = { findByTenantUser: async () => actor.grants };
 
 describe("streamSourceMediaContent", () => {
+	const noRegistrantOrganizations = { findByTenantUserIds: async () => [] };
 	const streamSourceMediaContent = async (
-		...args: Parameters<StreamSourceMediaContent>
+		deps: Parameters<StreamSourceMediaContent>[0],
+		input: Parameters<StreamSourceMediaContent>[1],
 	) =>
 		(
 			(await import(streamSourceMediaContentModule)) as {
 				streamSourceMediaContent: StreamSourceMediaContent;
 			}
-		).streamSourceMediaContent(...args);
+		).streamSourceMediaContent(
+			{ tenantUserOrganizations: noRegistrantOrganizations, ...deps },
+			input,
+		);
 	it.each([
 		[null, 200, "0-6", 7, [0, 1, 2, 3, 4, 5, 6]],
 		["bytes=2-5", 206, "2-5", 4, [2, 3, 4, 5]],

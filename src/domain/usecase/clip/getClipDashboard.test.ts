@@ -60,10 +60,7 @@ describe("getClipDashboard", () => {
 	it.each([
 		{
 			name: "a user who may see everything",
-			grants: [
-				grantFor("media", ["view"]),
-				grantFor("export", ["view"]),
-			],
+			grants: [grantFor("media", ["view"]), grantFor("export", ["view"])],
 			expected: {
 				proposedClipCandidateCount: 1,
 				fixCheckCount: 1,
@@ -94,13 +91,15 @@ describe("getClipDashboard", () => {
 				failedExportCount: 0,
 			},
 		},
-	])("returns exactly the four counts for $name", async ({ grants, expected }) => {
-		const fakes = setup();
-		const result = await getClipDashboard(fakes, {
-			actor: actorWith(grants),
-			tenantId,
-			now: "2026-06-01T00:00:00.000Z",
-		});
-		expect(result).toEqual({ ok: true, value: expected });
-	});
+	])(
+		"returns exactly the four counts for $name",
+		async ({ grants, expected }) => {
+			const fakes = setup();
+			const result = await getClipDashboard(fakes, {
+				actor: actorWith(grants),
+				tenantId,
+			});
+			expect(result).toEqual({ ok: true, value: expected });
+		},
+	);
 });
