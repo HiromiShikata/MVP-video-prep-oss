@@ -245,20 +245,51 @@ describe("tenant management routes", () => {
 			"Tenant E",
 			"owner-e@example.com",
 		);
-		const before = await countRows("organizations");
+		const organizationResponse = await call(
+			"POST",
+			`/api/tenants/${tenant.tenantId}/organizations`,
+			{ cookie: tenant.ownerCookie, body: { name: "Org A" } },
+		);
+		expect(organizationResponse.status).toBe(201);
+		const before = await Promise.all([
+			countRows("users"),
+			countRows("invitations"),
+			countRows("tenant_users"),
+		]);
+		const ownerRole = await testDatabase.db
+			.prepare("SELECT id FROM roles WHERE tenant_id = ? AND kind = 'owner'")
+			.bind(tenant.tenantId)
+			.first<{ id: string }>();
 		const response = await call(
 			"POST",
 			`/api/tenants/${tenant.tenantId}/user-imports`,
 			{
 				cookie: tenant.ownerCookie,
-				body: { kind: "organizations", csv: "name\nOrg B\nOrg C\n" },
+				body: {
+					kind: "users",
+					roleId: ownerRole?.id,
+					csv: "email,name,displayLanguage,organizationName\nuser-b@example.com,User B,en,Org A\nuser-c@example.com,User C,en,Org A\n",
+				},
 			},
 		);
 		expect(response.status).toBe(201);
+		const body = (await response.json()) as {
+			import: { registeredCount: number };
+			invitations: { id: string; email: string; acceptUrl: string }[];
+		};
+		expect(body.import.registeredCount).toBe(2);
+		expect(body.invitations).toHaveLength(2);
+		expect(body.invitations.map((invitation) => invitation.email)).toEqual([
+			"user-b@example.com",
+			"user-c@example.com",
+		]);
 		expect(
-			(await response.json()) as { import: { registeredCount: number } },
-		).toMatchObject({ import: { registeredCount: 2 } });
-		expect(await countRows("organizations")).toBe(before + 2);
+			await Promise.all([
+				countRows("users"),
+				countRows("invitations"),
+				countRows("tenant_users"),
+			]),
+		).toEqual([before[0] + 2, before[1] + 2, before[2]]);
 	});
 
 	it("protects the last owner and fixed roles", async () => {
@@ -301,5 +332,146 @@ describe("tenant management routes", () => {
 		expect(await fixedSuperAdmin.json()).toEqual({
 			error: { code: "fixed_role" },
 		});
+	});
+
+	it("cancels invitations and protects cancellation by tenant and permission", async () => {
+		const login = await call("POST", "/api/session", {
+			body: { email: superAdminEmail, password: superAdminPassword },
+		});
+		const superAdminCookie = sessionCookieOf(login);
+		const tenantA = await createTenant(
+			superAdminCookie,
+			"Tenant G",
+			"owner-g@example.com",
+		);
+		const tenantB = await createTenant(
+			superAdminCookie,
+			"Tenant H",
+			"owner-h@example.com",
+		);
+		const ownerRole = await testDatabase.db
+			.prepare("SELECT id FROM roles WHERE tenant_id = ? AND kind = 'owner'")
+			.bind(tenantA.tenantId)
+			.first<{ id: string }>();
+		await testDatabase.db
+			.prepare(
+				"INSERT INTO roles (id, tenant_id, name, kind) VALUES (?, ?, ?, 'custom')",
+			)
+			.bind("role-empty-cancel", tenantA.tenantId, "Empty Cancel")
+			.run();
+		const limitedInvitation = await call(
+			"POST",
+			`/api/tenants/${tenantA.tenantId}/invitations`,
+			{
+				cookie: tenantA.ownerCookie,
+				body: {
+					email: "limited-cancel@example.com",
+					roleId: "role-empty-cancel",
+					organizationIds: [],
+				},
+			},
+		);
+		const limitedToken = new URL(
+			(
+				(await limitedInvitation.json()) as {
+					invitation: { acceptUrl: string };
+				}
+			).invitation.acceptUrl,
+		).searchParams.get("token");
+		const limitedAccepted = await call("POST", "/api/invitation-acceptances", {
+			body: {
+				token: limitedToken,
+				name: "Limited",
+				password: "limited-password",
+				displayLanguage: "en",
+			},
+		});
+		const limitedCookie = sessionCookieOf(limitedAccepted);
+		const invited = await call(
+			"POST",
+			`/api/tenants/${tenantA.tenantId}/invitations`,
+			{
+				cookie: tenantA.ownerCookie,
+				body: {
+					email: "cancel@example.com",
+					roleId: ownerRole?.id,
+					organizationIds: [],
+				},
+			},
+		);
+		const invitation = (await invited.json()) as {
+			invitation: { id: string; acceptUrl: string };
+		};
+		const invitationId = invitation.invitation.id;
+		const refused = await call(
+			"POST",
+			`/api/tenants/${tenantA.tenantId}/invitations/${invitationId}/cancel`,
+			{ cookie: limitedCookie },
+		);
+		expect(refused.status).toBe(403);
+		expect(await refused.json()).toEqual({
+			error: { code: "permission_denied" },
+		});
+		const cancelled = await call(
+			"POST",
+			`/api/tenants/${tenantA.tenantId}/invitations/${invitationId}/cancel`,
+			{ cookie: tenantA.ownerCookie },
+		);
+		expect(cancelled.status).toBe(200);
+		expect(await cancelled.json()).toMatchObject({
+			invitation: { id: invitationId, state: "cancelled" },
+		});
+		const secondCancel = await call(
+			"POST",
+			`/api/tenants/${tenantA.tenantId}/invitations/${invitationId}/cancel`,
+			{ cookie: tenantA.ownerCookie },
+		);
+		expect(secondCancel.status).toBe(409);
+		expect(await secondCancel.json()).toEqual({
+			error: { code: "already_cancelled" },
+		});
+		const acceptance = await call("POST", "/api/invitation-acceptances", {
+			body: {
+				token: new URL(invitation.invitation.acceptUrl).searchParams.get(
+					"token",
+				),
+				name: "Cancel",
+				password: "cancel-password",
+				displayLanguage: "en",
+			},
+		});
+		expect(acceptance.status).toBe(410);
+		expect(await acceptance.json()).toEqual({
+			error: { code: "invitation_cancelled" },
+		});
+		const foreignInvitation = await call(
+			"POST",
+			`/api/tenants/${tenantB.tenantId}/invitations`,
+			{
+				cookie: tenantB.ownerCookie,
+				body: {
+					email: "foreign@example.com",
+					roleId: (
+						await testDatabase.db
+							.prepare(
+								"SELECT id FROM roles WHERE tenant_id = ? AND kind = 'owner'",
+							)
+							.bind(tenantB.tenantId)
+							.first<{ id: string }>()
+					)?.id,
+					organizationIds: [],
+				},
+			},
+		);
+		const foreign = (await foreignInvitation.json()) as {
+			invitation: { id: string };
+		};
+		const crossTenant = await call(
+			"POST",
+			`/api/tenants/${tenantA.tenantId}/invitations/${foreign.invitation.id}/cancel`,
+			{ cookie: tenantA.ownerCookie },
+		);
+		expect(crossTenant.status).toBe(404);
+		expect(await crossTenant.json()).toEqual({ error: { code: "not_found" } });
 	});
 });
