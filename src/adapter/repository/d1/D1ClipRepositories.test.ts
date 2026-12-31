@@ -8,6 +8,7 @@ import { D1SourceMediaDataRepository } from "./D1SourceMediaDataRepository";
 import { D1SourceMediaFrameRepository } from "./D1SourceMediaFrameRepository";
 import { D1StyleGuideReader } from "./D1StyleGuideReader";
 import { D1TranscriptSegmentRepository } from "./D1TranscriptSegmentRepository";
+import { D1ClipExportJobRepository } from "./D1ClipExportJobRepository";
 import { openLocalEnv } from "./testDatabase";
 
 type Local = Awaited<ReturnType<typeof openLocalEnv>>;
@@ -32,6 +33,23 @@ const candidate = (id: string, mediaId: string, start: number) => ({
 });
 
 describe("D1 clip repositories", () => {
+	it("round trips an export filename without recomputing it", async () => {
+		const repository = new D1ClipExportJobRepository(local.env.DB);
+		await repository.save({
+			id: "export-file-name",
+			tenantId: "tenant-a",
+			sourceMediaId: "m-1",
+			clipCandidateId: null,
+			clipCandidateIds: [],
+			format: "srt",
+			status: { kind: "completed" },
+			fileKey: "exports/export-file-name.srt",
+			fileName: "字幕A.srt",
+		});
+		expect(
+			(await repository.findById("tenant-a", "export-file-name"))?.fileName,
+		).toBe("字幕A.srt");
+	});
 	it("inserts candidates once, updates them, and reads them only within their tenant", async () => {
 		const repository = new D1ClipCandidateRepository(local.env.DB);
 		expect(

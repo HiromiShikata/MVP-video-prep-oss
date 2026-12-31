@@ -290,7 +290,7 @@ describe("exports", () => {
 			actor: fullClipActor(),
 			tenantId,
 			exportJobId: "job-1",
-			request: { format: "srt", clipCandidateId: "candidate-a" },
+			request: { format: "srt", clipCandidateIds: ["candidate-a"] },
 		});
 		expect(notAdopted).toEqual({
 			ok: false,
@@ -310,7 +310,7 @@ describe("exports", () => {
 			actor: fullClipActor(),
 			tenantId,
 			exportJobId: "job-2",
-			request: { format: "srt", clipCandidateId: "candidate-a" },
+			request: { format: "srt", clipCandidateIds: ["candidate-a"] },
 		});
 		expect(result.ok && result.value.status).toEqual({ kind: "completed" });
 		const file = await downloadExport(exportDeps(fakes), {
@@ -361,7 +361,10 @@ describe("exports", () => {
 			actor: fullClipActor(),
 			tenantId,
 			exportJobId: "job-csv",
-			request: { format: "csv", sourceMediaId: "media-a" },
+			request: {
+				format: "csv",
+				clipCandidateIds: ["candidate-a", "candidate-b"],
+			},
 		});
 		expect(result.ok).toBe(true);
 		const file = await downloadExport(exportDeps(fakes), {
@@ -383,11 +386,15 @@ describe("exports", () => {
 
 	it("refuses an export for a user without the export permission", async () => {
 		const fakes = setup();
+		fakes.state.candidates.set("candidate-a", {
+			...candidateFixture({ status: "adopted" }),
+			tenantId,
+		});
 		const result = await requestExport(exportDeps(fakes), {
 			actor: actorWith([grantFor("media", ["view"])], ownerUserId),
 			tenantId,
 			exportJobId: "job-x",
-			request: { format: "csv", sourceMediaId: "media-a" },
+			request: { format: "csv", clipCandidateIds: ["candidate-a"] },
 		});
 		expect(result).toEqual({ ok: false, error: { reason: "forbidden" } });
 	});

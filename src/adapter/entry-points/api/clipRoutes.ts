@@ -46,6 +46,7 @@ import { isRecord } from "../../external/workersAi/workersAiRunner";
 import type { WorkerEnv } from "../../../worker/env";
 import { permitMediaAccess } from "../../../domain/usecase/clip/permitMediaAccess";
 import { organizationIdsOfMedia } from "../../../domain/usecase/clip/mediaOrganizations";
+import { attachmentContentDisposition } from "./contentDisposition";
 
 type Variables = { actor: PermissionActor | undefined };
 type RouteContext = {
@@ -539,7 +540,9 @@ clipRoutes.get("/exports/:exportJobId", async (c) => {
 		status: 200,
 		headers: {
 			"Content-Type": result.value.contentType,
-			"Content-Disposition": `attachment; filename="${result.value.fileName}"`,
+			"Content-Disposition": attachmentContentDisposition(
+				result.value.fileName,
+			),
 		},
 	});
 });
@@ -569,7 +572,9 @@ clipRoutes.get("/exports/:exportJobId/download", async (c) => {
 		status: 200,
 		headers: {
 			"Content-Type": result.value.contentType,
-			"Content-Disposition": `attachment; filename="${result.value.fileName}"`,
+			"Content-Disposition": attachmentContentDisposition(
+				result.value.fileName,
+			),
 		},
 	});
 });

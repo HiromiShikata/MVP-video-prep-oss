@@ -329,7 +329,7 @@ describe("clip API routes", () => {
 				"media-a",
 				1,
 				9,
-				"Example adopted",
+				"字幕A",
 				"Example reason",
 				"adopted",
 			)
@@ -381,9 +381,11 @@ describe("clip API routes", () => {
 			id: string;
 			status: unknown;
 			clipCandidateIds: string[];
+			fileName: string;
 		};
 		expect(job.status).toEqual({ kind: "completed" });
 		expect(job.clipCandidateIds).toEqual(["cand-b", "cand-c"]);
+		expect(job.fileName).toBe("字幕A ほか 1 件.srt");
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
 		const listedBody = await listed.json();
 		expect(Object.keys(listedBody as object).sort()).toEqual([
@@ -394,7 +396,7 @@ describe("clip API routes", () => {
 			adoptedCandidates: [
 				{
 					id: "cand-b",
-					title: "Example adopted",
+					title: "字幕A",
 					startSeconds: 1,
 					endSeconds: 9,
 				},
@@ -409,6 +411,7 @@ describe("clip API routes", () => {
 				expect.objectContaining({
 					id: job.id,
 					clipCandidateIds: ["cand-b", "cand-c"],
+					fileName: "字幕A ほか 1 件.srt",
 					createdAt: expect.any(String),
 				}),
 			],
@@ -419,7 +422,16 @@ describe("clip API routes", () => {
 		);
 		expect(download.status).toBe(200);
 		expect(download.headers.get("content-type")).toContain("subrip");
-		expect(download.headers.get("content-disposition")).toContain("attachment");
+		expect(download.headers.get("content-disposition")).toBe(
+			"attachment; filename=\"__A __ 1 _.srt\"; filename*=UTF-8''%E5%AD%97%E5%B9%95A%20%E3%81%BB%E3%81%8B%201%20%E4%BB%B6.srt",
+		);
+		const directDownload = await request(
+			`/api/tenants/tenant-a/exports/${job.id}/download`,
+			"full",
+		);
+		expect(directDownload.headers.get("content-disposition")).toBe(
+			download.headers.get("content-disposition"),
+		);
 		const downloadBody = await download.text();
 		expect(downloadBody).toContain("Hi");
 		expect(downloadBody).toContain("00:00:09,000 --> 00:00:10,000");
@@ -501,8 +513,8 @@ describe("clip API routes", () => {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
-					format: "srt",
-					clipCandidateId: "cand-removed-body",
+					format: "csv",
+					clipCandidateIds: ["cand-removed-body"],
 				}),
 			}),
 			request("/api/tenants/tenant-a/exports", "full", {
@@ -510,16 +522,11 @@ describe("clip API routes", () => {
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
 					format: "csv",
-					sourceMediaId: "media-a",
+					clipCandidateIds: ["cand-removed-body"],
 				}),
 			}),
 		]);
-		for (const response of responses) {
-			expect(response.status).toBe(400);
-			expect(await response.json()).toEqual({
-				error: { code: "invalid_input" },
-			});
-		}
+		for (const response of responses) expect(response.status).toBe(201);
 	});
 
 	it("returns 403 without export permission and 404 for another tenant export", async () => {

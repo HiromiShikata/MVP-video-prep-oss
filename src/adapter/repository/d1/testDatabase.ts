@@ -40,6 +40,7 @@ export const openLocalEnv = async (): Promise<{
 		"0004_clips_transcripts_exports.sql",
 		"0005_clip_check_runs.sql",
 		"0006_clip_export_candidates.sql",
+		"0007_clip_export_file_name.sql",
 	]);
 	return { env: { DB: db, MEDIA: media, AI: ai }, dispose: proxy.dispose };
 };
