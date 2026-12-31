@@ -432,6 +432,9 @@ export class FakeImageReader implements ImageReader {
 			succeed(this.position as "top" | "middle" | "bottom" | null),
 		);
 	}
+	readObservation() {
+		return Promise.resolve(fail({ reason: "service_failed" as const }));
+	}
 }
 
 export const okSegments = (

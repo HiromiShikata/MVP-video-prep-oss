@@ -47,6 +47,7 @@ const deps = (
 	},
 	tenants: {
 		findById: async () => tenant,
+		findAll: async () => [],
 		save: async () => undefined,
 	},
 	grants: { findByTenantUser: async () => actor.grants },

@@ -49,6 +49,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					}),
 				},
 				imageReader: {
+					readSubtitlePosition: async () => ({ ok: true, value: null }),
 					readObservation: async () => ({
 						ok: true,
 						value: {
@@ -97,6 +98,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					}),
 				},
 				imageReader: {
+					readSubtitlePosition: async () => ({ ok: true, value: null }),
 					readObservation: async () => ({
 						ok: true,
 						value: {
