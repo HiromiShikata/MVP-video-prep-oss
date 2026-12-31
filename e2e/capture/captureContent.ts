@@ -254,14 +254,34 @@ export const readCaptureContent = (directory: string): CaptureContent => {
 	return content;
 };
 
-/** The answers the fake AI gives the worker, taken from the same content. */
-export const fakeAiAnswersOf = (content: CaptureContent): string =>
-	JSON.stringify({
-		segments: content.transcript.map((segment) => ({
-			start: segment.startSeconds,
-			end: segment.endSeconds,
-			text: segment.text,
-		})),
+/**
+ * The answers the fake AI gives the worker, taken from the same content. The
+ * worker transcribes the audio in chunks of one minute, so the transcript is
+ * split into chunks, each with times relative to its own chunk, in chunk order.
+ */
+export const fakeAiAnswersOf = (
+	content: CaptureContent,
+	chunkSeconds = 60,
+): string => {
+	const totalSeconds = Math.max(
+		...content.transcript.map((segment) => segment.endSeconds),
+	);
+	const chunkCount = Math.ceil(totalSeconds / chunkSeconds);
+	const chunks = Array.from({ length: chunkCount }, (_, index) => {
+		const from = index * chunkSeconds;
+		const to = from + chunkSeconds;
+		return content.transcript
+			.filter(
+				(segment) => segment.startSeconds >= from && segment.startSeconds < to,
+			)
+			.map((segment) => ({
+				start: segment.startSeconds - from,
+				end: Math.min(segment.endSeconds, to) - from,
+				text: segment.text,
+			}));
+	});
+	return JSON.stringify({
+		chunks,
 		candidates: content.candidates.map((candidate) => ({
 			startSeconds: candidate.startSeconds,
 			endSeconds: candidate.endSeconds,
@@ -269,3 +289,4 @@ export const fakeAiAnswersOf = (content: CaptureContent): string =>
 			reason: candidate.reason,
 		})),
 	});
+};

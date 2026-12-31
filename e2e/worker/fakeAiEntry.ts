@@ -7,7 +7,8 @@ import type { WorkerEnv } from "../../src/worker/env";
 // The capture sets STYLECUT_FAKE_AI_ANSWERS to the JSON of its content, so the
 // transcript and the clip candidates it shows are the content's own.
 type FakeAiAnswers = {
-	segments: { start: number; end: number; text: string }[];
+	segments?: { start: number; end: number; text: string }[];
+	chunks?: { start: number; end: number; text: string }[][];
 	candidates: {
 		startSeconds: number;
 		endSeconds: number;
@@ -44,6 +45,10 @@ const neutralAnswers: FakeAiAnswers = {
 	],
 };
 
+// The worker transcribes the chunks of one source in order, so the n-th call
+// of the transcription model gets the n-th chunk of the answers.
+let transcriptionCalls = 0;
+
 const answersOf = (env: WorkerEnv): FakeAiAnswers => {
 	const configured = (env as { STYLECUT_FAKE_AI_ANSWERS?: string })
 		.STYLECUT_FAKE_AI_ANSWERS;
@@ -56,6 +61,11 @@ const fakeAi = (env: WorkerEnv) => ({
 	run: async (model: string, _input: Record<string, unknown>) => {
 		const answers = answersOf(env);
 		if (model.includes("whisper")) {
+			if (answers.chunks !== undefined) {
+				const chunk = answers.chunks[transcriptionCalls] ?? [];
+				transcriptionCalls += 1;
+				return { segments: chunk };
+			}
 			return { segments: answers.segments };
 		}
 		if (model.includes("llama")) {

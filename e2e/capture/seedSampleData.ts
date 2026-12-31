@@ -32,8 +32,7 @@ export type CaptureMedia = {
 	referenceSeconds: number;
 	sourceVideo: Buffer;
 	sourceSeconds: number;
-	audio: Buffer;
-	audioMs: number;
+	audioChunks: { startMs: number; durationMs: number; bytes: Buffer }[];
 	frames: { atSeconds: number; bytes: Buffer }[];
 };
 
@@ -140,8 +139,9 @@ const makeNeutralMedia = (dir: string): CaptureMedia => {
 		referenceSeconds: 20,
 		sourceVideo: bytes,
 		sourceSeconds: 20,
-		audio: readFileSync(audio),
-		audioMs: 20_000,
+		audioChunks: [
+			{ startMs: 0, durationMs: 20_000, bytes: readFileSync(audio) },
+		],
 		frames: [{ atSeconds: 0, bytes: readFileSync(frame) }],
 	};
 };
@@ -163,7 +163,42 @@ const makeContentMedia = (
 		"16000",
 		audioFile,
 	]);
-	const audioMs = Math.round(probeSeconds(audioFile) * 1000);
+	// The worker takes the audio in chunks of at most one minute.
+	const audioSeconds = Number(
+		execFileSync(
+			ffprobe,
+			[
+				"-v",
+				"error",
+				"-show_entries",
+				"format=duration",
+				"-of",
+				"csv=p=0",
+				audioFile,
+			],
+			{ encoding: "utf8", timeout: 60_000 },
+		).trim(),
+	);
+	const audioChunks: CaptureMedia["audioChunks"] = [];
+	for (let startMs = 0; startMs < audioSeconds * 1000; startMs += 60_000) {
+		const chunkFile = join(dir, `audio-${startMs}.wav`);
+		const durationMs = Math.min(
+			60_000,
+			Math.round(audioSeconds * 1000 - startMs),
+		);
+		runFfmpeg([
+			"-ss",
+			String(startMs / 1000),
+			"-t",
+			String(durationMs / 1000),
+			"-i",
+			audioFile,
+			"-c",
+			"copy",
+			chunkFile,
+		]);
+		audioChunks.push({ startMs, durationMs, bytes: readFileSync(chunkFile) });
+	}
 	const frames = [0, 30, 60, 90, 120, 150]
 		.filter((atSeconds) => atSeconds < sourceSeconds)
 		.map((atSeconds) => {
@@ -186,8 +221,7 @@ const makeContentMedia = (
 		referenceSeconds: probeSeconds(content.referenceClipPath),
 		sourceVideo: readFileSync(content.sourceVideoPath),
 		sourceSeconds,
-		audio: readFileSync(audioFile),
-		audioMs,
+		audioChunks,
 		frames,
 	};
 };
@@ -436,7 +470,7 @@ export const seedEmptyTenant = async (
 			data: {
 				name: "Blank Tenant",
 				sourceMediaRetentionDays: 30,
-				ownerEmail: "blank.owner@example.com",
+				ownerEmail: "blank.owner@tenant.test",
 			},
 		}),
 		"create empty tenant",
@@ -539,8 +573,13 @@ export const seedSampleData = async (
 			user,
 		]);
 	}
+	// An import makes an invitation for each row. Each imported user accepts
+	// that invitation, so the users list shows every user of the content.
+	const importedInvitations: { token: string; user: CaptureUser }[] = [];
 	for (const [roleName, users] of usersByRole) {
-		await jsonOf(
+		const imported = await jsonOf<{
+			invitations: { email: string; acceptUrl: string }[];
+		}>(
 			await ownerContext.post(`${tenantPath}/user-imports`, {
 				data: {
 					kind: "users",
@@ -549,6 +588,35 @@ export const seedSampleData = async (
 				},
 			}),
 			`import users for ${roleName}`,
+		);
+		for (const invitation of imported.invitations) {
+			const user = users.find(
+				(candidate) =>
+					candidate.email.toLowerCase() === invitation.email.toLowerCase(),
+			);
+			if (user === undefined) {
+				throw new Error(
+					`The import returned an unknown row ${invitation.email}`,
+				);
+			}
+			importedInvitations.push({ token: tokenOf(invitation.acceptUrl), user });
+		}
+	}
+	for (const { token, user } of importedInvitations) {
+		const userContext = await request.newContext({
+			baseURL,
+			extraHTTPHeaders: { origin: baseURL },
+		});
+		await jsonOf(
+			await userContext.post("/api/invitation-acceptances", {
+				data: {
+					token,
+					name: user.name,
+					password: SAMPLE_OWNER_PASSWORD,
+					displayLanguage: user.displayLanguage,
+				},
+			}),
+			"accept imported user invitation",
 		);
 	}
 
@@ -611,16 +679,18 @@ export const seedSampleData = async (
 		media.sourceVideo,
 		"upload source media",
 	);
-	await jsonOf(
-		await ownerContext.post(
-			`${sourcePath}/audio-chunks/0?startMs=0&durationMs=${media.audioMs}`,
-			{
-				headers: { "content-type": "application/octet-stream" },
-				data: media.audio,
-			},
-		),
-		"upload audio",
-	);
+	for (const [index, chunk] of media.audioChunks.entries()) {
+		await jsonOf(
+			await ownerContext.post(
+				`${sourcePath}/audio-chunks/${index}?startMs=${chunk.startMs}&durationMs=${chunk.durationMs}`,
+				{
+					headers: { "content-type": "application/octet-stream" },
+					data: chunk.bytes,
+				},
+			),
+			"upload audio",
+		);
+	}
 	for (const frame of media.frames) {
 		await jsonOf(
 			await ownerContext.post(
