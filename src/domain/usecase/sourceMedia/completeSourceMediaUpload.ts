@@ -12,11 +12,20 @@ export const completeSourceMediaUpload = async (
 	},
 	i: { actor: PermissionActor; tenantId: string; sourceMediaId: string },
 ) => {
-	if (!(await allowed(i.actor, i.tenantId, "media", "view", d.grants)))
-		return fail({ reason: "forbidden" as const });
 	const m = await d.sourceMedia.findById(i.tenantId, i.sourceMediaId),
 		s = await d.sourceMedia.findUploadSession(i.tenantId, i.sourceMediaId);
 	if (!m) return fail({ reason: "not_found" as const });
+	if (
+		!(await allowed(
+			i.actor,
+			i.tenantId,
+			"media",
+			"view",
+			d.grants,
+			m.registeredByTenantUserId,
+		))
+	)
+		return fail({ reason: "forbidden" as const });
 	if (!s) return fail({ reason: "upload_not_started" as const });
 	if (s.uploadedParts.length === 0)
 		return fail({ reason: "upload_incomplete" as const });

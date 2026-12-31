@@ -18,11 +18,20 @@ export const uploadSourceMediaPart = async (
 		bytes: Uint8Array;
 	},
 ) => {
-	if (!(await allowed(i.actor, i.tenantId, "media", "view", d.grants)))
-		return fail({ reason: "forbidden" as const });
 	const m = await d.sourceMedia.findById(i.tenantId, i.sourceMediaId),
 		s = await d.sourceMedia.findUploadSession(i.tenantId, i.sourceMediaId);
 	if (!m) return fail({ reason: "not_found" as const });
+	if (
+		!(await allowed(
+			i.actor,
+			i.tenantId,
+			"media",
+			"view",
+			d.grants,
+			m.registeredByTenantUserId,
+		))
+	)
+		return fail({ reason: "forbidden" as const });
 	if (!s) return fail({ reason: "upload_not_started" as const });
 	const etag = await d.files.uploadPart(
 		m.fileKey,
