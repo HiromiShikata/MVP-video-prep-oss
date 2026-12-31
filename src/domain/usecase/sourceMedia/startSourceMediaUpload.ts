@@ -12,14 +12,22 @@ export const startSourceMediaUpload = async (
 	},
 	i: { actor: PermissionActor; tenantId: string; sourceMediaId: string },
 ) => {
-	if (!(await allowed(i.actor, i.tenantId, "media", "view", d.grants)))
-		return fail({ reason: "forbidden" as const });
 	const m = await d.sourceMedia.findById(i.tenantId, i.sourceMediaId);
 	if (!m) return fail({ reason: "not_found" as const });
+	if (
+		!(await allowed(
+			i.actor,
+			i.tenantId,
+			"media",
+			"view",
+			d.grants,
+			m.registeredByTenantUserId,
+		))
+	)
+		return fail({ reason: "forbidden" as const });
 	if (await d.sourceMedia.findUploadSession(i.tenantId, i.sourceMediaId))
 		return fail({
-			reason: "invalid_input" as const,
-			detail: "upload already started",
+			reason: "upload_already_started" as const,
 		});
 	const id = await d.files.createMultipartUpload(m.fileKey);
 	await d.sourceMedia.saveUploadSession(i.tenantId, i.sourceMediaId, {

@@ -19,6 +19,12 @@ import { startSourceMediaUpload } from "../../../domain/usecase/sourceMedia/star
 import { uploadSourceMediaPart } from "../../../domain/usecase/sourceMedia/uploadSourceMediaPart";
 import { completeSourceMediaUpload } from "../../../domain/usecase/sourceMedia/completeSourceMediaUpload";
 import { abortSourceMediaUpload } from "../../../domain/usecase/sourceMedia/abortSourceMediaUpload";
+import { streamSourceMediaContent } from "../../../domain/usecase/sourceMedia/streamSourceMediaContent";
+import { streamStyleGuideReferenceVideoContent } from "../../../domain/usecase/styleGuide/streamStyleGuideReferenceVideoContent";
+import { startStyleGuideReferenceVideoUpload } from "../../../domain/usecase/styleGuide/startStyleGuideReferenceVideoUpload";
+import { uploadStyleGuideReferenceVideoPart } from "../../../domain/usecase/styleGuide/uploadStyleGuideReferenceVideoPart";
+import { completeStyleGuideReferenceVideoUpload } from "../../../domain/usecase/styleGuide/completeStyleGuideReferenceVideoUpload";
+import { abortStyleGuideReferenceVideoUpload } from "../../../domain/usecase/styleGuide/abortStyleGuideReferenceVideoUpload";
 import type { DomainResult } from "../../../domain/result";
 import type { UseCaseError } from "../../../domain/usecase/UseCaseError";
 
@@ -42,11 +48,6 @@ type SourceMediaBody = {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;
-
-const isArrayBufferFile = (
-	value: unknown,
-): value is { arrayBuffer: () => Promise<ArrayBuffer> } =>
-	isRecord(value) && typeof value.arrayBuffer === "function";
 
 const parseStyleGuideRuleBody = (value: unknown): StyleGuideRuleBody | null => {
 	if (!isRecord(value)) return null;
@@ -93,13 +94,17 @@ const result = <Value>(
 			? 404
 			: e.reason === "forbidden"
 				? 403
-				: e.reason === "upload_not_started" || e.reason === "upload_incomplete"
+				: e.reason === "upload_not_started" ||
+						e.reason === "upload_incomplete" ||
+						e.reason === "upload_already_started"
 					? 409
 					: e.reason === "service_failed" || e.reason === "limit_reached"
 						? 502
 						: 400;
 	return c.json(
-		e.detail ? { error: e.reason, detail: e.detail } : { error: e.reason },
+		e.detail
+			? { error: { code: e.reason, message: e.detail } }
+			: { error: { code: e.reason } },
 		status,
 	);
 };
@@ -136,27 +141,47 @@ const actorFor = (c: ContentContext): PermissionActor => {
 	return actor;
 };
 contentRoutes.use(async (c, n) => {
-	if (!c.get("actor")) return c.json({ error: "unauthenticated" }, 401);
+	if (!c.get("actor"))
+		return c.json({ error: { code: "unauthenticated" } }, 401);
 	return n();
 });
 contentRoutes.use("*", async (c, n) => {
-	if (!c.get("actor")) return c.json({ error: "unauthenticated" }, 401);
+	if (!c.get("actor"))
+		return c.json({ error: { code: "unauthenticated" } }, 401);
 	return n();
 });
 contentRoutes.get("/style-guides", async (c) =>
-	result(
-		c,
-		await listStyleGuides(
+	(async () => {
+		const r = await listStyleGuides(
 			{ ...deps(c) },
 			{ actor: actorFor(c), tenantId: routeParam(c, "tenantId") },
-		),
-		200,
-	),
+		);
+		if (!r.ok) return result(c, r, 200);
+		const repository = new D1StyleGuideRepository(c.env.DB);
+		const items = await Promise.all(
+			r.value.map(async (guide) => {
+				const rules = await repository.findRules(guide.id);
+				return {
+					id: guide.id,
+					name: guide.name,
+					ruleCount: rules.length,
+					draftRuleCount: rules.filter((x) => x.status === "draft").length,
+					state:
+						rules.length > 0 && rules.every((x) => x.status === "confirmed")
+							? "confirmed"
+							: "draft",
+					updatedAt: guide.updatedAt,
+					createdByTenantUserId: guide.createdByTenantUserId,
+				};
+			}),
+		);
+		return c.json({ items, total: items.length }, 200);
+	})(),
 );
 contentRoutes.post("/style-guides", async (c) => {
 	const body = await c.req.json<unknown>();
 	if (!isRecord(body) || typeof body.name !== "string")
-		return c.json({ error: "invalid_input", detail: "name" }, 400);
+		return c.json({ error: { code: "invalid_input", message: "name" } }, 400);
 	return result(
 		c,
 		await createStyleGuide(
@@ -192,12 +217,14 @@ contentRoutes.get("/style-guides/:styleGuideId/rules", async (c) => {
 		routeParam(c, "tenantId"),
 		routeParam(c, "styleGuideId"),
 	);
-	if (!x) return c.json({ error: "not_found" }, 404);
-	return c.json(await g.findRules(x.id));
+	if (!x) return c.json({ error: { code: "not_found" } }, 404);
+	const rules = await g.findRules(x.id);
+	return c.json({ items: rules, total: rules.length });
 });
 contentRoutes.post("/style-guides/:styleGuideId/rules", async (c) => {
 	const b = parseStyleGuideRuleBody(await c.req.json<unknown>());
-	if (!b) return c.json({ error: "invalid_input", detail: "rule" }, 400);
+	if (!b)
+		return c.json({ error: { code: "invalid_input", message: "rule" } }, 400);
 	return result(
 		c,
 		await createStyleGuideRule(
@@ -216,7 +243,8 @@ contentRoutes.post("/style-guides/:styleGuideId/rules", async (c) => {
 });
 contentRoutes.put("/style-guides/:styleGuideId/rules/:ruleId", async (c) => {
 	const b = parseStyleGuideRuleBody(await c.req.json<unknown>());
-	if (!b) return c.json({ error: "invalid_input", detail: "rule" }, 400);
+	if (!b)
+		return c.json({ error: { code: "invalid_input", message: "rule" } }, 400);
 	return result(
 		c,
 		await replaceStyleGuideRule(
@@ -244,16 +272,19 @@ contentRoutes.get("/style-guides/:styleGuideId/reference-videos", async (c) => {
 	);
 	if (!guide.ok) return result(c, guide, 200);
 	const repository = new D1StyleGuideRepository(c.env.DB);
-	return c.json(await repository.findReferenceVideos(guide.value.id), 200);
+	const videos = await repository.findReferenceVideos(guide.value.id);
+	return c.json({ items: videos, total: videos.length }, 200);
 });
 contentRoutes.post(
 	"/style-guides/:styleGuideId/reference-videos",
 	async (c) => {
-		const form = await c.req.formData();
-		const file = form.get("file");
-		const durationSeconds = Number(form.get("durationSeconds"));
-		if (!isArrayBufferFile(file) || !Number.isFinite(durationSeconds))
-			return c.json({ error: "invalid_input", detail: "reference_video" }, 400);
+		const body = await c.req.json<unknown>();
+		const durationSeconds = isRecord(body) ? Number(body.durationSeconds) : NaN;
+		if (!Number.isFinite(durationSeconds))
+			return c.json(
+				{ error: { code: "invalid_input", message: "reference_video" } },
+				400,
+			);
 		return result(
 			c,
 			await registerStyleGuideReferenceVideo(
@@ -263,7 +294,6 @@ contentRoutes.post(
 					tenantId: routeParam(c, "tenantId"),
 					styleGuideId: routeParam(c, "styleGuideId"),
 					referenceVideoId: crypto.randomUUID(),
-					bytes: new Uint8Array(await file.arrayBuffer()),
 					durationSeconds,
 				},
 			),
@@ -271,16 +301,129 @@ contentRoutes.post(
 		);
 	},
 );
+contentRoutes.post(
+	"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/upload-parts",
+	async (c) =>
+		result(
+			c,
+			await startStyleGuideReferenceVideoUpload(
+				{ ...deps(c) },
+				{
+					actor: actorFor(c),
+					tenantId: routeParam(c, "tenantId"),
+					styleGuideId: routeParam(c, "styleGuideId"),
+					referenceVideoId: routeParam(c, "referenceVideoId"),
+				},
+			),
+			201,
+		),
+);
+contentRoutes.put(
+	"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/upload-parts/:partNumber",
+	async (c) =>
+		result(
+			c,
+			await uploadStyleGuideReferenceVideoPart(
+				{ ...deps(c) },
+				{
+					actor: actorFor(c),
+					tenantId: routeParam(c, "tenantId"),
+					styleGuideId: routeParam(c, "styleGuideId"),
+					referenceVideoId: routeParam(c, "referenceVideoId"),
+					partNumber: Number(routeParam(c, "partNumber")),
+					bytes: new Uint8Array(await c.req.arrayBuffer()),
+				},
+			),
+			200,
+		),
+);
+contentRoutes.post(
+	"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/upload-parts/complete",
+	async (c) =>
+		result(
+			c,
+			await completeStyleGuideReferenceVideoUpload(
+				{ ...deps(c) },
+				{
+					actor: actorFor(c),
+					tenantId: routeParam(c, "tenantId"),
+					styleGuideId: routeParam(c, "styleGuideId"),
+					referenceVideoId: routeParam(c, "referenceVideoId"),
+				},
+			),
+			200,
+		),
+);
+contentRoutes.delete(
+	"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/upload-parts",
+	async (c) => {
+		const r = await abortStyleGuideReferenceVideoUpload(
+			{ ...deps(c) },
+			{
+				actor: actorFor(c),
+				tenantId: routeParam(c, "tenantId"),
+				styleGuideId: routeParam(c, "styleGuideId"),
+				referenceVideoId: routeParam(c, "referenceVideoId"),
+			},
+		);
+		return r.ok ? c.body(null, 204) : result(c, r, 400);
+	},
+);
+contentRoutes.get(
+	"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/content",
+	async (c) => {
+		const r = await streamStyleGuideReferenceVideoContent(
+			{ ...deps(c) },
+			{
+				actor: actorFor(c),
+				tenantId: routeParam(c, "tenantId"),
+				styleGuideId: routeParam(c, "styleGuideId"),
+				referenceVideoId: routeParam(c, "referenceVideoId"),
+				range: c.req.header("range") ?? null,
+			},
+		);
+		if (!r.ok)
+			return c.json(
+				{ error: { code: r.error.reason } },
+				r.error.reason === "not_found"
+					? 404
+					: r.error.reason === "forbidden"
+						? 403
+						: 416,
+			);
+		const length = r.value.end - r.value.start + 1;
+		const headers: Record<string, string> = {
+			"Content-Length": String(length),
+			"Cache-Control": "private, no-store",
+			"Accept-Ranges": "bytes",
+			"Content-Type": "video/mp4",
+			"X-Content-Type-Options": "nosniff",
+		};
+		if (r.value.partial)
+			headers["Content-Range"] =
+				`bytes ${r.value.start}-${r.value.end}/${r.value.size}`;
+		return new Response(r.value.stream, {
+			status: r.value.partial ? 206 : 200,
+			headers,
+		});
+	},
+);
 contentRoutes.post("/source-media", async (c) => {
 	let body: unknown;
 	try {
 		body = await c.req.json<unknown>();
 	} catch {
-		return c.json({ error: "invalid_input", detail: "source_media" }, 400);
+		return c.json(
+			{ error: { code: "invalid_input", message: "source_media" } },
+			400,
+		);
 	}
 	const b = parseSourceMediaBody(body);
 	if (!b)
-		return c.json({ error: "invalid_input", detail: "source_media" }, 400);
+		return c.json(
+			{ error: { code: "invalid_input", message: "source_media" } },
+			400,
+		);
 	return result(
 		c,
 		await registerSourceMedia(
@@ -299,14 +442,15 @@ contentRoutes.post("/source-media", async (c) => {
 	);
 });
 contentRoutes.get("/source-media", async (c) =>
-	result(
-		c,
-		await listSourceMedia(
+	(async () => {
+		const r = await listSourceMedia(
 			{ ...deps(c) },
 			{ actor: actorFor(c), tenantId: routeParam(c, "tenantId") },
-		),
-		200,
-	),
+		);
+		return r.ok
+			? c.json({ items: r.value, total: r.value.length }, 200)
+			: result(c, r, 200);
+	})(),
 );
 contentRoutes.get("/source-media/:sourceMediaId", async (c) =>
 	result(
@@ -381,4 +525,38 @@ contentRoutes.delete("/source-media/:sourceMediaId/upload-parts", async (c) => {
 	);
 	if (!r.ok) return result(c, r, 400);
 	return c.body(null, 204);
+});
+contentRoutes.get("/source-media/:sourceMediaId/content", async (c) => {
+	const r = await streamSourceMediaContent(
+		{ ...deps(c) },
+		{
+			actor: actorFor(c),
+			tenantId: routeParam(c, "tenantId"),
+			id: routeParam(c, "sourceMediaId"),
+			range: c.req.header("range") ?? null,
+		},
+	);
+	if (!r.ok)
+		return c.json(
+			{ error: { code: r.error.reason } },
+			r.error.reason === "not_found"
+				? 404
+				: r.error.reason === "forbidden"
+					? 403
+					: 416,
+		);
+	const headers: Record<string, string> = {
+		"Content-Length": String(r.value.end - r.value.start + 1),
+		"Cache-Control": "private, no-store",
+		"Accept-Ranges": "bytes",
+		"Content-Type": "video/mp4",
+		"X-Content-Type-Options": "nosniff",
+	};
+	if (r.value.partial)
+		headers["Content-Range"] =
+			`bytes ${r.value.start}-${r.value.end}/${r.value.size}`;
+	return new Response(r.value.stream, {
+		status: r.value.partial ? 206 : 200,
+		headers,
+	});
 });

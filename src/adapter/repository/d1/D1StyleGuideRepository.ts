@@ -2,6 +2,7 @@ import type { StyleGuideRepository } from "../../../domain/usecase/adapter-inter
 import type { StyleGuide } from "../../../domain/entity/styleGuide";
 import type { StyleGuideRule } from "../../../domain/entity/styleGuideRule";
 import type { StyleGuideReferenceVideo } from "../../../domain/entity/styleGuideReferenceVideo";
+import type { SourceMediaUploadSession } from "../../../domain/usecase/adapter-interface/repository/StyleGuideRepository";
 export class D1StyleGuideRepository implements StyleGuideRepository {
 	constructor(private readonly db: D1Database) {}
 	private guide(r: Record<string, unknown>): StyleGuide {
@@ -10,6 +11,7 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 			tenantId: String(r.tenant_id),
 			name: String(r.name),
 			updatedAt: String(r.updated_at),
+			createdByTenantUserId: String(r.created_by_tenant_user_id),
 		};
 	}
 	private rule(r: Record<string, unknown>): StyleGuideRule {
@@ -27,7 +29,7 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 			fileKey: String(r.file_key),
 			durationSeconds: Number(r.duration_seconds),
 			kind: r.kind as "finished",
-		};
+		} as StyleGuideReferenceVideo;
 	}
 	async findById(t: string, id: string) {
 		const r = await this.db
@@ -63,8 +65,16 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 	}
 	async save(g: StyleGuide) {
 		await this.db
-			.prepare("INSERT OR REPLACE INTO style_guides VALUES (?,?,?,?)")
-			.bind(g.id, g.tenantId, g.name, g.updatedAt)
+			.prepare(
+				"INSERT OR REPLACE INTO style_guides (id,tenant_id,name,updated_at,created_by_tenant_user_id) VALUES (?,?,?,?,?)",
+			)
+			.bind(
+				g.id,
+				g.tenantId,
+				g.name,
+				g.updatedAt,
+				g.createdByTenantUserId ?? "",
+			)
 			.run();
 	}
 	async saveRule(r: StyleGuideRule) {
@@ -76,9 +86,17 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 	async saveReferenceVideo(v: StyleGuideReferenceVideo) {
 		await this.db
 			.prepare(
-				"INSERT OR REPLACE INTO style_guide_reference_videos VALUES (?,?,?,?,?)",
+				"INSERT OR REPLACE INTO style_guide_reference_videos (id,style_guide_id,file_key,duration_seconds,kind,created_by_tenant_user_id) VALUES (?,?,?,?,?,?)",
 			)
-			.bind(v.id, v.styleGuideId, v.fileKey, v.durationSeconds, v.kind)
+			.bind(
+				v.id,
+				v.styleGuideId,
+				v.fileKey,
+				v.durationSeconds,
+				v.kind,
+				(v as StyleGuideReferenceVideo & { createdByTenantUserId?: string })
+					.createdByTenantUserId ?? "",
+			)
 			.run();
 	}
 	async findReferenceVideos(g: string) {
@@ -98,5 +116,49 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 			.bind(g, id)
 			.first<Record<string, unknown>>();
 		return r ? this.video(r) : null;
+	}
+	async findReferenceVideoUploadSession(g: string, id: string) {
+		const r = await this.db
+			.prepare(
+				"SELECT * FROM style_guide_reference_video_upload_sessions WHERE style_guide_id=? AND reference_video_id=?",
+			)
+			.bind(g, id)
+			.first<Record<string, unknown>>();
+		return r
+			? {
+					storageUploadId: String(r.storage_upload_id),
+					uploadedParts: JSON.parse(
+						String(r.uploaded_parts_json),
+					) as SourceMediaUploadSession["uploadedParts"],
+				}
+			: null;
+	}
+	async saveReferenceVideoUploadSession(
+		g: string,
+		id: string,
+		s: SourceMediaUploadSession,
+	) {
+		await this.db
+			.prepare(
+				"INSERT OR REPLACE INTO style_guide_reference_video_upload_sessions VALUES (?,?,?,?)",
+			)
+			.bind(g, id, s.storageUploadId, JSON.stringify(s.uploadedParts))
+			.run();
+	}
+	async deleteReferenceVideoUploadSession(g: string, id: string) {
+		await this.db
+			.prepare(
+				"DELETE FROM style_guide_reference_video_upload_sessions WHERE style_guide_id=? AND reference_video_id=?",
+			)
+			.bind(g, id)
+			.run();
+	}
+	async deleteReferenceVideo(g: string, id: string) {
+		await this.db
+			.prepare(
+				"DELETE FROM style_guide_reference_videos WHERE style_guide_id=? AND id=?",
+			)
+			.bind(g, id)
+			.run();
 	}
 }

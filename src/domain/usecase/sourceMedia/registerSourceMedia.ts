@@ -1,6 +1,6 @@
 import { succeed, fail } from "../../result";
 import { registerSourceMedia as make } from "../../entity/sourceMedia";
-import { allowed } from "../helpers";
+import { allowed, isTenantMismatch } from "../helpers";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { TenantRepository } from "../adapter-interface/repository/TenantRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
@@ -21,8 +21,10 @@ export const registerSourceMedia = async (
 		now: string;
 	},
 ) => {
-	if (!(await allowed(i.actor, i.tenantId, "media", "register", d.grants)))
+	if (isTenantMismatch(i.actor, i.tenantId))
 		return fail({ reason: "not_found" as const });
+	if (!(await allowed(i.actor, i.tenantId, "media", "register", d.grants)))
+		return fail({ reason: "forbidden" as const });
 	const t = await d.tenants.findById(i.tenantId);
 	if (!t) return fail({ reason: "not_found" as const });
 	const r = make({

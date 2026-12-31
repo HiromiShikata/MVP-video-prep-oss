@@ -30,4 +30,20 @@ export class R2FileStorage implements FileStorage {
 	async abortMultipartUpload(k: string, u: string) {
 		await this.bucket.resumeMultipartUpload(k, u).abort();
 	}
+	async head(k: string) {
+		const o = await this.bucket.head(k);
+		return o ? { size: o.size } : null;
+	}
+	async openStream(
+		k: string,
+		range: { offset: number; length: number } | null,
+	) {
+		const o = await this.bucket.get(
+			k,
+			range
+				? { range: { offset: range.offset, length: range.length } }
+				: undefined,
+		);
+		return o?.body ?? null;
+	}
 }
