@@ -2,6 +2,10 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { handleClipJobBatch } from "../../../worker/index";
 import type { PermissionActor } from "../../../domain/entity/permissionDecision";
+import type {
+	PermissionCode,
+	PermissionOperation,
+} from "../../../domain/entity/permission";
 import type { WorkerEnv } from "../../../worker/env";
 import type { ClipJobMessage } from "../../../domain/usecase/clip/ClipJobMessage";
 import { D1SourceMediaRepository } from "../../repository/d1/D1SourceMediaRepository";
@@ -16,12 +20,12 @@ let local: Local;
 type Variables = { actor: PermissionActor | undefined };
 
 const grant = (
-	permissionCode: "media" | "clip_subtitle" | "export",
-	operations: string[],
+	permissionCode: PermissionCode,
+	operations: PermissionOperation[],
 ) => ({
 	roleKind: "custom" as const,
-	permissionCode: permissionCode as "media",
-	operations: operations as "view"[],
+	permissionCode,
+	operations,
 	visibleScope: "tenant" as const,
 	roleOrganizationIds: [],
 });
