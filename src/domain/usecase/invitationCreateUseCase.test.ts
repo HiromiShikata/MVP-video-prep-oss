@@ -14,6 +14,7 @@ import {
 } from "./testDoubles";
 
 const ownerActor: PermissionActor = {
+	isSuperAdmin: false,
 	tenantId: "tenant-a",
 	tenantUserId: "tu-owner",
 	tenantUserStatus: "active",

@@ -5,7 +5,7 @@ import type {
 	SessionRepository,
 } from "./adapter-interface/repository/SessionRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
-import { timestampToEpochMilliseconds } from "../entity/timestamp";
+import { parseUtcTimestamp } from "../entity/timestamp";
 import type { User } from "../entity/user";
 import { type DomainResult, fail, succeed } from "../result";
 
@@ -31,9 +31,12 @@ export const SessionGetUseCase =
 		if (session === null) {
 			return fail({ reason: "unauthenticated" });
 		}
-		const isExpired =
-			timestampToEpochMilliseconds(dependencies.clock.now()) >=
-			timestampToEpochMilliseconds(session.expiresAt);
+		const now = parseUtcTimestamp(dependencies.clock.now());
+		const expiresAt = parseUtcTimestamp(session.expiresAt);
+		if (!now.ok || !expiresAt.ok) {
+			return fail({ reason: "unauthenticated" });
+		}
+		const isExpired = now.value >= expiresAt.value;
 		if (isExpired) {
 			return fail({ reason: "unauthenticated" });
 		}

@@ -73,7 +73,7 @@ export const RoleUpdateUseCase =
 		const updated = { ...role, name };
 		const rows = permissions
 			.map((permission, index) =>
-				createRolePermission({
+				createRolePermission(role, {
 					id: `${role.id}-permission-${index}`,
 					roleId: role.id,
 					...permission,

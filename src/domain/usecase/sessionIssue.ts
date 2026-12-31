@@ -26,11 +26,15 @@ export const issueSession = async (
 ): Promise<IssuedSession> => {
 	const now = dependencies.clock.now();
 	const token = dependencies.tokenGenerator.generate();
+	const expiresAt = addSecondsToTimestamp(now, sessionLifetimeSeconds);
+	if (!expiresAt.ok) {
+		throw new Error(expiresAt.error.reason);
+	}
 	const session: Session = {
 		id: dependencies.idGenerator.generate(),
 		userId,
 		tokenHash: await dependencies.tokenHasher.hash(token),
-		expiresAt: addSecondsToTimestamp(now, sessionLifetimeSeconds),
+		expiresAt: expiresAt.value,
 		createdAt: now,
 	};
 	await dependencies.sessionRepository.save(session);

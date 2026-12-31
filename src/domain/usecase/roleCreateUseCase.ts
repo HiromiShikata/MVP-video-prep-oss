@@ -64,7 +64,7 @@ const build = async (
 	};
 	const rows = [];
 	for (const permission of permissions) {
-		const result = createRolePermission({
+		const result = createRolePermission(role, {
 			id: d.idGenerator.generate(),
 			roleId,
 			...permission,
