@@ -214,6 +214,31 @@ describe("UserImportCreateUseCase", () => {
 			imports.calls[0]?.organizations.map((organization) => organization.name),
 		).toEqual(["Org B", "Org C"]);
 	});
+	it("validates a dry run without registering or issuing invitations", async () => {
+		const setupValue = setup();
+		const result = await setupValue.create({
+			actor,
+			kind: "users",
+			roleId: "role-member",
+			csvText:
+				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+			dryRun: true,
+		});
+		expect(result).toEqual({ ok: true, value: { rowCount: 1 } });
+		expect(setupValue.imports.calls).toHaveLength(0);
+	});
+	it("reports rowCount for a registered import", async () => {
+		const setupValue = setup();
+		const result = await setupValue.create({
+			actor,
+			kind: "organizations",
+			roleId: null,
+			csvText: "name\nOrg B\nOrg C\n",
+			dryRun: false,
+		});
+		expect(result.ok && result.value.rowCount).toBe(2);
+		expect(setupValue.imports.calls).toHaveLength(1);
+	});
 	it("reports an already-member row as csv_invalid", async () => {
 		const setupValue = setup();
 		await setupValue.users.save({
