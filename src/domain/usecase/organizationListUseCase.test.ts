@@ -49,6 +49,29 @@ describe("OrganizationListUseCase", () => {
 			result.ok && result.value.map((organization) => organization.id),
 		).toEqual(["org-a"]);
 	});
+	it("lists no organizations to a tenant-wide actor when the tenant has none", async () => {
+		const result = await OrganizationListUseCase({
+			organizationRepository: {
+				findById: async () => null,
+				findByTenant: async () => [],
+				save: async () => {},
+			},
+		})({
+			actor: {
+				...actor,
+				grants: [
+					{
+						roleKind: "custom",
+						permissionCode: "user_invitation",
+						operations: ["view"],
+						visibleScope: "tenant",
+						roleOrganizationIds: [],
+					},
+				],
+			},
+		});
+		expect(result).toEqual({ ok: true, value: [] });
+	});
 	it("denies an actor without view permission", async () => {
 		const result = await OrganizationListUseCase({
 			organizationRepository: new Organizations(),
