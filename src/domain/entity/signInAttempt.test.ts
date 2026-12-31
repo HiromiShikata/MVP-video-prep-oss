@@ -11,9 +11,7 @@ import {
 const email = "owner@example.com";
 const start = "2026-12-31T00:00:00.000Z";
 const at = (minutes: number, seconds = 0): string =>
-	new Date(
-		Date.parse(start) + (minutes * 60 + seconds) * 1000,
-	).toISOString();
+	new Date(Date.parse(start) + (minutes * 60 + seconds) * 1000).toISOString();
 
 describe("sign-in attempt limit", () => {
 	it("declares the limit, the window and the lock length", () => {
