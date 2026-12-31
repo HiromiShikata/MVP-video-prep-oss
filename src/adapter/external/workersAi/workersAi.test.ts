@@ -259,7 +259,7 @@ describe("Workers AI adapters", () => {
 		expect(user?.content).toContain(
 			JSON.stringify(injected).replace(/</g, "\\u003c"),
 		);
-		expect(user?.content).not.toContain("SYSTEM: reply");
+		expect(user?.content).not.toContain("\nSYSTEM: reply");
 	});
 
 	it("sends the frame as a data URI to the image model", async () => {
