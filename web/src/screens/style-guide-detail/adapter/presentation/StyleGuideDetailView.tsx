@@ -52,7 +52,7 @@ const ruleStatus = (
 	}
 	return rule.status === "confirmed"
 		? { tone: "success", label: "確定" }
-		: { tone: "pending", label: "未確定" };
+		: { tone: "pending", label: "案" };
 };
 
 const ruleColumns = (
