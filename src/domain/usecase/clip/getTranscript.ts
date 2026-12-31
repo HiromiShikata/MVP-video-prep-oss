@@ -6,6 +6,7 @@ import type { SourceMediaRepository } from "../adapter-interface/repository/Sour
 import type { TranscriptSegmentRepository } from "../adapter-interface/repository/TranscriptSegmentRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
+import { expireStaleMedia, nowIso } from "./staleProcessing";
 
 export type TranscriptView = {
 	processingState: ProcessingState;
@@ -17,14 +18,23 @@ export const getTranscript = async (
 		sourceMedia: SourceMediaRepository;
 		transcriptSegments: TranscriptSegmentRepository;
 	},
-	input: { actor: PermissionActor; tenantId: string; sourceMediaId: string },
+	input: {
+		actor: PermissionActor;
+		tenantId: string;
+		sourceMediaId: string;
+		now?: string;
+	},
 ): Promise<DomainResult<TranscriptView, ClipUseCaseError>> => {
-	const media = await deps.sourceMedia.findById(
+	const loaded = await deps.sourceMedia.findById(
 		input.tenantId,
 		input.sourceMediaId,
 	);
-	if (!media) {
+	if (!loaded) {
 		return fail({ reason: "not_found" });
+	}
+	const media = expireStaleMedia(loaded, input.now ?? nowIso());
+	if (media !== loaded) {
+		await deps.sourceMedia.save(media);
 	}
 	const allowed = permitMediaAccess({
 		actor: input.actor,

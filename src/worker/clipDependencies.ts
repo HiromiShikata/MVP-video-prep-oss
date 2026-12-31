@@ -10,6 +10,7 @@ import { D1SourceMediaFrameRepository } from "../adapter/repository/d1/D1SourceM
 import { D1SourceMediaRepository } from "../adapter/repository/d1/D1SourceMediaRepository";
 import { D1StyleGuideRepository } from "../adapter/repository/d1/D1StyleGuideRepository";
 import { D1StyleGuideReader } from "../adapter/repository/d1/D1StyleGuideReader";
+import { D1StaleProcessingRepository } from "../adapter/repository/d1/D1StaleProcessingRepository";
 import { D1TranscriptSegmentRepository } from "../adapter/repository/d1/D1TranscriptSegmentRepository";
 import { R2FileStorage } from "../adapter/external/r2/R2FileStorage";
 import { CloudflareClipJobQueue } from "../adapter/external/queue/CloudflareClipJobQueue";
@@ -42,6 +43,7 @@ export const createClipDependencies = (env: WorkerEnv) => {
 		exportJobs: new D1ClipExportJobRepository(env.DB),
 		mediaData: new D1SourceMediaDataRepository(env.DB),
 		invitations: new D1InvitationCountRepository(env.DB),
+		stale: new D1StaleProcessingRepository(env.DB),
 		styleGuides: new D1StyleGuideReader(env.DB),
 		styleGuideRecords: new D1StyleGuideRepository(env.DB),
 		transcription: new WorkersAiTranscriptionService(ai, files),
