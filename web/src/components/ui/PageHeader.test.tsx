@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { Button } from "./Button";
 import { PageHeader } from "./PageHeader";
 
 describe("PageHeader", () => {
@@ -37,5 +38,13 @@ describe("PageHeader", () => {
 		);
 		expect(markup).toContain("fixed inset-x-0 bottom-0");
 		expect(markup).toContain("md:static");
+	});
+
+	it("makes the narrow-screen action bar span the viewport", () => {
+		const markup = renderToStaticMarkup(
+			<PageHeader breadcrumbs={[]} title="x" action={<Button>保存</Button>} />,
+		);
+		expect(markup).toContain("fixed inset-x-0 bottom-0");
+		expect(markup).toMatch(/fixed inset-x-0 bottom-0[^\"]*\bw-full\b/);
 	});
 });

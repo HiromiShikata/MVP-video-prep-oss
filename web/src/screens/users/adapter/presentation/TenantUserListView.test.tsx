@@ -133,4 +133,13 @@ describe("TenantUserListView", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("uses an outlined red action for suspending a user", () => {
+		const markup = renderToStaticMarkup(
+			<TenantUserListView {...baseProps} suspendTarget={active} />,
+		);
+		expect(markup).toContain("border-danger");
+		expect(markup).toContain("text-danger");
+		expect(markup).not.toContain("bg-danger text-background");
+	});
 });

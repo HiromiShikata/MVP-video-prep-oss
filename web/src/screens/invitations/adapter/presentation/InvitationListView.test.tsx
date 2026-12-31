@@ -180,4 +180,14 @@ describe("InvitationListView", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("keeps one primary action while the create dialog is open", () => {
+		const markup = renderToStaticMarkup(
+			<InvitationListView
+				{...baseProps}
+				create={{ ...baseProps.create, isOpen: true }}
+			/>,
+		);
+		expect(markup.match(/bg-primary/g) ?? []).toHaveLength(1);
+	});
 });
