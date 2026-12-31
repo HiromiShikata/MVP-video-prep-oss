@@ -12,7 +12,7 @@ export type UserOrganizationImport = {
 };
 
 export type ImportRowError = {
-	lineNumber: number;
+	rowNumber: number;
 	reason:
 		| "column_count_mismatch"
 		| "header_mismatch"
@@ -25,10 +25,10 @@ export type ImportRowError = {
 		| "organization_not_found";
 };
 
-export type OrganizationImportRow = { lineNumber: number; name: string };
+export type OrganizationImportRow = { rowNumber: number; name: string };
 
 export type UserImportRow = {
-	lineNumber: number;
+	rowNumber: number;
 	email: string;
 	name: string;
 	displayLanguage: DisplayLanguage;
@@ -80,7 +80,7 @@ export const validateOrganizationImportCsv = (
 		return fail({
 			rowErrors: [
 				{
-					lineNumber: headerRecord?.lineNumber ?? 1,
+					rowNumber: headerRecord?.rowNumber ?? 1,
 					reason: "header_mismatch",
 				},
 			],
@@ -92,7 +92,7 @@ export const validateOrganizationImportCsv = (
 	for (const record of body) {
 		if (record.cells.length !== organizationImportHeader.length) {
 			errors.push({
-				lineNumber: record.lineNumber,
+				rowNumber: record.rowNumber,
 				reason: "column_count_mismatch",
 			});
 			continue;
@@ -101,15 +101,15 @@ export const validateOrganizationImportCsv = (
 		const name = rawName.trim();
 		const nameError = validateName(name);
 		if (nameError !== null) {
-			errors.push({ lineNumber: record.lineNumber, reason: nameError });
+			errors.push({ rowNumber: record.rowNumber, reason: nameError });
 			continue;
 		}
 		if (names.has(name)) {
-			errors.push({ lineNumber: record.lineNumber, reason: "name_duplicated" });
+			errors.push({ rowNumber: record.rowNumber, reason: "name_duplicated" });
 			continue;
 		}
 		names.add(name);
-		rows.push({ lineNumber: record.lineNumber, name });
+		rows.push({ rowNumber: record.rowNumber, name });
 	}
 	return finish(rows, errors);
 };
@@ -127,7 +127,7 @@ export const validateUserImportCsv = (
 		return fail({
 			rowErrors: [
 				{
-					lineNumber: headerRecord?.lineNumber ?? 1,
+					rowNumber: headerRecord?.rowNumber ?? 1,
 					reason: "header_mismatch",
 				},
 			],
@@ -139,7 +139,7 @@ export const validateUserImportCsv = (
 	for (const record of body) {
 		if (record.cells.length !== userImportHeader.length) {
 			errors.push({
-				lineNumber: record.lineNumber,
+				rowNumber: record.rowNumber,
 				reason: "column_count_mismatch",
 			});
 			continue;
@@ -153,37 +153,37 @@ export const validateUserImportCsv = (
 		const email = rawEmail.toLowerCase();
 		const nameError = validateName(rawName);
 		if (!emailPattern.test(email)) {
-			errors.push({ lineNumber: record.lineNumber, reason: "email_invalid" });
+			errors.push({ rowNumber: record.rowNumber, reason: "email_invalid" });
 			continue;
 		}
 		if (emails.has(email)) {
 			errors.push({
-				lineNumber: record.lineNumber,
+				rowNumber: record.rowNumber,
 				reason: "email_duplicated",
 			});
 			continue;
 		}
 		if (nameError !== null) {
-			errors.push({ lineNumber: record.lineNumber, reason: nameError });
+			errors.push({ rowNumber: record.rowNumber, reason: nameError });
 			continue;
 		}
 		if (rawLanguage !== "ja" && rawLanguage !== "en") {
 			errors.push({
-				lineNumber: record.lineNumber,
+				rowNumber: record.rowNumber,
 				reason: "display_language_invalid",
 			});
 			continue;
 		}
 		if (!existingOrganizationNames.includes(rawOrganization)) {
 			errors.push({
-				lineNumber: record.lineNumber,
+				rowNumber: record.rowNumber,
 				reason: "organization_not_found",
 			});
 			continue;
 		}
 		emails.add(email);
 		rows.push({
-			lineNumber: record.lineNumber,
+			rowNumber: record.rowNumber,
 			email,
 			name: rawName,
 			displayLanguage: rawLanguage,

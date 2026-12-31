@@ -57,7 +57,7 @@ export const UserImportCreateUseCase =
 			},
 			{
 				reason: string;
-				rowErrors?: readonly { lineNumber: number; reason: string }[];
+				rowErrors?: readonly { rowNumber: number; reason: string }[];
 			}
 		>
 	> => {
@@ -121,13 +121,13 @@ export const UserImportCreateUseCase =
 			});
 			if (!invitePermission.ok) return fail({ reason: invitePermission.error });
 		}
-		const rowErrors: { lineNumber: number; reason: string }[] = [];
+		const rowErrors: { rowNumber: number; reason: string }[] = [];
 		if (input.kind === "organizations") {
 			const names = new Set(organizations.map((row) => row.name));
 			for (const row of parsed.value as readonly import("../entity/userOrganizationImport").OrganizationImportRow[])
 				if (names.has(row.name))
 					rowErrors.push({
-						lineNumber: row.lineNumber,
+						rowNumber: row.rowNumber,
 						reason: "name_already_exists",
 					});
 		} else
@@ -141,7 +141,7 @@ export const UserImportCreateUseCase =
 					))
 				)
 					rowErrors.push({
-						lineNumber: row.lineNumber,
+						rowNumber: row.rowNumber,
 						reason: "already_member",
 					});
 			}

@@ -194,7 +194,7 @@ describe("UserImportCreateUseCase", () => {
 			ok: false,
 			error: {
 				reason: "csv_invalid",
-				rowErrors: [{ lineNumber: 2, reason: "email_invalid" }],
+				rowErrors: [{ rowNumber: 2, reason: "email_invalid" }],
 			},
 		});
 		expect(imports.calls).toHaveLength(0);
@@ -266,7 +266,7 @@ describe("UserImportCreateUseCase", () => {
 			ok: false,
 			error: {
 				reason: "csv_invalid",
-				rowErrors: [{ lineNumber: 2, reason: "already_member" }],
+				rowErrors: [{ rowNumber: 2, reason: "already_member" }],
 			},
 		});
 		expect(setupValue.imports.calls).toHaveLength(0);

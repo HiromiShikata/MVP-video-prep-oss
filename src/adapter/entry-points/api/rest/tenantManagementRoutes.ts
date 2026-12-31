@@ -209,10 +209,7 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 			return result.error.reason === "csv_invalid"
 				? errorResponse(c, 422, "validation_failed", {
 						reason: result.error.reason,
-						rows: (result.error.rowErrors ?? []).map((row) => ({
-							rowNumber: row.lineNumber,
-							reason: row.reason,
-						})),
+						rows: result.error.rowErrors ?? [],
 					})
 				: failureResponse(c, result.error.reason);
 		if (dryRun) return c.json({ rowCount: result.value.rowCount });
