@@ -4,26 +4,27 @@ import {
 	SourceMediaListView,
 	type SourceMediaListViewProps,
 } from "./SourceMediaListView";
+import type { SourceMediaListItem } from "../../domain/sourceMediaListRow";
+
+const sourceMedia: SourceMediaListItem = {
+	id: "m1",
+	tenantId: "t1",
+	name: "Example recording",
+	fileKey: "source/m1",
+	durationSeconds: 3725,
+	processingState: { kind: "processing" },
+	rightsConfirmedAt: "2026-12-30T09:00:00Z",
+	registeredByTenantUserId: "u1",
+	registeredAt: "2026-12-30T09:00:00Z",
+	retentionExpiresAt: "2027-01-29T09:00:00Z",
+	proposedClipCandidateCount: 2,
+	fixCheckCount: 1,
+};
 
 const baseProps: SourceMediaListViewProps = {
 	state: {
 		status: "loaded",
-		data: [
-			{
-				id: "m1",
-				tenantId: "t1",
-				name: "Example recording",
-				fileKey: "source/m1",
-				durationSeconds: 3725,
-				processingState: { kind: "processing" },
-				rightsConfirmedAt: "2026-12-30T09:00:00Z",
-				registeredByTenantUserId: "u1",
-				registeredAt: "2026-12-30T09:00:00Z",
-				retentionExpiresAt: "2027-01-29T09:00:00Z",
-				proposedClipCandidateCount: 2,
-				fixCheckCount: 1,
-			},
-		],
+		data: [sourceMedia],
 	},
 	onRetry: () => {},
 	onRegister: () => {},
@@ -69,11 +70,12 @@ describe("SourceMediaListView", () => {
 
 	it("shows a Japanese failure reason and rerun for an operable failed item", () => {
 		const markup = render({
+			canRerun: true,
 			state: {
 				status: "loaded",
 				data: [
 					{
-						...baseProps.state.data[0],
+						...sourceMedia,
 						processingState: {
 							kind: "failed",
 							reason: "AI service failed. Run it again.",
@@ -95,7 +97,7 @@ describe("SourceMediaListView", () => {
 				status: "loaded",
 				data: [
 					{
-						...baseProps.state.data[0],
+						...sourceMedia,
 						processingState: {
 							kind: "failed",
 							reason: "AI service failed. Run it again.",

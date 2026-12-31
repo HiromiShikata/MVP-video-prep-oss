@@ -91,11 +91,11 @@ describe("ReferenceVideoRegistrationView", () => {
 
 	it("shows a failed rule proposal reason and a rerun action", () => {
 		const markup = render({
-			failureMessage: "AI サービスで処理に失敗しました。再実行できます。",
 			...({
 				failureReasonCode: "service_failed",
 				onRerun: () => {},
 			} as unknown as ReferenceVideoRegistrationViewProps),
+			failureMessage: "AI サービスで処理に失敗しました。再実行できます。",
 		});
 		expect(markup).toContain(
 			"AI サービスで処理に失敗しました。再実行できます。",

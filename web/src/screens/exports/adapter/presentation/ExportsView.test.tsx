@@ -136,7 +136,15 @@ describe("ExportsView", () => {
 						...response,
 						history: [
 							{
-								...response.history[1],
+								id: "e2",
+								tenantId: "t1",
+								sourceMediaId: "media-1",
+								clipCandidateId: null,
+								format: "csv",
+								fileKey: null,
+								fileName: "Example title ほか 1 件.csv",
+								createdAt: "2026-12-31T05:00:00Z",
+								clipCandidateIds: ["c1"],
 								status: {
 									kind: "failed",
 									reason:
