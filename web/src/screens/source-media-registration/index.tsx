@@ -13,6 +13,7 @@ import {
 	uploadSourceMedia,
 } from "./adapter/repository/sourceMediaUpload";
 import { readVideoDurationSeconds } from "./adapter/repository/readVideoDurationSeconds";
+import { checkAudioTrack } from "./adapter/repository/extractAudio";
 import {
 	hasSourceMediaRegistrationErrors,
 	initialSourceMediaRegistrationForm,
@@ -46,6 +47,7 @@ export function SourceMediaRegistrationScreen({
 		NO_SOURCE_MEDIA_REGISTRATION_ERRORS,
 	);
 	const [durationSeconds, setDurationSeconds] = useState<number | null>(null);
+	const [audioProblem, setAudioProblem] = useState<string | null>(null);
 	const [isSending, setIsSending] = useState(false);
 	const [progress, setProgress] = useState<SourceMediaUploadProgress | null>(
 		null,
@@ -57,6 +59,16 @@ export function SourceMediaRegistrationScreen({
 	const selectFile = (file: File | null) => {
 		setForm((current) => ({ ...current, file }));
 		setDurationSeconds(null);
+		setAudioProblem(null);
+		if (file !== null) {
+			checkAudioTrack(file).then((check) => {
+				if (check.ok) {
+					return;
+				}
+				setAudioProblem(check.message);
+				setErrors((current) => ({ ...current, file: check.message }));
+			});
+		}
 		if (file === null) {
 			return;
 		}
@@ -72,6 +84,10 @@ export function SourceMediaRegistrationScreen({
 
 	const submit = () => {
 		const nextErrors = validateSourceMediaRegistrationForm(form);
+		if (audioProblem !== null) {
+			setErrors({ ...nextErrors, file: audioProblem });
+			return;
+		}
 		setErrors(nextErrors);
 		if (
 			hasSourceMediaRegistrationErrors(nextErrors) ||

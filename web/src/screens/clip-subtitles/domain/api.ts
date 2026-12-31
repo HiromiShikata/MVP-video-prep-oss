@@ -15,7 +15,7 @@ export type ClipSubtitlesResponse = {
 	lines: ReadonlyArray<ClipSubtitleLine>;
 };
 
-/** Body of `PATCH .../clip-candidates/{id}/subtitles`: the whole list, in order. */
+/** Body of `PUT .../clip-candidates/{id}/subtitles`: the whole list, in order. */
 export type ClipSubtitleSaveRequest = {
 	lines: ReadonlyArray<SubtitleLineInput>;
 };

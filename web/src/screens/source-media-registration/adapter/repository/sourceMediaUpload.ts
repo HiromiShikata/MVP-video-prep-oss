@@ -1,6 +1,8 @@
 import type { ApiClient } from "../../../../api/apiClient";
 import type { SourceMedia } from "../../../../../../src/domain/entity/sourceMedia";
 import { planUploadParts } from "../../domain/uploadParts";
+import { type AudioChunkPlan, planAudioChunks } from "../../domain/audioChunks";
+import { extractAudioChunk } from "./extractAudio";
 
 export type SourceMediaUploadInput = {
 	tenantId: string;
@@ -8,6 +10,8 @@ export type SourceMediaUploadInput = {
 	durationSeconds: number;
 	file: Blob;
 	partBytes?: number;
+	/** Produces the WAV bytes of one audio chunk; the browser decodes the file by default. */
+	extractChunk?: (chunk: AudioChunkPlan) => Promise<Uint8Array>;
 	signal: AbortSignal;
 	onPartsUploaded: (completedParts: number, totalParts: number) => void;
 };
@@ -85,10 +89,39 @@ export const uploadSourceMedia = async (
 			input.onPartsUploaded(completed, ranges.length);
 		}
 		await client.request({ method: "POST", path: `${uploadPath}/complete` });
+		await uploadAudioChunks(client, input, base, created.id);
 		return created;
 	} catch (error) {
 		await stopUpload(client, uploadPath, error);
 		throw error;
+	}
+};
+
+/**
+ * Sends the audio of the video after its parts: 16 kHz mono WAV, in chunks of
+ * about five minutes, each at its start and length in milliseconds.
+ */
+const uploadAudioChunks = async (
+	client: ApiClient,
+	input: SourceMediaUploadInput,
+	base: string,
+	sourceMediaId: string,
+): Promise<void> => {
+	for (const chunk of planAudioChunks(input.durationSeconds)) {
+		if (input.signal.aborted) {
+			throw new SourceMediaUploadCancelledError();
+		}
+		const bytes = await (
+			input.extractChunk ??
+			((plan: AudioChunkPlan) => extractAudioChunk(input.file, plan))
+		)(chunk);
+		const query = `startMs=${chunk.startMs}&durationMs=${chunk.durationMs}`;
+		await client.request({
+			method: "POST",
+			path: `${base}/${encodeURIComponent(sourceMediaId)}/audio-chunks/${chunk.index}?${query}`,
+			rawBody: new Blob([bytes.slice().buffer], { type: "audio/wav" }),
+			signal: input.signal,
+		});
 	}
 };
 

@@ -31,6 +31,7 @@ const input = (
 	durationSeconds: 90,
 	file: new Blob([new Uint8Array(25)]),
 	partBytes: 10,
+	extractChunk: async () => new Uint8Array([1, 2]),
 	signal: new AbortController().signal,
 	onPartsUploaded: () => {},
 	...overrides,
@@ -55,6 +56,7 @@ describe("uploadSourceMedia", () => {
 			`PUT ${uploadPath}/2`,
 			`PUT ${uploadPath}/3`,
 			`POST ${uploadPath}/complete`,
+			`POST ${base}/m1/audio-chunks/0?startMs=0&durationMs=90000`,
 		]);
 		expect(requests[0]?.body).toEqual({
 			name: "Example recording",

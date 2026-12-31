@@ -27,7 +27,7 @@ export const useClipSubtitleChanges = (
 		}),
 	saveLines: (request: ClipSubtitleSaveRequest) =>
 		browserApiClient.request<ClipSubtitlesResponse>({
-			method: "PATCH",
+			method: "PUT",
 			path: subtitlesPath(tenantId, clipCandidateId),
 			body: request,
 		}),
