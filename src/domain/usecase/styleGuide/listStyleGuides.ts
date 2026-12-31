@@ -1,5 +1,5 @@
 import { succeed, fail } from "../../result";
-import { isTenantMismatch } from "../helpers";
+import { allowed, isTenantMismatch } from "../helpers";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
 import type { PermissionActor } from "../../entity/permissionDecision";
@@ -23,12 +23,18 @@ export const listStyleGuides = async (
 	)
 		return fail({ reason: "forbidden" as const });
 	const all = await d.styleGuides.findAll(i.tenantId);
-	const visible =
-		i.actor.isSuperAdmin ||
-		!access.some(
-			(g) => g.permissionCode === "style_guide" && g.visibleScope === "own",
-		)
-			? all
-			: all.filter((g) => g.createdByTenantUserId === i.actor.tenantUserId);
-	return succeed(visible);
+	const visibility = await Promise.all(
+		all.map((styleGuide) =>
+			allowed(
+				i.actor,
+				i.tenantId,
+				"style_guide",
+				"view",
+				d.grants,
+				styleGuide.createdByTenantUserId ?? null,
+			),
+		),
+	);
+	const permitted = all.filter((_styleGuide, index) => visibility[index]);
+	return succeed(permitted);
 };

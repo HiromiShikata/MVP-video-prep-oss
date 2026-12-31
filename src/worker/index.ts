@@ -1,6 +1,9 @@
 import { Hono } from "hono";
 import { createApiApp } from "../adapter/entry-points/api/app";
 import { clipRoutes } from "../adapter/entry-points/api/clipRoutes";
+import { contentRoutes } from "../adapter/entry-points/api/contentRoutes";
+import { sessionAuthentication } from "../adapter/entry-points/api/middleware/sessionAuthentication";
+import { tenantPermissionActor } from "../adapter/entry-points/api/middleware/tenantPermissionActor";
 import { PRODUCT_NAME } from "../domain/product";
 import type { ClipJobMessage } from "../domain/usecase/clip/ClipJobMessage";
 import { continueTranscription } from "../domain/usecase/clip/continueTranscription";
@@ -12,6 +15,13 @@ export const app = new Hono<{ Bindings: WorkerEnv }>();
 
 app.get("/api/health", (c) => c.json({ product: PRODUCT_NAME, status: "ok" }));
 app.route("/api", createApiApp());
+app.use("/api/tenants/:tenantId", sessionAuthentication, tenantPermissionActor);
+app.use(
+	"/api/tenants/:tenantId/*",
+	sessionAuthentication,
+	tenantPermissionActor,
+);
+app.route("/api/tenants/:tenantId", contentRoutes);
 app.route("/api/tenants/:tenantId", clipRoutes);
 
 export const handleClipJobBatch = async (

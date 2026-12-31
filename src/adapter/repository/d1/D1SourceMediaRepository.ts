@@ -18,6 +18,9 @@ export class D1SourceMediaRepository implements SourceMediaRepository {
 			registeredByTenantUserId: String(r.registered_by_tenant_user_id),
 			registeredAt: String(r.registered_at),
 			retentionExpiresAt: String(r.retention_expires_at),
+			...(r.content_type === null || r.content_type === undefined
+				? {}
+				: { contentType: String(r.content_type) }),
 		};
 	}
 	async findById(t: string, id: string) {
@@ -44,7 +47,7 @@ export class D1SourceMediaRepository implements SourceMediaRepository {
 	async save(m: SourceMedia) {
 		await this.db
 			.prepare(
-				"INSERT OR REPLACE INTO source_media VALUES (?,?,?,?,?,?,?,?,?,?)",
+				"INSERT OR REPLACE INTO source_media VALUES (?,?,?,?,?,?,?,?,?,?,?)",
 			)
 			.bind(
 				m.id,
@@ -57,6 +60,7 @@ export class D1SourceMediaRepository implements SourceMediaRepository {
 				m.registeredByTenantUserId,
 				m.registeredAt,
 				m.retentionExpiresAt,
+				m.contentType ?? null,
 			)
 			.run();
 	}

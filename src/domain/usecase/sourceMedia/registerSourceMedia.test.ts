@@ -47,7 +47,7 @@ const deps = (
 	},
 	tenants: {
 		findById: async () => tenant,
-		findAll: async () => [],
+		findAll: async () => [tenant],
 		save: async () => undefined,
 	},
 	grants: { findByTenantUser: async () => actor.grants },
@@ -61,6 +61,7 @@ describe("registerSourceMedia", () => {
 			sourceMediaId: "media-a",
 			name: "Example Recording",
 			durationSeconds: 120,
+			contentType: "video/mp4",
 			rightsConfirmed: true,
 			now: "2026-01-01T00:00:00Z",
 		});
@@ -71,6 +72,28 @@ describe("registerSourceMedia", () => {
 		});
 		expect(saved).toHaveLength(1);
 	});
+	it("propagates tenant lookup errors without storing media", async () => {
+		const saved: unknown[] = [];
+		const tenantLookupError = new Error("tenant lookup failed");
+		const dependencies = deps(saved);
+		dependencies.tenants.findById = async () => {
+			throw tenantLookupError;
+		};
+
+		await expect(
+			registerSourceMedia(dependencies, {
+				actor,
+				tenantId: "tenant-a",
+				sourceMediaId: "media-a",
+				name: "Example Recording",
+				durationSeconds: 120,
+				contentType: "video/mp4",
+				rightsConfirmed: true,
+				now: "2026-01-01T00:00:00Z",
+			}),
+		).rejects.toBe(tenantLookupError);
+		expect(saved).toHaveLength(0);
+	});
 	it("rejects without rights and stores nothing", async () => {
 		const saved: unknown[] = [];
 		const result = await registerSourceMedia(deps(saved), {
@@ -79,6 +102,7 @@ describe("registerSourceMedia", () => {
 			sourceMediaId: "media-a",
 			name: "Example Recording",
 			durationSeconds: 120,
+			contentType: "video/mp4",
 			rightsConfirmed: false,
 			now: "2026-01-01T00:00:00Z",
 		});
@@ -95,6 +119,7 @@ describe("registerSourceMedia", () => {
 			sourceMediaId: "media-a",
 			name: "Example Recording",
 			durationSeconds: 120,
+			contentType: "video/mp4",
 			rightsConfirmed: true,
 			now: "2026-01-01T00:00:00Z",
 		});
@@ -112,6 +137,7 @@ describe("registerSourceMedia permission boundaries", () => {
 			sourceMediaId: "media-a",
 			name: "Example Recording",
 			durationSeconds: 120,
+			contentType: "video/mp4",
 			rightsConfirmed: true,
 			now: "2026-01-01T00:00:00Z",
 		});

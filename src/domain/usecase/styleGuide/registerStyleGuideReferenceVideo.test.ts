@@ -54,6 +54,7 @@ describe("registerStyleGuideReferenceVideo", () => {
 				referenceVideoId: "video-a",
 				bytes: new Uint8Array([1, 2, 3]),
 				durationSeconds: 45,
+				contentType: "video/mp4",
 			},
 		);
 		expect(result.ok && result.value).toMatchObject({

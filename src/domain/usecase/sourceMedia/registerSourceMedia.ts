@@ -19,6 +19,7 @@ export const registerSourceMedia = async (
 		durationSeconds: number;
 		rightsConfirmed: boolean;
 		now: string;
+		contentType: "video/mp4" | "video/webm" | "video/quicktime";
 	},
 ) => {
 	if (isTenantMismatch(i.actor, i.tenantId))
@@ -35,6 +36,7 @@ export const registerSourceMedia = async (
 		durationSeconds: i.durationSeconds,
 		rightsConfirmed: i.rightsConfirmed,
 		rightsConfirmedAt: i.rightsConfirmed ? i.now : null,
+		contentType: i.contentType,
 		registeredByTenantUserId: i.actor.tenantUserId,
 		registeredAt: i.now,
 		sourceMediaRetentionDays: t.sourceMediaRetentionDays,
