@@ -38,6 +38,20 @@ pnpm install
 
 The Worker runs locally with `pnpm exec wrangler dev --local`. The D1 database ID in `wrangler.toml` is a placeholder; production IDs are supplied at deploy time and never committed.
 
+### First SuperAdmin in the local D1
+
+Apply the migrations to the local D1 database, then create the first SuperAdmin. The three values come from environment variables only, and the password is hashed before it reaches the database. Nothing is written to a file that is committed.
+
+```sh
+pnpm exec wrangler d1 migrations apply DB --local
+STYLECUT_SUPER_ADMIN_EMAIL=admin@example.com \
+STYLECUT_SUPER_ADMIN_NAME="Local Admin" \
+STYLECUT_SUPER_ADMIN_PASSWORD="<a password of at least 8 characters>" \
+pnpm tsx scripts/createFirstSuperAdmin.ts
+```
+
+The script refuses to run a second time for the same email, because the user row is unique.
+
 ## Where code lives
 
 Dependencies point inward: `domain` imports nothing outside itself, and the other layers import inward.
