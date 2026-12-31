@@ -208,11 +208,30 @@ describe("UserImportCreateUseCase", () => {
 			csvText,
 			roleId: null,
 		});
-		expect(result.ok && result.value.registeredCount).toBe(2);
+		expect(
+			result.ok &&
+				"registeredCount" in result.value &&
+				result.value.registeredCount,
+		).toBe(2);
 		expect(imports.calls).toHaveLength(1);
 		expect(
 			imports.calls[0]?.organizations.map((organization) => organization.name),
 		).toEqual(["Org B", "Org C"]);
+	});
+	it("checks a valid file in dry-run mode and registers nothing", async () => {
+		const { create, imports } = setup();
+		const result = await create({
+			actor,
+			kind: "organizations",
+			csvText: "name\nOrg B\nOrg C\n",
+			roleId: null,
+			dryRun: true,
+		});
+		expect(result).toEqual({
+			ok: true,
+			value: { dryRun: true, rowCount: 2 },
+		});
+		expect(imports.calls).toHaveLength(0);
 	});
 	it("reports an already-member row as csv_invalid", async () => {
 		const setupValue = setup();

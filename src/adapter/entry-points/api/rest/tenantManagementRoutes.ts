@@ -193,6 +193,7 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 		const kind = body?.kind;
 		const csv = body ? readOptionalString(body, "csv") : undefined;
 		const roleId = body ? (readOptionalString(body, "roleId") ?? null) : null;
+		const dryRun = body?.dryRun === true;
 		if ((kind !== "users" && kind !== "organizations") || csv === undefined)
 			return errorResponse(c, 400, "invalid_request");
 		const result = await buildApiUseCases(c.env.DB).userImportCreate({
@@ -200,6 +201,7 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 			kind,
 			roleId,
 			csvText: csv,
+			dryRun,
 		});
 		if (!result.ok)
 			return result.error.reason === "csv_invalid"
@@ -208,6 +210,8 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 						rows: result.error.rowErrors ?? [],
 					})
 				: failureResponse(c, result.error.reason);
+		if ("dryRun" in result.value)
+			return c.json({ rowCount: result.value.rowCount }, 200);
 		return c.json(
 			{
 				import: {
