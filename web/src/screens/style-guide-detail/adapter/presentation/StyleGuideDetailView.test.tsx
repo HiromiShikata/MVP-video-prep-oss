@@ -98,4 +98,21 @@ describe("StyleGuideDetailView", () => {
 		expect(failed).toContain("項目を読み込めませんでした。");
 		expect(failed).toContain("再読み込み");
 	});
+	it("marks a rule the draft made as 案 until a person confirms it", () => {
+		const markup = render({
+			rules: {
+				status: "loaded",
+				data: [
+					{
+						id: "r1",
+						styleGuideId: "g1",
+						status: "draft",
+						value: { itemCode: "duration", targetSeconds: 75 },
+					},
+				],
+			},
+		});
+		expect(markup).toContain("案");
+		expect(markup).not.toContain("未確定");
+	});
 });
