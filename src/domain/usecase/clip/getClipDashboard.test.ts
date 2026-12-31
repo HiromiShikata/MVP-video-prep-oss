@@ -9,24 +9,17 @@ import {
 } from "../../../../tests/support/clipTestDoubles";
 import { getClipDashboard } from "./getClipDashboard";
 
-const invitationsWith = (expired: number) => {
-	let asked = 0;
-	return {
-		get asked() {
-			return asked;
-		},
-		repository: {
-			countExpired: async () => {
-				asked += 1;
-				return expired;
-			},
-		},
-	};
-};
-
 const setup = () => {
 	const fakes = createClipFakes();
 	fakes.state.media.set("media-a", mediaFixture());
+	fakes.state.media.set(
+		"media-b",
+		mediaFixture({
+			id: "media-b",
+			registeredByTenantUserId: "user-b",
+			processingState: { kind: "failed", reason: "AI service failed." },
+		}),
+	);
 	fakes.state.candidates.set("candidate-a", {
 		...candidateFixture({ id: "candidate-a", status: "proposed" }),
 		tenantId,
@@ -64,52 +57,50 @@ const setup = () => {
 };
 
 describe("getClipDashboard", () => {
-	it("returns the four screen 04 counts for a user who may see everything", async () => {
+	it.each([
+		{
+			name: "a user who may see everything",
+			grants: [
+				grantFor("media", ["view"]),
+				grantFor("export", ["view"]),
+			],
+			expected: {
+				proposedClipCandidateCount: 1,
+				fixCheckCount: 1,
+				failedSourceMediaCount: 1,
+				failedExportCount: 1,
+			},
+		},
+		{
+			name: "a user who may see only their own media and exports",
+			grants: [
+				grantFor("media", ["view"], "own"),
+				grantFor("export", ["view"], "own"),
+			],
+			expected: {
+				proposedClipCandidateCount: 1,
+				fixCheckCount: 1,
+				failedSourceMediaCount: 0,
+				failedExportCount: 1,
+			},
+		},
+		{
+			name: "a user with no view permission",
+			grants: [grantFor("user_invitation", ["view"])],
+			expected: {
+				proposedClipCandidateCount: 0,
+				fixCheckCount: 0,
+				failedSourceMediaCount: 0,
+				failedExportCount: 0,
+			},
+		},
+	])("returns exactly the four counts for $name", async ({ grants, expected }) => {
 		const fakes = setup();
-		const invitations = invitationsWith(2);
-		const result = await getClipDashboard(
-			{ ...fakes, invitations: invitations.repository },
-			{
-				actor: actorWith([
-					grantFor("media", ["view"]),
-					grantFor("export", ["view"]),
-					grantFor("user_invitation", ["view"]),
-				]),
-				tenantId,
-				now: "2026-06-01T00:00:00.000Z",
-			},
-		);
-		expect(result).toEqual({
-			ok: true,
-			value: {
-				candidatesToConfirm: 1,
-				itemsToFix: 1,
-				exportsWaitingOrFailed: 1,
-				expiredInvitations: 2,
-			},
+		const result = await getClipDashboard(fakes, {
+			actor: actorWith(grants),
+			tenantId,
+			now: "2026-06-01T00:00:00.000Z",
 		});
-	});
-
-	it("counts only what the actor may see", async () => {
-		const fakes = setup();
-		const invitations = invitationsWith(2);
-		const result = await getClipDashboard(
-			{ ...fakes, invitations: invitations.repository },
-			{
-				actor: actorWith([grantFor("media", ["view"])]),
-				tenantId,
-				now: "2026-06-01T00:00:00.000Z",
-			},
-		);
-		expect(result).toEqual({
-			ok: true,
-			value: {
-				candidatesToConfirm: 1,
-				itemsToFix: 1,
-				exportsWaitingOrFailed: 0,
-				expiredInvitations: 0,
-			},
-		});
-		expect(invitations.asked).toBe(0);
+		expect(result).toEqual({ ok: true, value: expected });
 	});
 });

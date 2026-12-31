@@ -83,4 +83,38 @@ describe("clip job batch failures", () => {
 			reason: CLIP_JOB_FAILED_REASON,
 		});
 	});
+	it("retries and logs when the media cannot be moved to failed on the last delivery", async () => {
+		const fakes = createClipFakes();
+		fakes.state.media.set(
+			"media-a",
+			mediaFixture({ processingState: { kind: "processing" } }),
+		);
+		const { message, outcome } = messageWith(CLIP_QUEUE_MAX_RETRIES + 1);
+		const logged = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		const unrecordable = {
+			...fakes,
+			audioChunks: {
+				...fakes.audioChunks,
+				findAll: () => Promise.reject(new Error("store unavailable")),
+			},
+			sourceMedia: {
+				...fakes.sourceMedia,
+				findById: () => Promise.reject(new Error("store unavailable")),
+			},
+		} as unknown as ClipDependencies;
+		await handleClipJobBatch(
+			{ messages: [message] } as never,
+			{} as WorkerEnv,
+			() => unrecordable,
+		);
+		expect(outcome).toEqual({ acked: false, retried: true });
+		expect(logged).toHaveBeenCalledWith("clip job failure could not be recorded", {
+			sourceMediaId: "media-a",
+		});
+		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
+			kind: "processing",
+		});
+	});
 });
