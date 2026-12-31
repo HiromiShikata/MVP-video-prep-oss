@@ -310,6 +310,8 @@ export const getExport = async (
 	deps: ExportClipFileDependencies,
 	input: ExportContext & { exportJobId: string },
 ): Promise<DomainResult<ClipExportJob, ClipUseCaseError>> => {
+	const job = await deps.exportJobs.findById(input.tenantId, input.exportJobId);
+	if (!job) return fail({ reason: "not_found" });
 	if (
 		input.actor.tenantId === input.tenantId &&
 		!input.actor.grants.some(
@@ -319,8 +321,6 @@ export const getExport = async (
 		!input.actor.isSuperAdmin
 	)
 		return fail({ reason: "forbidden" });
-	const job = await deps.exportJobs.findById(input.tenantId, input.exportJobId);
-	if (!job) return fail({ reason: "not_found" });
 	const media = await deps.sourceMedia.findById(
 		input.tenantId,
 		job.sourceMediaId,
