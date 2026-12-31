@@ -1,0 +1,343 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { type BrowserContext, type Page, test } from "@playwright/test";
+import { parseRoute } from "../../web/src/routing/routes";
+import { type SeededData, seedSampleData } from "./seedSampleData";
+
+// Captures every screen of the app from the real local worker, at 1280 px
+// (PC) and 390 px (phone). The output directory comes from CAPTURE_DIR, set by
+// scripts/captureScreens.sh. The route list follows web/src/routing/routes.ts;
+// each path is checked against the router so a stale path fails the run.
+
+const outputDirectory = process.env.CAPTURE_DIR ?? "";
+const phoneScreenHeight = 844;
+const widths = [
+	{ key: "pc", width: 1280, height: 800 },
+	{ key: "phone", width: 390, height: 844 },
+] as const;
+
+type Account = "anonymous" | "superAdmin" | "owner";
+type ScreenSpec = {
+	name: string;
+	account: Account;
+	path: (seed: SeededData) => string;
+	kind: ReturnType<typeof parseRoute>["kind"];
+};
+
+const screens: readonly ScreenSpec[] = [
+	{
+		name: "login",
+		account: "anonymous",
+		path: () => "/login",
+		kind: "login",
+	},
+	{
+		name: "tenants",
+		account: "superAdmin",
+		path: () => "/tenants",
+		kind: "tenants",
+	},
+	{
+		name: "tenant-create",
+		account: "superAdmin",
+		path: () => "/tenants/new",
+		kind: "tenantCreate",
+	},
+	{
+		name: "invitation-accept",
+		account: "anonymous",
+		path: (seed) => `/invitations/accept?token=${seed.inviteeToken}`,
+		kind: "invitationAccept",
+	},
+	{
+		name: "profile",
+		account: "owner",
+		path: () => "/profile",
+		kind: "profile",
+	},
+	{
+		name: "tenant-dashboard",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}`,
+		kind: "tenantDashboard",
+	},
+	{
+		name: "tenant-users",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/users`,
+		kind: "tenantUsers",
+	},
+	{
+		name: "tenant-user-import",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/users/imports/new`,
+		kind: "tenantUserImport",
+	},
+	{
+		name: "tenant-organizations",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/organizations`,
+		kind: "tenantOrganizations",
+	},
+	{
+		name: "tenant-organization-import",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/organizations/imports/new`,
+		kind: "tenantOrganizationImport",
+	},
+	{
+		name: "tenant-invitations",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/invitations`,
+		kind: "tenantInvitations",
+	},
+	{
+		name: "tenant-roles",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/roles`,
+		kind: "tenantRoles",
+	},
+	{
+		name: "tenant-role-detail",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/roles/${seed.roleIds.editor}`,
+		kind: "tenantRoleDetail",
+	},
+	{
+		name: "tenant-settings",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/settings`,
+		kind: "tenantSettings",
+	},
+	{
+		name: "source-media",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/source-media`,
+		kind: "sourceMedia",
+	},
+	{
+		name: "source-media-new",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/source-media/new`,
+		kind: "sourceMediaNew",
+	},
+	{
+		name: "style-guides",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/style-guides`,
+		kind: "styleGuides",
+	},
+	{
+		name: "style-guide-rules",
+		account: "owner",
+		path: (seed) =>
+			`/tenants/${seed.tenantId}/style-guides/${seed.styleGuideId}`,
+		kind: "styleGuideDetail",
+	},
+	{
+		name: "style-guide-reference-videos",
+		account: "owner",
+		path: (seed) =>
+			`/tenants/${seed.tenantId}/style-guides/${seed.styleGuideId}?tab=reference-videos`,
+		kind: "styleGuideDetail",
+	},
+	{
+		name: "style-guide-edit",
+		account: "owner",
+		path: (seed) =>
+			`/tenants/${seed.tenantId}/style-guides/${seed.styleGuideId}/edit`,
+		kind: "styleGuideEdit",
+	},
+	{
+		name: "reference-video-new",
+		account: "owner",
+		path: (seed) =>
+			`/tenants/${seed.tenantId}/style-guides/${seed.styleGuideId}/reference-videos/new`,
+		kind: "referenceVideoNew",
+	},
+	{
+		name: "clip-candidates",
+		account: "owner",
+		path: (seed) =>
+			`/tenants/${seed.tenantId}/source-media/${seed.sourceMediaId}/clip-candidates`,
+		kind: "clipCandidates",
+	},
+	{
+		name: "clip-subtitles",
+		account: "owner",
+		path: (seed) =>
+			`/tenants/${seed.tenantId}/clip-candidates/${seed.adoptedClipCandidateId}/subtitles`,
+		kind: "clipSubtitles",
+	},
+	{
+		name: "clip-checks",
+		account: "owner",
+		path: (seed) =>
+			`/tenants/${seed.tenantId}/clip-candidates/${seed.adoptedClipCandidateId}/checks`,
+		kind: "clipChecks",
+	},
+	{
+		name: "exports",
+		account: "owner",
+		path: (seed) => `/tenants/${seed.tenantId}/exports`,
+		kind: "exports",
+	},
+];
+
+type Finding = {
+	name: string;
+	width: (typeof widths)[number]["key"];
+	file: string;
+	finalPath: string;
+	httpErrors: string[];
+	consoleErrors: string[];
+	wider: boolean;
+	scrollWidth: number;
+};
+
+const settle = async (page: Page) => {
+	await page.waitForLoadState("load");
+	// Loading texts disappear when the data has arrived; a page that never
+	// shows one is ready as soon as the load event fired.
+	await page
+		.waitForFunction(
+			"!/読み込み中|Loading/.test(document.body.textContent)",
+			undefined,
+			{
+				timeout: 20_000,
+			},
+		)
+		.catch(() => undefined);
+	await page.waitForTimeout(800);
+};
+
+const capture = async (
+	context: BrowserContext,
+	baseURL: string,
+	screen: ScreenSpec,
+	path: string,
+	width: (typeof widths)[number],
+): Promise<Finding> => {
+	const page = await context.newPage();
+	await page.setViewportSize({ width: width.width, height: width.height });
+	const httpErrors: string[] = [];
+	const consoleErrors: string[] = [];
+	const origin = new URL(baseURL).origin;
+	page.on("response", (response) => {
+		if (response.status() >= 400 && response.url().startsWith(origin)) {
+			httpErrors.push(
+				`${response.status()} ${new URL(response.url()).pathname}`,
+			);
+		}
+	});
+	page.on("console", (message) => {
+		if (message.type() === "error") {
+			consoleErrors.push(message.text());
+		}
+	});
+	page.on("pageerror", (error) => {
+		consoleErrors.push(`pageerror: ${error.message}`);
+	});
+	await page.goto(path, { waitUntil: "load" });
+	await settle(page);
+	const finalPath = new URL(page.url()).pathname;
+	const scrollWidth = (await page.evaluate(
+		"document.documentElement.scrollWidth",
+	)) as number;
+	const scrollHeight = (await page.evaluate(
+		"document.documentElement.scrollHeight",
+	)) as number;
+	// The viewport is made as tall as the page, so a bar fixed to the bottom
+	// of the screen sits at the bottom of the image, as on a device, instead
+	// of in the middle of a full-page capture.
+	const file = join(outputDirectory, `${screen.name}-${width.key}.png`);
+	await page.setViewportSize({
+		width: width.width,
+		height: Math.max(scrollHeight, width.height),
+	});
+	await page.waitForTimeout(300);
+	await page.screenshot({ path: file });
+	if (width.key === "phone" && scrollHeight > phoneScreenHeight) {
+		for (
+			let part = 0, top = 0;
+			top < scrollHeight;
+			part += 1, top = part * phoneScreenHeight
+		) {
+			await page.screenshot({
+				path: join(
+					outputDirectory,
+					`${screen.name}-phone-part-${part + 1}.png`,
+				),
+				clip: {
+					x: 0,
+					y: top,
+					width: width.width,
+					height: Math.min(phoneScreenHeight, scrollHeight - top),
+				},
+			});
+		}
+	}
+	await page.close();
+	return {
+		name: screen.name,
+		width: width.key,
+		file,
+		finalPath,
+		httpErrors,
+		consoleErrors,
+		wider: scrollWidth > width.width,
+		scrollWidth,
+	};
+};
+
+test("captures every screen at PC and phone width", async ({ browser }) => {
+	test.setTimeout(30 * 60_000);
+	if (outputDirectory === "") {
+		throw new Error("CAPTURE_DIR is not set; run scripts/captureScreens.sh");
+	}
+	mkdirSync(outputDirectory, { recursive: true });
+	const baseURL = test.info().project.use.baseURL ?? "";
+	const seed = await seedSampleData(baseURL);
+	const contexts: Record<Account, BrowserContext> = {
+		anonymous: await browser.newContext({ baseURL }),
+		superAdmin: await browser.newContext({
+			baseURL,
+			storageState: await seed.superAdminContext.storageState(),
+		}),
+		owner: await browser.newContext({
+			baseURL,
+			storageState: await seed.ownerContext.storageState(),
+		}),
+	};
+
+	const findings: Finding[] = [];
+	for (const screen of screens) {
+		const path = screen.path(seed);
+		const url = new URL(path, "http://capture.invalid");
+		const routed = parseRoute(url.pathname, url.search);
+		if (routed.kind !== screen.kind) {
+			throw new Error(
+				`${screen.name}: ${path} is routed to ${routed.kind}, not ${screen.kind}`,
+			);
+		}
+		for (const width of widths) {
+			findings.push(
+				await capture(contexts[screen.account], baseURL, screen, path, width),
+			);
+		}
+	}
+
+	const lines = findings.map((finding) =>
+		[
+			`${finding.name}/${finding.width}`,
+			finding.file,
+			`final=${finding.finalPath}`,
+			`http=[${finding.httpErrors.join(", ")}]`,
+			`console=[${finding.consoleErrors.join(" | ")}]`,
+			`wider=${finding.wider ? `yes (scrollWidth ${finding.scrollWidth})` : "no"}`,
+		].join("  "),
+	);
+	console.log(
+		`CAPTURE RESULT (${findings.length} images)\n${lines.join("\n")}`,
+	);
+});

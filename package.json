@@ -19,6 +19,7 @@
     "build-storybook": "storybook build",
     "storybook": "storybook dev -p 6006",
     "test:e2e": "playwright test",
+    "capture:screens": "bash e2e/capture/captureScreens.sh",
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
