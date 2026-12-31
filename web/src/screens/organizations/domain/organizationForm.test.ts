@@ -109,8 +109,7 @@ describe("organizationSaveErrorMessageOf", () => {
 		{
 			name: "any other failure shows the general message",
 			reason: "organization_target_not_found",
-			expected:
-				"保存できませんでした。入力内容を確認して再度お試しください。",
+			expected: "保存できませんでした。入力内容を確認して再度お試しください。",
 		},
 	])("$name", ({ reason, expected }) => {
 		expect(organizationSaveErrorMessageOf(reason)).toBe(expected);

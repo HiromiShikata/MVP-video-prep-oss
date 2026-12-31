@@ -32,7 +32,9 @@ const baseProps: OrganizationListViewProps = {
 
 describe("OrganizationListView organization name dialog", () => {
 	it("offers create in the header and rename on each row with edit permission", () => {
-		const markup = renderToStaticMarkup(<OrganizationListView {...baseProps} />);
+		const markup = renderToStaticMarkup(
+			<OrganizationListView {...baseProps} />,
+		);
 		expect(markup).toContain(">組織を作る<");
 		expect(markup).toContain(">名前を変える<");
 		expect(markup).not.toContain("組織を作成");
