@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { readFileSync } from "node:fs";
 import { D1StyleGuideRepository } from "./D1StyleGuideRepository";
@@ -28,97 +28,104 @@ const applyMigration = async (db: D1Database) => {
 			new URL(`../../../../migrations/${file}`, import.meta.url),
 			"utf8",
 		);
-		for (const statement of migration
-			.split(";")
-			.map((value) => value.trim())
-			.filter(Boolean))
-			await db.prepare(statement).run();
+		// One batch: each D1 round trip is slow on a loaded host.
+		await db.batch(
+			migration
+				.split(";")
+				.map((value) => value.trim())
+				.filter(Boolean)
+				.map((statement) => db.prepare(statement)),
+		);
 	}
 };
+
+type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
+let platform: Platform | undefined;
+
+// The runtime starts once in beforeAll, outside the test's time limit, which a loaded host otherwise exhausts.
+beforeAll(async () => {
+	platform = await getPlatformProxy({
+		persist: false,
+		remoteBindings: false,
+	});
+	await applyMigration(toEnv(platform.env as Record<string, unknown>).DB);
+});
+
+afterAll(async () => {
+	await platform?.dispose();
+});
 
 describe("D1StyleGuideRepository", () => {
 	it.each([
 		{ name: "a chosen file name", fileName: "reference-example.mp4" },
 		{ name: "an unknown legacy file name", fileName: null },
-	])("round-trips $name", async ({ fileName }) => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
-		const env = toEnv(rawEnv);
-		try {
-			await applyMigration(env.DB);
-			const repository = new D1StyleGuideRepository(env.DB);
-			const guide = {
-				id: "guide-a",
-				tenantId: "tenant-a",
-				name: "Example Guide",
-				updatedAt: "2026-01-01T00:00:00Z",
-				createdByTenantUserId: "user-a",
-			};
-			const video = {
-				id: "video-a",
-				styleGuideId: "guide-a",
-				fileKey: "tenants/tenant-a/reference-videos/video-a",
-				durationSeconds: 30,
-				kind: "finished" as const,
-				fileName,
-			} as Parameters<typeof repository.saveReferenceVideo>[0];
-			await repository.save(guide);
-			await repository.saveReferenceVideo(video);
-			expect(await repository.findReferenceVideos("guide-a")).toEqual([video]);
-			expect(await repository.findReferenceVideo("guide-a", "video-a")).toEqual(
-				video,
-			);
-		} finally {
-			await dispose();
-		}
+	])("round-trips $name", async ({ name, fileName }) => {
+		if (platform === undefined) throw new Error("Platform was not started");
+		const env = toEnv(platform.env as Record<string, unknown>);
+		const repository = new D1StyleGuideRepository(env.DB);
+		const suffix = name === "a chosen file name" ? "chosen" : "legacy";
+		const guideId = `guide-${suffix}`;
+		const tenantId = `tenant-${suffix}`;
+		const videoId = `video-${suffix}`;
+		const guide = {
+			id: guideId,
+			tenantId,
+			name: "Example Guide",
+			updatedAt: "2026-01-01T00:00:00Z",
+			createdByTenantUserId: `user-${suffix}`,
+		};
+		const video = {
+			id: videoId,
+			styleGuideId: guideId,
+			fileKey: `tenants/${tenantId}/reference-videos/${videoId}`,
+			durationSeconds: 30,
+			kind: "finished" as const,
+			fileName,
+		} as Parameters<typeof repository.saveReferenceVideo>[0];
+		await repository.save(guide);
+		await repository.saveReferenceVideo(video);
+		expect(await repository.findReferenceVideos(guideId)).toEqual([video]);
+		expect(await repository.findReferenceVideo(guideId, videoId)).toEqual(
+			video,
+		);
 	});
 
 	it("round-trips guides, rules, and reference videos with tenant and guide scoping", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
-		const env = toEnv(rawEnv);
-		try {
-			await applyMigration(env.DB);
-			const repository = new D1StyleGuideRepository(env.DB);
-			const guide = {
-				id: "guide-a",
-				tenantId: "tenant-a",
-				name: "Example Guide",
-				updatedAt: "2026-01-01T00:00:00Z",
-				createdByTenantUserId: "user-a",
-			};
-			const rule = {
-				id: "rule-a",
-				styleGuideId: "guide-a",
-				status: "draft" as const,
-				value: { itemCode: "duration" as const, targetSeconds: 30 },
-			};
-			const video = {
-				id: "video-a",
-				styleGuideId: "guide-a",
-				fileKey: "tenants/tenant-a/reference-videos/video-a",
-				durationSeconds: 30,
-				kind: "finished" as const,
-				fileName: null,
-			};
-			await repository.save(guide);
-			await repository.saveRule(rule);
-			await repository.saveReferenceVideo(video);
-			expect(await repository.findById("tenant-a", "guide-a")).toEqual(guide);
-			expect(await repository.findById("tenant-b", "guide-a")).toBeNull();
-			expect(await repository.findRules("guide-a")).toEqual([rule]);
-			expect(await repository.findReferenceVideos("guide-a")).toEqual([video]);
-			expect(await repository.findReferenceVideo("guide-a", "video-a")).toEqual(
-				video,
-			);
-			expect(await repository.findAll("tenant-a")).toEqual([guide]);
-			expect(await repository.findAll("tenant-b")).toEqual([]);
-		} finally {
-			await dispose();
-		}
+		if (platform === undefined) throw new Error("Platform was not started");
+		const env = toEnv(platform.env as Record<string, unknown>);
+		const repository = new D1StyleGuideRepository(env.DB);
+		const guide = {
+			id: "guide-a",
+			tenantId: "tenant-a",
+			name: "Example Guide",
+			updatedAt: "2026-01-01T00:00:00Z",
+			createdByTenantUserId: "user-a",
+		};
+		const rule = {
+			id: "rule-a",
+			styleGuideId: "guide-a",
+			status: "draft" as const,
+			value: { itemCode: "duration" as const, targetSeconds: 30 },
+		};
+		const video = {
+			id: "video-a",
+			styleGuideId: "guide-a",
+			fileKey: "tenants/tenant-a/reference-videos/video-a",
+			durationSeconds: 30,
+			kind: "finished" as const,
+			fileName: null,
+		};
+		await repository.save(guide);
+		await repository.saveRule(rule);
+		await repository.saveReferenceVideo(video);
+		expect(await repository.findById("tenant-a", "guide-a")).toEqual(guide);
+		expect(await repository.findById("tenant-b", "guide-a")).toBeNull();
+		expect(await repository.findRules("guide-a")).toEqual([rule]);
+		expect(await repository.findReferenceVideos("guide-a")).toEqual([video]);
+		expect(await repository.findReferenceVideo("guide-a", "video-a")).toEqual(
+			video,
+		);
+		expect(await repository.findAll("tenant-a")).toEqual([guide]);
+		expect(await repository.findAll("tenant-b")).toEqual([]);
 	});
 });

@@ -289,17 +289,12 @@ describe("identity flows", () => {
 		).toBe(201);
 	});
 
-	it("cancels a link and rejects repeated, unauthorized and cross-tenant cancellation", async () => {
+	it("cancels a link and rejects repeated and unauthorized cancellation", async () => {
 		const superAdminCookie = await login(superAdminEmail, superAdminPassword);
 		const tenantA = await createTenant(
 			superAdminCookie,
 			"Cancel Tenant A",
 			"cancel-a@example.com",
-		);
-		const tenantB = await createTenant(
-			superAdminCookie,
-			"Cancel Tenant B",
-			"cancel-b@example.com",
 		);
 		const roleA = await database.db
 			.prepare("SELECT id FROM roles WHERE tenant_id = ? AND kind = 'owner'")
@@ -388,6 +383,20 @@ describe("identity flows", () => {
 				})
 			).status,
 		).toBe(410);
+	});
+
+	it("rejects cancelling another tenant's link as not found", async () => {
+		const superAdminCookie = await login(superAdminEmail, superAdminPassword);
+		const tenantA = await createTenant(
+			superAdminCookie,
+			"Cross Cancel Tenant A",
+			"cross-cancel-a@example.com",
+		);
+		const tenantB = await createTenant(
+			superAdminCookie,
+			"Cross Cancel Tenant B",
+			"cross-cancel-b@example.com",
+		);
 		const roleB = await database.db
 			.prepare("SELECT id FROM roles WHERE tenant_id = ? AND kind = 'owner'")
 			.bind(tenantB.tenantId)
