@@ -30,6 +30,7 @@ const baseProps: ClipCandidatesViewProps = {
 	transcript: { status: "loaded", data: [] },
 	tab: "proposed",
 	notice: null,
+	rangeError: null,
 	isBusy: false,
 	sourceMediaListPath: "/tenants/t1/source-media",
 	onRetry: () => {},
@@ -129,5 +130,21 @@ describe("ClipCandidatesView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+	it("shows a refused time as a message at the time field of its candidate", () => {
+		const markup = renderToStaticMarkup(
+			<ClipCandidatesView
+				{...baseProps}
+				rangeError={{
+					candidateId: "c1",
+					message: "終了は素材の長さ以内にします。",
+				}}
+			/>,
+		);
+		expect(markup.split("終了は素材の長さ以内にします。").length - 1).toBe(1);
+		expect(markup).toContain('data-candidate-id="c1"');
+		expect(markup.indexOf("終了は素材の長さ以内にします。")).toBeGreaterThan(
+			markup.indexOf('data-candidate-id="c1"'),
+		);
 	});
 });
