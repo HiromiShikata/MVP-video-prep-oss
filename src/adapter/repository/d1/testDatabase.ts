@@ -43,7 +43,8 @@ export const openLocalEnv = async (): Promise<{
 	return { env: { DB: db, MEDIA: media, AI: ai }, dispose: proxy.dispose };
 };
 
-export const clearLocalEnv = async (
+// Empties every table in one batch and removes every object from the bucket; the schema stays in place.
+export const emptyLocalEnv = async (
 	raw: Record<string, unknown>,
 ): Promise<void> => {
 	const db = raw.DB as D1Database;
@@ -55,9 +56,7 @@ export const clearLocalEnv = async (
 		.all<{ name: string }>();
 	if (tables.results.length > 0) {
 		await db.batch(
-			tables.results.map(({ name }) =>
-				db.prepare(`DROP TABLE IF EXISTS "${name}"`),
-			),
+			tables.results.map(({ name }) => db.prepare(`DELETE FROM "${name}"`)),
 		);
 	}
 	let cursor: string | undefined;

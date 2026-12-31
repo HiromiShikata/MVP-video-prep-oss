@@ -8,7 +8,7 @@ import {
 	vi,
 } from "vitest";
 import { getPlatformProxy } from "wrangler";
-import { clearLocalEnv } from "../../repository/d1/testDatabase";
+import { emptyLocalEnv } from "../../repository/d1/testDatabase";
 import { R2FileStorage } from "./R2FileStorage";
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -30,7 +30,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
 	if (platform === undefined) throw new Error("Platform was not started");
-	await clearLocalEnv(platform.env as Record<string, unknown>);
+	await emptyLocalEnv(platform.env as Record<string, unknown>);
 });
 
 const mediaBucket = (): R2Bucket => {

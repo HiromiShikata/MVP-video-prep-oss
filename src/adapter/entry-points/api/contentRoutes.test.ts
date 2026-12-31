@@ -11,7 +11,7 @@ import { Hono } from "hono";
 import { getPlatformProxy } from "wrangler";
 import {
 	applyMigrations,
-	clearLocalEnv,
+	emptyLocalEnv,
 } from "../../repository/d1/testDatabase";
 import { createContentRoutes } from "./contentRoutes";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
@@ -36,6 +36,9 @@ beforeAll(async () => {
 		persist: false,
 		remoteBindings: false,
 	});
+	await createSchema(
+		(platform.env as Record<string, unknown>).DB as D1Database,
+	);
 });
 
 afterAll(async () => {
@@ -45,7 +48,7 @@ afterAll(async () => {
 const platformEnv = async () => {
 	if (platform === undefined) throw new Error("Platform was not started");
 	const bindings = platform.env as Record<string, unknown>;
-	await clearLocalEnv(bindings);
+	await emptyLocalEnv(bindings);
 	return { env: bindings, dispose: async () => undefined };
 };
 const toEnv = (env: Record<string, unknown>): Env => {
@@ -61,7 +64,7 @@ const toEnv = (env: Record<string, unknown>): Env => {
 		AI: env.AI as Ai,
 	};
 };
-const applyDatabaseSetup = async (db: D1Database) => {
+const createSchema = async (db: D1Database) => {
 	await applyMigrations(db, [
 		"0003_style_guides_and_source_media.sql",
 		"0004_clips_transcripts_exports.sql",
@@ -69,8 +72,26 @@ const applyDatabaseSetup = async (db: D1Database) => {
 	]);
 	await db.batch([
 		db.prepare(
-			"CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, source_media_retention_days INTEGER NOT NULL, created_at TEXT NOT NULL)",
+			"CREATE TABLE organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL)",
 		),
+		db.prepare(
+			"CREATE TABLE tenant_users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL)",
+		),
+		db.prepare(
+			"CREATE TABLE tenant_user_organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, tenant_user_id TEXT NOT NULL, organization_id TEXT NOT NULL)",
+		),
+	]);
+};
+
+const applyDatabaseSetup = async (db: D1Database) => {
+	// Its own call: D1 prepares every statement of a batch before running it, so the INSERT below cannot be in the same batch.
+	// IF NOT EXISTS: one test drops the tenants table to force a failure, and the next test needs it again.
+	await db
+		.prepare(
+			"CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, source_media_retention_days INTEGER NOT NULL, created_at TEXT NOT NULL)",
+		)
+		.run();
+	await db.batch([
 		db
 			.prepare(
 				"INSERT INTO tenants (id, name, status, source_media_retention_days, created_at) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)",
@@ -87,15 +108,6 @@ const applyDatabaseSetup = async (db: D1Database) => {
 				30,
 				"2026-01-01T00:00:00Z",
 			),
-		db.prepare(
-			"CREATE TABLE organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL)",
-		),
-		db.prepare(
-			"CREATE TABLE tenant_users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL)",
-		),
-		db.prepare(
-			"CREATE TABLE tenant_user_organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, tenant_user_id TEXT NOT NULL, organization_id TEXT NOT NULL)",
-		),
 	]);
 };
 const observations: ClipObservation = {
