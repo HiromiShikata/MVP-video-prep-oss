@@ -34,6 +34,12 @@ const ownerRole: Role = {
 	name: "Owner",
 	kind: "owner",
 };
+const foreignOwnerRole: Role = {
+	id: "owner-role-b",
+	tenantId: "tenant-b",
+	name: "Owner",
+	kind: "owner",
+};
 const target: TenantUser = {
 	id: "member-a",
 	tenantId: "tenant-a",
@@ -112,7 +118,11 @@ class Organizations implements OrganizationRepository {
 }
 class Roles implements RoleRepository {
 	async findById(id: string) {
-		return id === ownerRole.id ? ownerRole : null;
+		return id === ownerRole.id
+			? ownerRole
+			: id === foreignOwnerRole.id
+				? foreignOwnerRole
+				: null;
 	}
 	async save() {}
 	async delete() {}
@@ -131,6 +141,7 @@ class Roles implements RoleRepository {
 	async saveDefinition() {}
 }
 class RoleRows implements TenantUserRoleRepository {
+	savedRows: readonly object[] = [];
 	async save() {}
 	async findByTenant() {
 		return [
@@ -152,7 +163,13 @@ class RoleRows implements TenantUserRoleRepository {
 			},
 		];
 	}
-	async replaceForTenantUser() {}
+	async replaceForTenantUser(
+		_tenantId: string,
+		_tenantUserId: string,
+		rows: readonly object[],
+	) {
+		this.savedRows = rows;
+	}
 }
 class OrganizationRows implements TenantUserOrganizationRepository {
 	async save() {}
@@ -222,6 +239,17 @@ describe("UserUpdateUseCase", () => {
 			...input,
 		});
 		expect(result).toEqual({ ok: false, error: { reason } });
+	});
+	it("refuses assigning another tenant's Owner role", async () => {
+		const testDependencies = dependencies();
+		const result = await UserUpdateUseCase(testDependencies)({
+			actor,
+			tenantUserId: "member-a",
+			roleIds: [foreignOwnerRole.id],
+		});
+
+		expect(result).toEqual({ ok: false, error: { reason: "role_not_found" } });
+		expect(testDependencies.tenantUserRoleRepository.savedRows).toEqual([]);
 	});
 	it("allows one of two active owners to be suspended and rejects repeated status transitions", async () => {
 		const allowed = await UserUpdateUseCase(dependencies())({
