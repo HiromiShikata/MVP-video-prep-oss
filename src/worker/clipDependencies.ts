@@ -18,6 +18,7 @@ import { CloudflareClipJobQueue } from "../adapter/external/queue/CloudflareClip
 import { WorkersAiClipCandidateGenerator } from "../adapter/external/workersAi/WorkersAiClipCandidateGenerator";
 import { WorkersAiImageReader } from "../adapter/external/workersAi/WorkersAiImageReader";
 import { WorkersAiTranscriptionService } from "../adapter/external/workersAi/WorkersAiTranscriptionService";
+import { JavaScriptDateClock } from "../adapter/external/JavaScriptDateClock";
 import type { AiRunner } from "../adapter/external/workersAi/workersAiRunner";
 import type { ContentAiPorts } from "../adapter/entry-points/api/contentRoutes";
 import {
@@ -32,6 +33,7 @@ export const createClipDependencies = (env: WorkerEnv) => {
 		run: (model, input) => env.AI.run(model as never, input as never),
 	};
 	return {
+		clock: new JavaScriptDateClock(),
 		files,
 		sourceMedia: new D1SourceMediaRepository(env.DB),
 		audioChunks: new D1SourceMediaAudioChunkRepository(env.DB),

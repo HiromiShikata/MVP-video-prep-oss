@@ -6,7 +6,6 @@ import {
 	validateSubtitleLines,
 } from "./clipSubtitle";
 import type { ProcessingState } from "./processingState";
-import type { Timestamp } from "./timestamp";
 
 export type ClipExportFormat = "srt" | "csv";
 
@@ -19,7 +18,6 @@ export type ClipExportJob = {
 	format: ClipExportFormat;
 	status: ProcessingState;
 	fileKey: string | null;
-	createdAt?: Timestamp;
 };
 
 export type ClipTableRow = {

@@ -10,6 +10,7 @@ import type { SourceMedia } from "../../entity/sourceMedia";
 import { fail, succeed, type DomainResult } from "../../result";
 import type { ClipCandidateRepository } from "../adapter-interface/repository/ClipCandidateRepository";
 import type { ClipExportJobRepository } from "../adapter-interface/repository/ClipExportJobRepository";
+import type { Clock } from "../adapter-interface/external/Clock";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
@@ -26,6 +27,7 @@ export type ExportClipFileDependencies = {
 	};
 	exportJobs: ClipExportJobRepository;
 	files: FileStorage;
+	clock?: Clock;
 };
 
 export type ExportClipFileInput =
@@ -39,6 +41,10 @@ export type ExportedFile = {
 	body: Uint8Array;
 };
 type ExportContext = { actor: PermissionActor; tenantId: string };
+
+export type ExportHistoryItem = ClipExportJob & {
+	createdAt: string;
+};
 
 const contentTypeOf = (format: ClipExportJob["format"]): string =>
 	format === "srt"
@@ -241,11 +247,12 @@ export const requestExport = async (
 		format: input.request.format,
 		status: { kind: "processing" },
 		fileKey: null,
-		createdAt: input.createdAt ?? new Date().toISOString(),
 	};
+	const createdAt =
+		input.createdAt ?? deps.clock?.now() ?? "1970-01-01T00:00:00.000Z";
 	const content = await contentFor(deps, job, resolved.value.candidates);
 	if (!content.ok) return content;
-	await deps.exportJobs.save(job);
+	await deps.exportJobs.save(job, createdAt);
 	return succeed(await storeExport(deps, job, content.value));
 };
 
@@ -278,14 +285,19 @@ export const runExport = async (
 export const listExports = async (
 	deps: ExportClipFileDependencies,
 	input: ExportContext,
-): Promise<DomainResult<readonly ClipExportJob[], ClipUseCaseError>> => {
-	const visible: ClipExportJob[] = [];
+): Promise<DomainResult<readonly ExportHistoryItem[], ClipUseCaseError>> => {
+	const visible: ExportHistoryItem[] = [];
 	for (const job of await deps.exportJobs.findAll(input.tenantId)) {
 		const media = await deps.sourceMedia.findById(
 			input.tenantId,
 			job.sourceMediaId,
 		);
-		if (media && mediaAllowed(input, media, "view")) visible.push(job);
+		if (media && mediaAllowed(input, media, "view")) {
+			const createdAt =
+				(await deps.exportJobs.findCreatedAt?.(input.tenantId, job.id)) ??
+				"1970-01-01T00:00:00.000Z";
+			visible.push({ ...job, createdAt });
+		}
 	}
 	return succeed(visible);
 };
