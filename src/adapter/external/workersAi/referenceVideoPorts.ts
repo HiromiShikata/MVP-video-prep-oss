@@ -8,7 +8,6 @@ import type { TranscriptionService } from "../../../domain/usecase/adapter-inter
 import { expectedAudioChunkCount } from "../../../domain/usecase/clip/clipConstants";
 import { referenceVideoDerivedPrefix } from "../../../domain/usecase/clip/uploadReferenceVideoAudio";
 import type { SubtitlePositionReader } from "../../../domain/usecase/adapter-interface/external/SubtitlePositionReader";
-import type { SubtitlePosition } from "../../../domain/entity/styleGuideRule";
 
 type VideoRow = { id: string; tenant_id: string; duration_seconds: number };
 
@@ -84,12 +83,6 @@ export class ReferenceVideoImageReader implements ImageReader {
 		private readonly files: FileStorage,
 		private readonly subtitles: SubtitlePositionReader,
 	) {}
-
-	readSubtitlePosition(input: {
-		fileKey: string;
-	}): Promise<DomainResult<SubtitlePosition | null, ExternalServiceError>> {
-		return this.subtitles.readSubtitlePosition(input);
-	}
 
 	async readObservation(input: {
 		fileKey: string;

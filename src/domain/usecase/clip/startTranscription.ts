@@ -13,6 +13,7 @@ import {
 	expireStaleMedia,
 	nowIso,
 	queuedProcessingState,
+	stageOf,
 } from "./staleProcessing";
 
 export const startTranscription = async (
@@ -56,7 +57,10 @@ export const startTranscription = async (
 	if (current.processingState.kind === "processing") {
 		const touched: SourceMedia = {
 			...current,
-			processingState: queuedProcessingState(now),
+			processingState: queuedProcessingState(
+				now,
+				stageOf(current.processingState),
+			),
 		};
 		await deps.sourceMedia.save(touched);
 		await continueJob();
@@ -89,6 +93,6 @@ const startedState = (
 	}
 	const started = transitionProcessingState(retried.value, { type: "start" });
 	return started.ok
-		? succeed(queuedProcessingState(now))
+		? succeed(queuedProcessingState(now, "transcript"))
 		: fail({ reason: "invalid_transition" });
 };

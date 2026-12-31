@@ -2,6 +2,7 @@ import type { PermissionActor } from "../../entity/permissionDecision";
 import type { SourceMedia } from "../../entity/sourceMedia";
 import { fail, succeed, type DomainResult } from "../../result";
 import type { ClipJobQueue } from "../adapter-interface/external/ClipJobQueue";
+import type { ClipCandidateRepository } from "../adapter-interface/repository/ClipCandidateRepository";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
@@ -12,7 +13,11 @@ import {
 } from "./staleProcessing";
 
 export const startClipCandidateGeneration = async (
-	deps: { sourceMedia: SourceMediaRepository; queue: ClipJobQueue },
+	deps: {
+		sourceMedia: SourceMediaRepository;
+		clipCandidates: Pick<ClipCandidateRepository, "findBySourceMedia">;
+		queue: ClipJobQueue;
+	},
 	input: {
 		actor: PermissionActor;
 		tenantId: string;
@@ -39,13 +44,25 @@ export const startClipCandidateGeneration = async (
 	}
 	const now = input.now ?? nowIso();
 	const current = expireStaleMedia(media, now);
-	const kind = current.processingState.kind;
-	if (kind !== "completed" && kind !== "processing") {
+	const state = current.processingState;
+	if (state.kind === "processing") {
+		return fail({ reason: "already_running" });
+	}
+	const rerunCandidates =
+		state.kind === "failed" && state.stage === "candidates";
+	if (state.kind !== "completed" && !rerunCandidates) {
 		return fail({ reason: "not_processable" });
+	}
+	if (
+		state.kind === "completed" &&
+		(await deps.clipCandidates.findBySourceMedia(media.tenantId, media.id))
+			.length > 0
+	) {
+		return fail({ reason: "candidates_exist" });
 	}
 	const next: SourceMedia = {
 		...current,
-		processingState: queuedProcessingState(now),
+		processingState: queuedProcessingState(now, "candidates"),
 	};
 	await deps.sourceMedia.save(next);
 	await deps.queue.send({
