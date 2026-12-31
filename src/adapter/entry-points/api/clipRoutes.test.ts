@@ -1,0 +1,407 @@
+import { Hono } from "hono";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { handleClipJobBatch } from "../../../worker/index";
+import type { PermissionActor } from "../../../domain/entity/permissionDecision";
+import type { WorkerEnv } from "../../../worker/env";
+import type { ClipJobMessage } from "../../../domain/usecase/clip/ClipJobMessage";
+import { D1SourceMediaRepository } from "../../repository/d1/D1SourceMediaRepository";
+import { D1SourceMediaAudioChunkRepository } from "../../repository/d1/D1SourceMediaAudioChunkRepository";
+import { openLocalEnv } from "../../repository/d1/testDatabase";
+import { clipRoutes } from "./clipRoutes";
+
+type Local = Awaited<ReturnType<typeof openLocalEnv>>;
+let local: Local;
+
+type Variables = { actor: PermissionActor | undefined };
+
+const grant = (
+	permissionCode: "media" | "clip_subtitle" | "export",
+	operations: string[],
+) => ({
+	roleKind: "custom" as const,
+	permissionCode: permissionCode as "media",
+	operations: operations as "view"[],
+	visibleScope: "tenant" as const,
+	roleOrganizationIds: [],
+});
+
+const actors: Record<string, PermissionActor> = {
+	full: {
+		isSuperAdmin: false,
+		tenantId: "tenant-a",
+		tenantUserId: "user-a",
+		tenantUserStatus: "active",
+		grants: [
+			grant("media", ["view", "register"]),
+			grant("clip_subtitle", ["view", "edit", "check"]),
+			grant("export", ["view", "execute"]),
+		],
+	},
+	viewOnly: {
+		isSuperAdmin: false,
+		tenantId: "tenant-a",
+		tenantUserId: "user-b",
+		tenantUserStatus: "active",
+		grants: [grant("media", ["view"])],
+	},
+	otherTenant: {
+		isSuperAdmin: false,
+		tenantId: "tenant-b",
+		tenantUserId: "user-c",
+		tenantUserStatus: "active",
+		grants: [grant("media", ["view", "register"])],
+	},
+};
+
+const host = new Hono<{ Bindings: WorkerEnv; Variables: Variables }>();
+host.use(async (c, next) => {
+	const name = c.req.header("x-test-actor");
+	c.set("actor", name ? actors[name] : undefined);
+	return next();
+});
+host.route("/api/tenants/:tenantId", clipRoutes);
+
+const queued: ClipJobMessage[] = [];
+let aiMode: "ok" | "limit" = "ok";
+
+const fakeAi = {
+	run: async (model: string) => {
+		if (aiMode === "limit") {
+			throw new Error("AiError 3036: usage limit reached");
+		}
+		if (model === "@cf/openai/whisper-large-v3-turbo") {
+			return {
+				text: "hello",
+				segments: [{ start: 0, end: 2, text: "hello there" }],
+			};
+		}
+		if (model === "@cf/meta/llama-3.3-70b-instruct-fp8-fast") {
+			return {
+				response: JSON.stringify({
+					candidates: [
+						{
+							startSeconds: 0.5,
+							endSeconds: 20,
+							title: "Opening",
+							reason: "Clear start",
+						},
+					],
+				}),
+			};
+		}
+		throw new Error(`unexpected model ${model}`);
+	},
+};
+
+const envWithFakes = (): WorkerEnv => ({
+	...local.env,
+	AI: fakeAi as unknown as Ai,
+	CLIP_QUEUE: {
+		send: async (message: ClipJobMessage) => {
+			queued.push(message);
+		},
+	} as unknown as Queue<ClipJobMessage>,
+});
+
+const drain = async (): Promise<void> => {
+	while (queued.length > 0) {
+		const body = queued.shift();
+		if (!body) {
+			return;
+		}
+		const messages = [{ body, ack: () => undefined, retry: () => undefined }];
+		await handleClipJobBatch(
+			{ messages } as unknown as MessageBatch<ClipJobMessage>,
+			envWithFakes(),
+		);
+	}
+};
+
+const request = (path: string, actor: string, init: RequestInit = {}) =>
+	host.request(
+		path,
+		{ ...init, headers: { "x-test-actor": actor, ...(init.headers ?? {}) } },
+		envWithFakes(),
+	);
+
+const wavBytes = (): Uint8Array => {
+	const bytes = new Uint8Array(128);
+	bytes.set(new TextEncoder().encode("RIFF"), 0);
+	bytes.set(new TextEncoder().encode("WAVE"), 8);
+	return bytes;
+};
+
+beforeAll(async () => {
+	local = await openLocalEnv();
+});
+
+afterAll(async () => {
+	await local.dispose();
+});
+
+beforeEach(async () => {
+	queued.length = 0;
+	aiMode = "ok";
+	await local.env.DB.batch([
+		local.env.DB.prepare("DELETE FROM source_media"),
+		local.env.DB.prepare("DELETE FROM clip_candidates"),
+		local.env.DB.prepare("DELETE FROM clip_candidate_checks"),
+		local.env.DB.prepare("DELETE FROM clip_subtitle_lines"),
+		local.env.DB.prepare("DELETE FROM clip_subtitle_drafts"),
+		local.env.DB.prepare("DELETE FROM transcript_segments"),
+		local.env.DB.prepare("DELETE FROM clip_generation_windows"),
+		local.env.DB.prepare("DELETE FROM source_media_audio_chunks"),
+		local.env.DB.prepare("DELETE FROM source_media_frames"),
+		local.env.DB.prepare("DELETE FROM clip_export_jobs"),
+	]);
+	await new D1SourceMediaRepository(local.env.DB).save({
+		id: "media-a",
+		tenantId: "tenant-a",
+		name: "Recording",
+		fileKey: "tenants/tenant-a/source-media/media-a/original",
+		durationSeconds: 60,
+		processingState: { kind: "waiting" },
+		rightsConfirmedAt: "2026-01-01T00:00:00.000Z",
+		registeredByTenantUserId: "user-a",
+		registeredAt: "2026-01-01T00:00:00.000Z",
+		retentionExpiresAt: "2026-02-01T00:00:00.000Z",
+	});
+});
+
+describe("clip API routes", () => {
+	it("refuses a request without an actor with 401", async () => {
+		const response = await host.request(
+			"/api/tenants/tenant-a/dashboard",
+			{},
+			envWithFakes(),
+		);
+		expect(response.status).toBe(401);
+	});
+
+	it("refuses a missing permission with 403 and a media of another tenant with 404", async () => {
+		const forbidden = await request(
+			"/api/tenants/tenant-a/source-media/media-a/transcript",
+			"viewOnly",
+			{ method: "POST" },
+		);
+		expect(forbidden.status).toBe(403);
+		const crossTenant = await request(
+			"/api/tenants/tenant-b/source-media/media-a/transcript",
+			"otherTenant",
+			{ method: "POST" },
+		);
+		expect(crossTenant.status).toBe(404);
+	});
+
+	it("returns 404 for a candidate of another tenant even when the path names it", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind("cand-a", "tenant-a", "media-a", 1, 9, "T", "R", "proposed")
+			.run();
+		const response = await request(
+			"/api/tenants/tenant-b/clip-candidates/cand-a",
+			"otherTenant",
+		);
+		expect(response.status).toBe(404);
+		const own = await request(
+			"/api/tenants/tenant-a/clip-candidates/cand-a",
+			"full",
+		);
+		expect(own.status).toBe(200);
+	});
+
+	it("runs the pipeline, leaves a failed state with a reason on a usage limit, and re-runs without duplicating candidates", async () => {
+		const upload = await request(
+			"/api/tenants/tenant-a/source-media/media-a/audio-chunks/0?startMs=0&durationMs=60000",
+			"full",
+			{ method: "POST", body: wavBytes() },
+		);
+		expect(upload.status).toBe(201);
+		const stored = await new D1SourceMediaAudioChunkRepository(
+			local.env.DB,
+		).findAll("tenant-a", "media-a");
+		expect(stored).toHaveLength(1);
+
+		aiMode = "limit";
+		const started = await request(
+			"/api/tenants/tenant-a/source-media/media-a/transcript",
+			"full",
+			{ method: "POST" },
+		);
+		expect(started.status).toBe(202);
+		await drain();
+
+		const failed = await request(
+			"/api/tenants/tenant-a/source-media/media-a/transcript",
+			"full",
+		);
+		expect(await failed.json()).toMatchObject({
+			processingState: {
+				kind: "failed",
+				reason:
+					"AI usage limit reached (HTTP 429 or code 3036). Run it again later.",
+			},
+		});
+
+		aiMode = "ok";
+		const restarted = await request(
+			"/api/tenants/tenant-a/source-media/media-a/transcript",
+			"full",
+			{ method: "POST" },
+		);
+		expect(restarted.status).toBe(202);
+		await drain();
+		await request(
+			"/api/tenants/tenant-a/source-media/media-a/transcript",
+			"full",
+			{ method: "POST" },
+		);
+		await drain();
+
+		const list = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+		);
+		const body = (await list.json()) as {
+			items: { id: string; title: string }[];
+			total: number;
+		};
+		expect(body.total).toBe(1);
+		expect(body.items[0]?.title).toBe("Opening");
+	});
+
+	it("exports an adopted candidate as SRT and reports the dashboard counts", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind("cand-b", "tenant-a", "media-a", 1, 9, "Adopted", "R", "adopted")
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_subtitle_drafts VALUES (?,?,?,?)",
+		)
+			.bind("cand-b-subtitles", "tenant-a", "cand-b", "draft")
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_subtitle_lines VALUES (?,?,?,?,?,?)",
+		)
+			.bind("cand-b-subtitles", 1, "l1", 0, 1000, "Hi")
+			.run();
+		const exported = await request("/api/tenants/tenant-a/exports", "full", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ format: "srt", clipCandidateId: "cand-b" }),
+		});
+		expect(exported.status).toBe(201);
+		const job = (await exported.json()) as { id: string; status: unknown };
+		expect(job.status).toEqual({ kind: "completed" });
+		const listed = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await listed.json()).toEqual(expect.objectContaining({ total: 1 }));
+		const download = await request(
+			`/api/tenants/tenant-a/exports/${job.id}/download`,
+			"full",
+		);
+		expect(download.status).toBe(200);
+		expect(download.headers.get("content-type")).toContain("subrip");
+		expect(await download.text()).toBe(
+			"1\n00:00:00,000 --> 00:00:01,000\nHi\n",
+		);
+
+		const dashboard = await request("/api/tenants/tenant-a/dashboard", "full");
+		expect(await dashboard.json()).toEqual({
+			candidatesToConfirm: 0,
+			itemsToFix: 0,
+			exportsWaitingOrFailed: 0,
+			expiredInvitations: 0,
+		});
+	});
+
+	it("returns the error envelope with a code, and lists with items and total", async () => {
+		const missing = await request(
+			"/api/tenants/tenant-a/clip-candidates/unknown",
+			"full",
+		);
+		expect(missing.status).toBe(404);
+		expect(await missing.json()).toEqual({ error: { code: "not_found" } });
+
+		const listed = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+		);
+		expect(await listed.json()).toEqual({ items: [], total: 0 });
+	});
+
+	it("starts candidate generation again on a completed transcript without duplicating candidates", async () => {
+		await new D1SourceMediaRepository(local.env.DB).save({
+			id: "media-a",
+			tenantId: "tenant-a",
+			name: "Recording",
+			fileKey: "tenants/tenant-a/source-media/media-a/original",
+			durationSeconds: 60,
+			processingState: { kind: "completed" },
+			rightsConfirmedAt: "2026-01-01T00:00:00.000Z",
+			registeredByTenantUserId: "user-a",
+			registeredAt: "2026-01-01T00:00:00.000Z",
+			retentionExpiresAt: "2026-02-01T00:00:00.000Z",
+		});
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind("cand-r", "tenant-a", "media-a", 1, 9, "Kept", "R", "proposed")
+			.run();
+		const started = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+			{ method: "POST" },
+		);
+		expect(started.status).toBe(202);
+		await drain();
+		const listed = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+		);
+		expect(await listed.json()).toEqual({
+			items: [expect.objectContaining({ id: "cand-r" })],
+			total: 1,
+		});
+	});
+
+	it("re-runs a failed export and lists export jobs with their state", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"job-f",
+				"tenant-a",
+				"media-a",
+				null,
+				"csv",
+				JSON.stringify({ kind: "failed", reason: "stored failed" }),
+				null,
+			)
+			.run();
+		const listed = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await listed.json()).toEqual({
+			items: [expect.objectContaining({ id: "job-f" })],
+			total: 1,
+		});
+		const rerun = await request(
+			"/api/tenants/tenant-a/exports/job-f/run",
+			"full",
+			{ method: "POST" },
+		);
+		expect(rerun.status).toBe(200);
+		expect(await rerun.json()).toEqual(
+			expect.objectContaining({ id: "job-f", status: { kind: "completed" } }),
+		);
+		const again = await request(
+			"/api/tenants/tenant-a/exports/job-f/run",
+			"full",
+			{ method: "POST" },
+		);
+		expect(again.status).toBe(409);
+		expect(await again.json()).toEqual({
+			error: { code: "already_in_status" },
+		});
+	});
+});
