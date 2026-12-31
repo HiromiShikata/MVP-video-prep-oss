@@ -36,6 +36,7 @@ export const validateSubtitleLines = (
 	{ errors: readonly SubtitleLineError[] }
 > => {
 	const errors: SubtitleLineError[] = [];
+	let previous: SubtitleLineInput | null = null;
 	lines.forEach((line, index) => {
 		const lineIndex = index + 1;
 		if (line.startMs < 0) {
@@ -47,14 +48,14 @@ export const validateSubtitleLines = (
 		if (line.text.trim() === "") {
 			errors.push({ lineIndex, reason: "text_empty" });
 		}
-		if (index > 0) {
-			const previous = lines[index - 1];
+		if (previous !== null) {
 			if (line.startMs < previous.startMs) {
 				errors.push({ lineIndex, reason: "out_of_order" });
 			} else if (line.startMs < previous.endMs) {
 				errors.push({ lineIndex, reason: "overlap" });
 			}
 		}
+		previous = line;
 	});
 	return errors.length > 0 ? fail({ errors }) : succeed(lines);
 };

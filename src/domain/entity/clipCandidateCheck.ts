@@ -26,7 +26,7 @@ export const judgeCheckVerdict = (
 	const value = rule.value;
 	switch (value.itemCode) {
 		case "duration":
-			return observation.durationSeconds === value.targetSeconds
+			return observation.durationSeconds <= value.targetSeconds
 				? "match"
 				: "fix";
 		case "subtitle_position":

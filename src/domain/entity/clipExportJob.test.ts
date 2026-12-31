@@ -15,7 +15,10 @@ describe("timestamp formatting", () => {
 			{ seconds: 3723, clock: "01:02:03", ms: 3_723_500, srt: "01:02:03,500" },
 		];
 		expect(
-			cases.map((c) => ({ clock: formatClockTimestamp(c.seconds), srt: formatSrtTimestamp(c.ms) })),
+			cases.map((c) => ({
+				clock: formatClockTimestamp(c.seconds),
+				srt: formatSrtTimestamp(c.ms),
+			})),
 		).toEqual(cases.map((c) => ({ clock: c.clock, srt: c.srt })));
 	});
 });
@@ -28,7 +31,8 @@ describe("buildSubtitleSrt", () => {
 		]);
 		expect(result).toEqual({
 			ok: true,
-			value: "1\n00:00:00,000 --> 00:00:01,500\nfirst\n\n2\n00:00:02,000 --> 00:00:03,000\nsecond\nline two\n",
+			value:
+				"1\n00:00:00,000 --> 00:00:01,500\nfirst\n\n2\n00:00:02,000 --> 00:00:03,000\nsecond\nline two\n",
 		});
 	});
 
@@ -37,7 +41,9 @@ describe("buildSubtitleSrt", () => {
 			{ startMs: 0, endMs: 2000, text: "first" },
 			{ startMs: 1000, endMs: 3000, text: "overlap" },
 		]);
-		expect(result.ok ? "written" : result.error.errors).toEqual([{ lineIndex: 2, reason: "overlap" }]);
+		expect(result.ok ? "written" : result.error.errors).toEqual([
+			{ lineIndex: 2, reason: "overlap" },
+		]);
 	});
 
 	it("writes an empty file for no lines", () => {
@@ -48,7 +54,7 @@ describe("buildSubtitleSrt", () => {
 describe("neutralizeSpreadsheetFormula", () => {
 	it("prefixes values that a spreadsheet would run as a formula", () => {
 		const cases = [
-			{ value: "=HYPERLINK(\"x\")", expected: "'=HYPERLINK(\"x\")" },
+			{ value: '=HYPERLINK("x")', expected: '\'=HYPERLINK("x")' },
 			{ value: "+1", expected: "'+1" },
 			{ value: "-1", expected: "'-1" },
 			{ value: "@SUM(A1)", expected: "'@SUM(A1)" },
@@ -57,15 +63,25 @@ describe("neutralizeSpreadsheetFormula", () => {
 			{ value: "plain text", expected: "plain text" },
 			{ value: "a=b", expected: "a=b" },
 		];
-		expect(cases.map((c) => neutralizeSpreadsheetFormula(c.value))).toEqual(cases.map((c) => c.expected));
+		expect(cases.map((c) => neutralizeSpreadsheetFormula(c.value))).toEqual(
+			cases.map((c) => c.expected),
+		);
 	});
 });
 
 describe("buildClipTableCsv", () => {
 	it("writes a header and one row per clip with formula-safe text cells", () => {
 		const csv = buildClipTableCsv([
-			{ number: 1, title: "=cmd", startSeconds: 0, endSeconds: 60, reason: "a,b" },
+			{
+				number: 1,
+				title: "=cmd",
+				startSeconds: 0,
+				endSeconds: 60,
+				reason: "a,b",
+			},
 		]);
-		expect(csv).toBe('No,Title,Start,End,Reason\r\n1,\'=cmd,00:00:00,00:01:00,"a,b"');
+		expect(csv).toBe(
+			'No,Title,Start,End,Reason\r\n1,\'=cmd,00:00:00,00:01:00,"a,b"',
+		);
 	});
 });

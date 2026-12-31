@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { validateOrganizationImportCsv, validateUserImportCsv } from "./userOrganizationImport";
+import {
+	validateOrganizationImportCsv,
+	validateUserImportCsv,
+} from "./userOrganizationImport";
 
 const userHeader = "email,name,displayLanguage,organizationName";
 const existing = ["Team A"];
@@ -7,17 +10,39 @@ const existing = ["Team A"];
 describe("validateOrganizationImportCsv", () => {
 	it("accepts valid rows and reports each invalid row with its line number", () => {
 		const cases = [
-			{ name: "valid rows", text: "name\nTeam A\nTeam B\n", expectedErrors: [] },
-			{ name: "blank name", text: "name\nTeam A\n  \n", expectedErrors: [{ lineNumber: 3, reason: "name_empty" }] },
-			{ name: "duplicated name", text: "name\nTeam A\nTeam A\n", expectedErrors: [{ lineNumber: 3, reason: "name_duplicated" }] },
-			{ name: "wrong header", text: "title\nTeam A\n", expectedErrors: [{ lineNumber: 1, reason: "header_mismatch" }] },
-			{ name: "extra column", text: "name\nTeam A,extra\n", expectedErrors: [{ lineNumber: 2, reason: "column_count_mismatch" }] },
+			{
+				name: "valid rows",
+				text: "name\nTeam A\nTeam B\n",
+				expectedErrors: [],
+			},
+			{
+				name: "blank name",
+				text: "name\nTeam A\n  \n",
+				expectedErrors: [{ lineNumber: 3, reason: "name_empty" }],
+			},
+			{
+				name: "duplicated name",
+				text: "name\nTeam A\nTeam A\n",
+				expectedErrors: [{ lineNumber: 3, reason: "name_duplicated" }],
+			},
+			{
+				name: "wrong header",
+				text: "title\nTeam A\n",
+				expectedErrors: [{ lineNumber: 1, reason: "header_mismatch" }],
+			},
+			{
+				name: "extra column",
+				text: "name\nTeam A,extra\n",
+				expectedErrors: [{ lineNumber: 2, reason: "column_count_mismatch" }],
+			},
 		];
 		const results = cases.map((c) => {
 			const result = validateOrganizationImportCsv(c.text);
 			return { name: c.name, errors: result.ok ? [] : result.error.rowErrors };
 		});
-		expect(results).toEqual(cases.map((c) => ({ name: c.name, errors: c.expectedErrors })));
+		expect(results).toEqual(
+			cases.map((c) => ({ name: c.name, errors: c.expectedErrors })),
+		);
 	});
 });
 
@@ -67,11 +92,16 @@ describe("validateUserImportCsv", () => {
 			const result = validateUserImportCsv(c.text, existing);
 			return { name: c.name, errors: result.ok ? [] : result.error.rowErrors };
 		});
-		expect(results).toEqual(cases.map((c) => ({ name: c.name, errors: c.expectedErrors })));
+		expect(results).toEqual(
+			cases.map((c) => ({ name: c.name, errors: c.expectedErrors })),
+		);
 	});
 
 	it("returns the valid rows when every row is valid", () => {
-		const result = validateUserImportCsv(`${userHeader}\nuser-1@example.com,User 1,en,Team A\n`, existing);
+		const result = validateUserImportCsv(
+			`${userHeader}\nuser-1@example.com,User 1,en,Team A\n`,
+			existing,
+		);
 		expect(result).toEqual({
 			ok: true,
 			value: [
