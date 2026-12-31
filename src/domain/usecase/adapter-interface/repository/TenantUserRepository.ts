@@ -5,4 +5,5 @@ export interface TenantUserRepository {
 	findByUser(tenantId: string, userId: string): Promise<TenantUser | null>;
 	findAllByUser(userId: string): Promise<readonly TenantUser[]>;
 	save(tenantUser: TenantUser): Promise<void>;
+	findAllByTenant?(tenantId: string): Promise<readonly TenantUser[]>;
 }

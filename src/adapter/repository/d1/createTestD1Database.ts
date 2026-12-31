@@ -17,7 +17,10 @@ export const createTestD1Database = async (): Promise<TestD1Database> => {
 		d1Databases: ["DB"],
 	});
 	const db = await miniflare.getD1Database("DB");
-	const migrationFiles = ["0001_identity.sql"];
+	const migrationFiles = [
+		"0001_identity.sql",
+		"0002_user_organization_import.sql",
+	];
 	for (const file of migrationFiles) {
 		const statements = readFileSync(join(migrationsDirectory, file), "utf8")
 			.split(";\n")

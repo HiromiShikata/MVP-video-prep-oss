@@ -2,4 +2,14 @@ import type { TenantUserOrganization } from "../../../entity/tenantUserOrganizat
 
 export interface TenantUserOrganizationRepository {
 	save(tenantUserOrganization: TenantUserOrganization): Promise<void>;
+	findByTenant?(tenantId: string): Promise<readonly TenantUserOrganization[]>;
+	findByTenantUser?(
+		tenantId: string,
+		tenantUserId: string,
+	): Promise<readonly TenantUserOrganization[]>;
+	replaceForTenantUser?(
+		tenantId: string,
+		tenantUserId: string,
+		rows: readonly TenantUserOrganization[],
+	): Promise<void>;
 }

@@ -63,4 +63,12 @@ export class D1TenantUserRepository implements TenantUserRepository {
 			)
 			.run();
 	}
+
+	async findAllByTenant(tenantId: string): Promise<readonly TenantUser[]> {
+		const result = await this.db
+			.prepare("SELECT * FROM tenant_users WHERE tenant_id = ? ORDER BY id")
+			.bind(tenantId)
+			.all<TenantUserRow>();
+		return result.results.map(toTenantUser);
+	}
 }
