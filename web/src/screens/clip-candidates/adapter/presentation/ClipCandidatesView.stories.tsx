@@ -76,3 +76,9 @@ export const Failed: Story = {
 export const RefusedTime: Story = {
 	args: { notice: "終了は開始より後にします。" },
 };
+export const ProcessingFailed: Story = {
+	args: { notice: "AI サービスで処理に失敗しました。再実行できます。" },
+};
+export const ProcessingFailedWithoutPermission: Story = {
+	args: { notice: "AI サービスで処理に失敗しました。" },
+};

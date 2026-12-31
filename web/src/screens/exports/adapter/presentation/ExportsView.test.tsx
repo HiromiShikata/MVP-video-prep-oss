@@ -125,4 +125,32 @@ describe("ExportsView", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("maps a failed export code to a Japanese rerunnable reason", () => {
+		const markup = renderToStaticMarkup(
+			<ExportsView
+				{...baseProps}
+				state={{
+					status: "loaded",
+					data: {
+						...response,
+						history: [
+							{
+								...response.history[1],
+								status: {
+									kind: "failed",
+									reason: "Export file could not be stored. Run the export again.",
+									reasonCode: "export_storage_failed",
+								},
+							},
+						],
+					},
+				}}
+			/>,
+		);
+		expect(markup).toContain(
+			"書き出しファイルの保存に失敗しました。再実行できます。",
+		);
+		expect(markup).not.toContain("Export file could not be stored");
+	});
 });

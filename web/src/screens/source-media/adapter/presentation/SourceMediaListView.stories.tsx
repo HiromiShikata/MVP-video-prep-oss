@@ -57,3 +57,5 @@ export const Failed: Story = {
 		state: { status: "failed", message: "素材を読み込めませんでした。" },
 	},
 };
+export const FailedWithPermission: Story = { args: { state: { status: "loaded", data: [rows[1]] } } };
+export const FailedWithoutPermission: Story = { args: { state: { status: "loaded", data: [rows[1]] } } };

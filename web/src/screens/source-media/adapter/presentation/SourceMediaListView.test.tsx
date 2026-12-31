@@ -66,4 +66,43 @@ describe("SourceMediaListView", () => {
 		expect(failed).toContain("素材を読み込めませんでした。");
 		expect(failed).toContain("再読み込み");
 	});
+
+	it("shows a Japanese failure reason and rerun for an operable failed item", () => {
+		const markup = render({
+			state: {
+				status: "loaded",
+				data: [
+					{
+						...baseProps.state.data[0],
+						processingState: {
+							kind: "failed",
+							reason: "AI service failed. Run it again.",
+							reasonCode: "service_failed",
+						},
+					},
+				],
+			},
+		});
+		expect(markup).toContain("AI サービスで処理に失敗しました。再実行できます。");
+		expect(markup).toContain(">再実行<");
+	});
+
+	it("does not show rerun to a user without media register permission", () => {
+		const markup = render({
+			state: {
+				status: "loaded",
+				data: [
+					{
+						...baseProps.state.data[0],
+						processingState: {
+							kind: "failed",
+							reason: "AI service failed. Run it again.",
+							reasonCode: "service_failed",
+						},
+					},
+				],
+			},
+		});
+		expect(markup).not.toContain(">再実行<");
+	});
 });

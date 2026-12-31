@@ -88,4 +88,16 @@ describe("ReferenceVideoRegistrationView", () => {
 		expect(markup).toContain('role="alert"');
 		expect(markup).toContain("登録できませんでした。");
 	});
+
+	it("shows a failed rule proposal reason and a rerun action", () => {
+		const markup = render({
+			failureMessage: "AI サービスで処理に失敗しました。再実行できます。",
+			...({
+				failureReasonCode: "service_failed",
+				onRerun: () => {},
+			} as unknown as ReferenceVideoRegistrationViewProps),
+		});
+		expect(markup).toContain("AI サービスで処理に失敗しました。再実行できます。");
+		expect(markup).toContain(">再実行<");
+	});
 });

@@ -45,6 +45,23 @@ const baseProps: ClipCandidatesViewProps = {
 };
 
 describe("ClipCandidatesView", () => {
+	it("shows the failed processing reason and an operable rerun notice", () => {
+		const markup = renderToStaticMarkup(
+			<ClipCandidatesView
+				{...baseProps}
+				{...({
+					processingState: {
+						kind: "failed",
+						reason: "AI service failed. Run it again.",
+						reasonCode: "service_failed",
+					},
+					onRerun: () => {},
+				} as unknown as ClipCandidatesViewProps)}
+			/>,
+		);
+		expect(markup).toContain("AI サービスで処理に失敗しました。再実行できます。");
+		expect(markup).toContain(">再実行<");
+	});
 	it.each<{
 		name: string;
 		props: Partial<ClipCandidatesViewProps>;

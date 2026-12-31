@@ -98,6 +98,18 @@ describe("transitionProcessingState", () => {
 			})),
 		).toEqual(cases.map((c) => ({ name: c.name, result: c.expected })));
 	});
+
+	it("records the machine-readable failure reason code", () => {
+		const result = transitionProcessingState(processing, {
+			type: "fail",
+			reason: "AI service failed. Run it again.",
+		});
+		expect(result.ok && result.value.kind === "failed" ? result.value : null).toEqual({
+			kind: "failed",
+			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
+		});
+	});
 });
 
 describe("isProcessingActive", () => {
