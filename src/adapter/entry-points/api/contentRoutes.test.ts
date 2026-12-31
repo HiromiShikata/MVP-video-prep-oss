@@ -1490,3 +1490,54 @@ describe("contentRoutes", () => {
 		}
 	});
 });
+
+describe("contentRoutes upload part limits", () => {
+	const MiB = 1024 * 1024;
+	const sourceMediaPart = (partNumber: string) =>
+		`/api/tenants/tenant-a/source-media/media-a/upload-parts/${partNumber}`;
+	const referenceVideoPart = (partNumber: string) =>
+		"/api/tenants/tenant-a/style-guides/guide-a/reference-videos/video-a/upload-parts/" +
+		partNumber;
+
+	it.each([
+		{
+			name: "a source media part above 10000",
+			path: sourceMediaPart("10001"),
+			body: new Uint8Array([1]),
+			code: "part_number_out_of_range",
+		},
+		{
+			name: "a reference video part above 10000",
+			path: referenceVideoPart("10001"),
+			body: new Uint8Array([1]),
+			code: "part_number_out_of_range",
+		},
+		{
+			name: "a source media part over the 8 MiB part size",
+			path: sourceMediaPart("1"),
+			body: new Uint8Array(8 * MiB + 1),
+			code: "part_too_large",
+		},
+		{
+			name: "a reference video part over the 8 MiB part size",
+			path: referenceVideoPart("1"),
+			body: new Uint8Array(8 * MiB + 1),
+			code: "part_too_large",
+		},
+	])("answers 413 $code for $name", async ({ path, body, code }) => {
+		const { env: rawEnv, dispose } = await platformEnv();
+		const env = toEnv(rawEnv);
+		try {
+			const response = await request(
+				path,
+				{ method: "PUT", body },
+				actor(["register"]),
+				env,
+			);
+			expect(response.status).toBe(413);
+			expect(await response.json()).toEqual({ error: { code } });
+		} finally {
+			await dispose();
+		}
+	});
+});

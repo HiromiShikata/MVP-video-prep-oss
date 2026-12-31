@@ -9,6 +9,9 @@ export type UseCaseError = {
 		| "upload_already_started"
 		| "range_not_satisfiable"
 		| "service_failed"
-		| "limit_reached";
+		| "limit_reached"
+		| "part_number_out_of_range"
+		| "part_too_large"
+		| "total_too_large";
 	detail?: string;
 };

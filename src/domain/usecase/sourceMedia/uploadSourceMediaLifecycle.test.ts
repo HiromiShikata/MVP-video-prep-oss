@@ -269,7 +269,9 @@ describe("source media part size limits", () => {
 		await startSourceMediaUpload(deps, input);
 		await deps.sourceMedia.saveUploadSession("tenant-a", "media-a", {
 			storageUploadId: "upload-a",
-			uploadedParts: [{ partNumber: 1, etag: "etag-1", sizeBytes: 5 * GiB - 1 }],
+			uploadedParts: [
+				{ partNumber: 1, etag: "etag-1", sizeBytes: 5 * GiB - 1 },
+			],
 		});
 		expect(
 			await uploadSourceMediaPart(deps, {

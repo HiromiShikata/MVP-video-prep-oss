@@ -14,7 +14,7 @@ const chunked = (
 			if (chunk === undefined) controller.close();
 			else controller.enqueue(chunk);
 		},
-	});
+	}, { highWaterMark: 0 });
 };
 
 describe("readUploadPartBody", () => {

@@ -6,6 +6,7 @@ import type { PermissionGrantRepository } from "../adapter-interface/repository/
 import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import { uploadPartRefusal } from "../../entity/mediaUploadLimit";
 export const uploadSourceMediaPart = async (
 	d: {
 		sourceMedia: SourceMediaRepository;
@@ -40,6 +41,14 @@ export const uploadSourceMediaPart = async (
 	)
 		return fail({ reason: "forbidden" as const });
 	if (!s) return fail({ reason: "upload_not_started" as const });
+	const refusal = uploadPartRefusal({
+		partNumber: i.partNumber,
+		sizeBytes: i.bytes.length,
+		otherPartsBytes: s.uploadedParts
+			.filter((x) => x.partNumber !== i.partNumber)
+			.reduce((sum, x) => sum + x.sizeBytes, 0),
+	});
+	if (refusal) return fail({ reason: refusal });
 	const etag = await d.files.uploadPart(
 		m.fileKey,
 		s.storageUploadId,
@@ -48,7 +57,7 @@ export const uploadSourceMediaPart = async (
 	);
 	const parts = [
 		...s.uploadedParts.filter((x) => x.partNumber !== i.partNumber),
-		{ partNumber: i.partNumber, etag },
+		{ partNumber: i.partNumber, etag, sizeBytes: i.bytes.length },
 	];
 	await d.sourceMedia.saveUploadSession(i.tenantId, i.sourceMediaId, {
 		...s,

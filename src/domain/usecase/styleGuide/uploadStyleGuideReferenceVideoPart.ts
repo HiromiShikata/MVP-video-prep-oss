@@ -6,6 +6,7 @@ import type { StyleGuideRepository } from "../adapter-interface/repository/Style
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
 import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
+import { uploadPartRefusal } from "../../entity/mediaUploadLimit";
 export const uploadStyleGuideReferenceVideoPart = async (
 	d: {
 		styleGuides: StyleGuideRepository;
@@ -50,6 +51,14 @@ export const uploadStyleGuideReferenceVideoPart = async (
 			i.referenceVideoId,
 		));
 	if (!s) return fail({ reason: "upload_not_started" as const });
+	const refusal = uploadPartRefusal({
+		partNumber: i.partNumber,
+		sizeBytes: i.bytes.length,
+		otherPartsBytes: s.uploadedParts
+			.filter((p) => p.partNumber !== i.partNumber)
+			.reduce((sum, p) => sum + p.sizeBytes, 0),
+	});
+	if (refusal) return fail({ reason: refusal });
 	const etag = await d.files.uploadPart(
 		video.fileKey,
 		s.storageUploadId,
@@ -58,7 +67,7 @@ export const uploadStyleGuideReferenceVideoPart = async (
 	);
 	const parts = [
 		...s.uploadedParts.filter((p) => p.partNumber !== i.partNumber),
-		{ partNumber: i.partNumber, etag },
+		{ partNumber: i.partNumber, etag, sizeBytes: i.bytes.length },
 	];
 	await d.styleGuides.saveReferenceVideoUploadSession?.(
 		i.styleGuideId,

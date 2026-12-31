@@ -111,14 +111,14 @@ describe("D1SourceMediaRepository", () => {
 		await repository.save(media);
 		await repository.saveUploadSession("tenant-a", "media-a", {
 			storageUploadId: "upload-a",
-			uploadedParts: [{ partNumber: 1, etag: "etag-1" }],
+			uploadedParts: [{ partNumber: 1, etag: "etag-1", sizeBytes: 1 }],
 		});
 		expect(await repository.findById("tenant-a", "media-a")).toEqual(media);
 		expect(await repository.findById("tenant-b", "media-a")).toBeNull();
 		expect(await repository.findAll("tenant-a")).toEqual([media]);
 		expect(await repository.findUploadSession("tenant-a", "media-a")).toEqual({
 			storageUploadId: "upload-a",
-			uploadedParts: [{ partNumber: 1, etag: "etag-1" }],
+			uploadedParts: [{ partNumber: 1, etag: "etag-1", sizeBytes: 1 }],
 		});
 		expect(
 			(await repository.findExpired("2026-02-01T00:00:00Z")).map(
