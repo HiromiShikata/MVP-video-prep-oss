@@ -25,7 +25,7 @@ export const listStyleGuideReferenceVideos = async (
 		!(await allowed(
 			input.actor,
 			input.tenantId,
-			"style_guide",
+			"media",
 			"view",
 			dependencies.grants,
 			styleGuide.createdByTenantUserId ?? null,
