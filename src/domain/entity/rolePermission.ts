@@ -5,6 +5,7 @@ import {
 	permissionDefinitions,
 	type VisibleScope,
 } from "./permission";
+import { isRoleEditable, type Role } from "./role";
 
 export type RolePermission = {
 	id: string;
@@ -15,14 +16,23 @@ export type RolePermission = {
 };
 
 export type RolePermissionError =
+	| { reason: "fixed_role" }
+	| { reason: "role_mismatch" }
 	| { reason: "no_operation" }
 	| { reason: "duplicate_operation"; operation: PermissionOperation }
 	| { reason: "operation_not_in_permission"; operation: PermissionOperation }
 	| { reason: "scope_not_in_permission"; visibleScope: VisibleScope };
 
 export const createRolePermission = (
+	role: Role,
 	input: RolePermission,
 ): DomainResult<RolePermission, RolePermissionError> => {
+	if (!isRoleEditable(role)) {
+		return fail({ reason: "fixed_role" });
+	}
+	if (input.roleId !== role.id) {
+		return fail({ reason: "role_mismatch" });
+	}
 	if (input.operations.length === 0) {
 		return fail({ reason: "no_operation" });
 	}
