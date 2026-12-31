@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { registerSourceMedia } from "./registerSourceMedia";
+import type { PermissionActor } from "../../entity/permissionDecision";
+const actor: PermissionActor = {
+	tenantId: "tenant-a",
+	tenantUserId: "user-a",
+	tenantUserStatus: "active",
+	grants: [
+		{
+			roleKind: "custom",
+			permissionCode: "media",
+			operations: ["register"],
+			visibleScope: "tenant",
+			roleOrganizationIds: [],
+		},
+	],
+};
+const tenant = {
+	id: "tenant-a",
+	name: "Example Tenant",
+	status: "active" as const,
+	sourceMediaRetentionDays: 30,
+	createdAt: "2026-01-01T00:00:00Z",
+};
+const deps = (saved: unknown[]) => ({
+	sourceMedia: {
+		findById: async () => null,
+		findExpired: async () => [],
+		save: async (value: unknown) => {
+			saved.push(value);
+		},
+		delete: async () => undefined,
+	},
+	tenants: { findById: async () => tenant },
+	grants: { findByTenantUser: async () => actor.grants },
+});
+describe("registerSourceMedia", () => {
+	it("registers rights-confirmed media and computes retention", async () => {
+		const saved: unknown[] = [];
+		const result = await registerSourceMedia(deps(saved), {
+			actor,
+			tenantId: "tenant-a",
+			sourceMediaId: "media-a",
+			name: "Example Recording",
+			durationSeconds: 120,
+			rightsConfirmed: true,
+			now: "2026-01-01T00:00:00Z",
+		});
+		expect(result.ok && result.value).toMatchObject({
+			fileKey: "tenants/tenant-a/source-media/media-a",
+			registeredByTenantUserId: "user-a",
+			retentionExpiresAt: "2026-01-31T00:00:00.000Z",
+		});
+		expect(saved).toHaveLength(1);
+	});
+	it("rejects without rights and stores nothing", async () => {
+		const saved: unknown[] = [];
+		const result = await registerSourceMedia(deps(saved), {
+			actor,
+			tenantId: "tenant-a",
+			sourceMediaId: "media-a",
+			name: "Example Recording",
+			durationSeconds: 120,
+			rightsConfirmed: false,
+			now: "2026-01-01T00:00:00Z",
+		});
+		expect(result).toEqual({
+			ok: false,
+			error: { reason: "rights_not_confirmed" },
+		});
+		expect(saved).toHaveLength(0);
+	});
+	it("hides another tenant from the actor", async () => {
+		const result = await registerSourceMedia(deps([]), {
+			actor,
+			tenantId: "tenant-b",
+			sourceMediaId: "media-a",
+			name: "Example Recording",
+			durationSeconds: 120,
+			rightsConfirmed: true,
+			now: "2026-01-01T00:00:00Z",
+		});
+		expect(result).toEqual({ ok: false, error: { reason: "not_found" } });
+	});
+});
