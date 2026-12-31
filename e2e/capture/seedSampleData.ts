@@ -240,8 +240,58 @@ const neutralContent = (dir: string): CaptureContent => ({
 		"Example Sales Team",
 	],
 	roles: [
-		{ name: "Example Editor", organizationNames: ["Example Editing Team"] },
-		{ name: "Example Reviewer", organizationNames: ["Example Head Office"] },
+		{
+			name: "Example Editor",
+			organizationNames: ["Example Editing Team"],
+			permissions: [
+				{
+					permissionCode: "style_guide",
+					operations: ["view"],
+					visibleScope: "tenant",
+				},
+				{
+					permissionCode: "media",
+					operations: ["view", "register"],
+					visibleScope: "tenant",
+				},
+				{
+					permissionCode: "clip_subtitle",
+					operations: ["view", "edit", "check"],
+					visibleScope: "organization",
+				},
+				{
+					permissionCode: "export",
+					operations: ["view", "execute"],
+					visibleScope: "organization",
+				},
+			],
+		},
+		{
+			name: "Example Reviewer",
+			organizationNames: ["Example Head Office"],
+			permissions: [
+				{
+					permissionCode: "style_guide",
+					operations: ["view"],
+					visibleScope: "tenant",
+				},
+				{
+					permissionCode: "media",
+					operations: ["view"],
+					visibleScope: "tenant",
+				},
+				{
+					permissionCode: "clip_subtitle",
+					operations: ["view", "check"],
+					visibleScope: "tenant",
+				},
+				{
+					permissionCode: "export",
+					operations: ["view"],
+					visibleScope: "tenant",
+				},
+			],
+		},
 	],
 	users: [
 		{
@@ -540,6 +590,7 @@ export const seedSampleData = async (
 						organizationIds: role.organizationNames.map(
 							(name) => organizationIds[name] ?? "",
 						),
+						permissions: role.permissions,
 					},
 				}),
 				`create role ${role.name}`,

@@ -3,9 +3,15 @@ import { parseCaptureContent } from "./captureContent";
 
 const baseContent = {
 	tenantName: "Example Tenant",
-	owner: { email: "owner@example.com", name: "Example Owner", displayLanguage: "en" },
+	owner: {
+		email: "owner@example.com",
+		name: "Example Owner",
+		displayLanguage: "en",
+	},
 	organizationNames: ["Example Head Office"],
-	roles: [{ name: "Example Editor", organizationNames: ["Example Head Office"] }],
+	roles: [
+		{ name: "Example Editor", organizationNames: ["Example Head Office"] },
+	],
 	users: [
 		{
 			email: "example.editor@example.com",
@@ -91,21 +97,33 @@ describe("parseCaptureContent roles", () => {
 		{
 			name: "an unknown permission code is rejected",
 			permissions: [
-				{ permissionCode: "unknown", operations: ["view"], visibleScope: "tenant" },
+				{
+					permissionCode: "unknown",
+					operations: ["view"],
+					visibleScope: "tenant",
+				},
 			],
 			message: "permissionCode",
 		},
 		{
 			name: "an operation the permission does not have is rejected",
 			permissions: [
-				{ permissionCode: "style_guide", operations: ["check"], visibleScope: "tenant" },
+				{
+					permissionCode: "style_guide",
+					operations: ["check"],
+					visibleScope: "tenant",
+				},
 			],
 			message: "operations",
 		},
 		{
 			name: "a scope the permission does not allow is rejected",
 			permissions: [
-				{ permissionCode: "role_permission", operations: ["view"], visibleScope: "own" },
+				{
+					permissionCode: "role_permission",
+					operations: ["view"],
+					visibleScope: "own",
+				},
 			],
 			message: "visibleScope",
 		},
