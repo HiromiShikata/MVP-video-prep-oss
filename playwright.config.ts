@@ -8,9 +8,11 @@ export default defineConfig({
 	expect: { timeout: 15_000 },
 	use: { trace: "retain-on-failure", baseURL: `http://127.0.0.1:${port}` },
 	webServer: {
-		command: `pnpm build:web && pnpm exec vite preview --config vite.web.config.ts --port ${port} --strictPort`,
+		command: `pnpm build:web && pnpm exec vite preview --config vite.web.config.ts --host 127.0.0.1 --port ${port} --strictPort`,
 		url: `http://127.0.0.1:${port}/`,
 		reuseExistingServer: false,
+		stdout: "pipe",
+		stderr: "pipe",
 		timeout: 300_000,
 	},
 	projects: [

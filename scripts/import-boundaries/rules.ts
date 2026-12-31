@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import * as ts from "typescript";
 
 export type SourceFile = {
 	path: string;
@@ -19,17 +20,45 @@ const presentationPathPatterns: ReadonlyArray<RegExp> = [
 const repositoryPathPattern = /(^|\/)repository(\/|$)/;
 const hookFileNamePattern = /^use[A-Z]/;
 
-const importSpecifierPattern =
-	/(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
-
 export function extractImportSpecifiers(source: string): ReadonlyArray<string> {
+	const sourceFile = ts.createSourceFile(
+		"module.tsx",
+		source,
+		ts.ScriptTarget.Latest,
+		true,
+		ts.ScriptKind.TSX,
+	);
 	const specifiers: string[] = [];
-	for (const match of source.matchAll(importSpecifierPattern)) {
-		const specifier = match[1] ?? match[2] ?? match[3];
-		if (specifier !== undefined) {
-			specifiers.push(specifier);
+	const visit = (node: ts.Node): void => {
+		if (
+			(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+			node.moduleSpecifier !== undefined &&
+			ts.isStringLiteral(node.moduleSpecifier)
+		) {
+			specifiers.push(node.moduleSpecifier.text);
+		} else if (
+			ts.isImportEqualsDeclaration(node) &&
+			ts.isExternalModuleReference(node.moduleReference) &&
+			ts.isStringLiteral(node.moduleReference.expression)
+		) {
+			specifiers.push(node.moduleReference.expression.text);
+		} else if (
+			ts.isCallExpression(node) &&
+			node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+			node.arguments.length > 0 &&
+			ts.isStringLiteral(node.arguments[0] as ts.Node)
+		) {
+			specifiers.push((node.arguments[0] as ts.StringLiteral).text);
+		} else if (
+			ts.isImportTypeNode(node) &&
+			ts.isLiteralTypeNode(node.argument) &&
+			ts.isStringLiteral(node.argument.literal)
+		) {
+			specifiers.push(node.argument.literal.text);
 		}
-	}
+		ts.forEachChild(node, visit);
+	};
+	visit(sourceFile);
 	return specifiers;
 }
 

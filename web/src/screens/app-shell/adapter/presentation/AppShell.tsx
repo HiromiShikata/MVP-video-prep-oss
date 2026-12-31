@@ -36,7 +36,9 @@ export function AppShell({
 	onToggleSidebar,
 	children,
 }: AppShellProps) {
-	const sidebarVisibilityClassName = isSidebarOpen ? "flex" : "hidden lg:flex";
+	const sidebarVisibilityClassName = isSidebarOpen
+		? "fixed top-14 bottom-0 left-0 z-20 flex lg:static lg:z-auto"
+		: "hidden lg:flex";
 
 	return (
 		<div className="flex min-h-screen flex-col bg-background">
