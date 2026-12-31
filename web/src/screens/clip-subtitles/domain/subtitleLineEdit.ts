@@ -67,6 +67,7 @@ const reasonMessage: Record<SubtitleLineError["reason"], string> = {
 	text_empty: "文字を入力します。",
 	out_of_order: "開始が前の行より前にあります。",
 	overlap: "前の行と時間が重なっています。",
+	not_finite: "時間は数字で入力します。",
 };
 
 export type SubtitleLinesParseResult =

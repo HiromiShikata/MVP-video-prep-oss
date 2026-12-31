@@ -11,6 +11,8 @@ const response: ExportsResponse = {
 		{
 			id: "e1",
 			tenantId: "t1",
+			sourceMediaId: "media-1",
+			clipCandidateId: null,
 			format: "srt",
 			status: { kind: "completed" },
 			fileKey: "e1.srt",
@@ -20,6 +22,8 @@ const response: ExportsResponse = {
 		{
 			id: "e2",
 			tenantId: "t1",
+			sourceMediaId: "media-1",
+			clipCandidateId: null,
 			format: "csv",
 			status: { kind: "failed", reason: "Example failure reason" },
 			fileKey: null,

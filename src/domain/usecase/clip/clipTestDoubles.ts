@@ -139,7 +139,7 @@ export type ClipFakes = {
 		segments: Map<string, TranscriptSegment[]>;
 		windows: Set<string>;
 		drafts: Map<string, ClipSubtitleDraftWithLines>;
-		exportJobs: Map<string, { job: ClipExportJob; sourceMediaId: string }>;
+		exportJobs: Map<string, ClipExportJob>;
 		styleGuides: Map<string, StyleGuide>;
 		rules: Map<string, StyleGuideRule[]>;
 	};
@@ -320,10 +320,22 @@ export const createClipFakes = (): ClipFakes => {
 			),
 	};
 	const exportJobs: ClipExportJobRepository = {
-		save: (input) => {
-			state.exportJobs.set(input.job.id, input);
+		save: (job) => {
+			state.exportJobs.set(job.id, job);
 			return Promise.resolve();
 		},
+		findById: (tenantId, id) =>
+			Promise.resolve(
+				[...state.exportJobs.values()].find(
+					(job) => job.tenantId === tenantId && job.id === id,
+				) ?? null,
+			),
+		findAll: (tenantId) =>
+			Promise.resolve(
+				[...state.exportJobs.values()].filter(
+					(job) => job.tenantId === tenantId,
+				),
+			),
 	};
 	const mediaData: SourceMediaDataRepository = {
 		listStoredFileKeys: (_tenant, mediaId) =>

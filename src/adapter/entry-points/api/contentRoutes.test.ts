@@ -73,6 +73,7 @@ const segments: readonly TranscriptSegment[] = [
 const aiCalls = { image: 0, transcription: 0 };
 let aiFailure: ExternalServiceError | null = null;
 const imageReader: ImageReader = {
+	readSubtitlePosition: async () => ({ ok: true as const, value: null }),
 	readObservation: async () => {
 		aiCalls.image += 1;
 		if (aiFailure) return { ok: false, error: aiFailure };
