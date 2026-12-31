@@ -454,7 +454,7 @@ export const seedSampleData = async (baseURL: string): Promise<SeededData> => {
 	);
 	await jsonOf(
 		await ownerContext.post(`${tenantPath}/exports`, {
-			data: { format: "srt", clipCandidateId: adoptedClipCandidateId },
+			data: { format: "srt", clipCandidateIds: [adoptedClipCandidateId] },
 		}),
 		"request subtitle export",
 	);
