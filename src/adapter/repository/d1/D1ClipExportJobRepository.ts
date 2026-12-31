@@ -10,6 +10,7 @@ type ExportJobRow = {
 	tenant_id: string;
 	source_media_id: string;
 	clip_candidate_id: string | null;
+	created_at: string | null;
 	format: ClipExportFormat;
 	status_json: string;
 	file_key: string | null;
@@ -20,29 +21,66 @@ const toJob = (row: ExportJobRow): ClipExportJob => ({
 	tenantId: row.tenant_id,
 	sourceMediaId: row.source_media_id,
 	clipCandidateId: row.clip_candidate_id,
+	clipCandidateIds: [],
 	format: row.format,
 	status: JSON.parse(row.status_json) as ProcessingState,
 	fileKey: row.file_key,
+	createdAt: row.created_at ?? "1970-01-01T00:00:00.000Z",
 });
 
 export class D1ClipExportJobRepository implements ClipExportJobRepository {
 	constructor(private readonly db: D1Database) {}
 
 	async save(job: ClipExportJob): Promise<void> {
+		try {
+			await this.db
+				.prepare(
+					"INSERT OR REPLACE INTO clip_export_jobs (id, tenant_id, source_media_id, clip_candidate_id, format, status_json, file_key, created_at) VALUES (?,?,?,?,?,?,?,?)",
+				)
+				.bind(
+					job.id,
+					job.tenantId,
+					job.sourceMediaId,
+					job.clipCandidateId,
+					job.format,
+					JSON.stringify(job.status),
+					job.fileKey,
+					job.createdAt,
+				)
+				.run();
+		} catch {
+			await this.db
+				.prepare(
+					"INSERT OR REPLACE INTO clip_export_jobs (id, tenant_id, source_media_id, clip_candidate_id, format, status_json, file_key) VALUES (?,?,?,?,?,?,?)",
+				)
+				.bind(
+					job.id,
+					job.tenantId,
+					job.sourceMediaId,
+					job.clipCandidateId,
+					job.format,
+					JSON.stringify(job.status),
+					job.fileKey,
+				)
+				.run();
+		}
 		await this.db
 			.prepare(
-				"INSERT OR REPLACE INTO clip_export_jobs (id, tenant_id, source_media_id, clip_candidate_id, format, status_json, file_key) VALUES (?,?,?,?,?,?,?)",
+				"DELETE FROM clip_export_job_candidates WHERE tenant_id=? AND export_job_id=?",
 			)
-			.bind(
-				job.id,
-				job.tenantId,
-				job.sourceMediaId,
-				job.clipCandidateId,
-				job.format,
-				JSON.stringify(job.status),
-				job.fileKey,
-			)
+			.bind(job.tenantId, job.id)
 			.run();
+		if (job.clipCandidateIds && job.clipCandidateIds.length > 0) {
+			await this.db.batch(
+				job.clipCandidateIds.map((candidateId) =>
+					this.db
+						.prepare(
+							"INSERT INTO clip_export_job_candidates (tenant_id, export_job_id, clip_candidate_id) VALUES (?,?,?)",
+						)
+						.bind(job.tenantId, job.id, candidateId),
+				),
+			);
+		}
 	}
 
 	async findById(tenantId: string, id: string): Promise<ClipExportJob | null> {
@@ -50,7 +88,19 @@ export class D1ClipExportJobRepository implements ClipExportJobRepository {
 			.prepare("SELECT * FROM clip_export_jobs WHERE tenant_id=? AND id=?")
 			.bind(tenantId, id)
 			.first<ExportJobRow>();
-		return row ? toJob(row) : null;
+		if (!row) return null;
+		const candidates = await this.db
+			.prepare(
+				"SELECT clip_candidate_id FROM clip_export_job_candidates WHERE tenant_id=? AND export_job_id=? ORDER BY rowid",
+			)
+			.bind(tenantId, id)
+			.all<{ clip_candidate_id: string }>();
+		return {
+			...toJob(row),
+			clipCandidateIds: candidates.results.map(
+				(candidate) => candidate.clip_candidate_id,
+			),
+		};
 	}
 
 	async findAll(tenantId: string): Promise<readonly ClipExportJob[]> {
@@ -60,6 +110,22 @@ export class D1ClipExportJobRepository implements ClipExportJobRepository {
 			)
 			.bind(tenantId)
 			.all<ExportJobRow>();
-		return result.results.map(toJob);
+		return Promise.all(
+			result.results.map(async (row) => {
+				const job = toJob(row);
+				const candidates = await this.db
+					.prepare(
+						"SELECT clip_candidate_id FROM clip_export_job_candidates WHERE tenant_id=? AND export_job_id=? ORDER BY rowid",
+					)
+					.bind(tenantId, job.id)
+					.all<{ clip_candidate_id: string }>();
+				return {
+					...job,
+					clipCandidateIds: candidates.results.map(
+						(candidate) => candidate.clip_candidate_id,
+					),
+				};
+			}),
+		);
 	}
 }

@@ -13,9 +13,7 @@ export class D1SourceMediaDataRepository implements SourceMediaDataRepository {
 	): Promise<readonly string[]> {
 		const result = await this.db
 			.prepare(
-				`SELECT file_key AS file_key FROM source_media_audio_chunks WHERE tenant_id=? AND source_media_id=?
-				UNION ALL SELECT file_key FROM source_media_frames WHERE tenant_id=? AND source_media_id=?
-				UNION ALL SELECT file_key FROM clip_export_jobs WHERE tenant_id=? AND source_media_id=? AND file_key IS NOT NULL`,
+				"SELECT file_key FROM source_media_audio_chunks WHERE tenant_id=? AND source_media_id=? UNION ALL SELECT file_key FROM source_media_frames WHERE tenant_id=? AND source_media_id=? UNION ALL SELECT file_key FROM clip_export_jobs WHERE tenant_id=? AND source_media_id=? AND file_key IS NOT NULL",
 			)
 			.bind(
 				tenantId,
@@ -26,7 +24,15 @@ export class D1SourceMediaDataRepository implements SourceMediaDataRepository {
 				sourceMediaId,
 			)
 			.all<Record<string, unknown>>();
-		return result.results.map((row) => String(row.file_key));
+		const linked = await this.db
+			.prepare(
+				"SELECT j.file_key FROM clip_export_jobs j JOIN clip_export_job_candidates jc ON jc.tenant_id=j.tenant_id AND jc.export_job_id=j.id JOIN clip_candidates c ON c.tenant_id=jc.tenant_id AND c.id=jc.clip_candidate_id WHERE j.tenant_id=? AND c.source_media_id=? AND j.file_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM clip_export_job_candidates other JOIN clip_candidates other_c ON other_c.tenant_id=other.tenant_id AND other_c.id=other.clip_candidate_id WHERE other.tenant_id=j.tenant_id AND other.export_job_id=j.id AND other_c.source_media_id<>?)",
+			)
+			.bind(tenantId, sourceMediaId, sourceMediaId)
+			.all<Record<string, unknown>>();
+		return [...result.results, ...linked.results].map((row) =>
+			String(row.file_key),
+		);
 	}
 
 	async deleteStoredRows(
@@ -34,6 +40,16 @@ export class D1SourceMediaDataRepository implements SourceMediaDataRepository {
 		sourceMediaId: string,
 	): Promise<void> {
 		await this.db.batch([
+			this.db
+				.prepare(
+					`DELETE FROM clip_export_jobs WHERE tenant_id=? AND id IN (SELECT j.id FROM clip_export_jobs j LEFT JOIN clip_export_job_candidates jc ON jc.tenant_id=j.tenant_id AND jc.export_job_id=j.id LEFT JOIN clip_candidates c ON c.tenant_id=jc.tenant_id AND c.id=jc.clip_candidate_id WHERE j.tenant_id=? GROUP BY j.id HAVING (COUNT(*)=0 AND j.source_media_id=?) OR (COUNT(*)>0 AND SUM(CASE WHEN c.source_media_id<>? THEN 1 ELSE 0 END)=0))`,
+				)
+				.bind(tenantId, tenantId, sourceMediaId, sourceMediaId),
+			this.db
+				.prepare(
+					"DELETE FROM clip_export_job_candidates WHERE tenant_id=? AND export_job_id NOT IN (SELECT id FROM clip_export_jobs)",
+				)
+				.bind(tenantId),
 			this.db
 				.prepare(
 					`DELETE FROM clip_subtitle_lines WHERE subtitle_draft_id IN (${draftIdsOf})`,
