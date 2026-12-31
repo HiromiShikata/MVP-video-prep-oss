@@ -14,6 +14,7 @@ import {
 } from "./adapter/repository/sourceMediaUpload";
 import { readVideoDurationSeconds } from "./adapter/repository/readVideoDurationSeconds";
 import { checkAudioTrack } from "./adapter/repository/extractAudio";
+import { acceptedVideoContentTypeOf } from "../../format/videoFile";
 import {
 	hasSourceMediaRegistrationErrors,
 	initialSourceMediaRegistrationForm,
@@ -96,6 +97,14 @@ export function SourceMediaRegistrationScreen({
 		) {
 			return;
 		}
+		const contentType = acceptedVideoContentTypeOf(form.file);
+		if (contentType === null) {
+			setErrors({
+				...nextErrors,
+				file: "MP4 か MOV の動画を選んでください。",
+			});
+			return;
+		}
 		const controller = new AbortController();
 		controllerRef.current = controller;
 		setIsSending(true);
@@ -105,6 +114,7 @@ export function SourceMediaRegistrationScreen({
 			tenantId,
 			name: form.name.trim(),
 			durationSeconds,
+			contentType,
 			file: form.file,
 			signal: controller.signal,
 			onPartsUploaded: (completedParts, totalParts) =>

@@ -6,6 +6,7 @@ import {
 	planAudioChunks,
 } from "../../../source-media-registration/domain/audioChunks";
 import { extractAudioChunk } from "../../../source-media-registration/adapter/repository/extractAudio";
+import { acceptedVideoContentTypeOf } from "../../../../format/videoFile";
 
 /**
  * Registers a reference video of a style guide in the order the server
@@ -20,11 +21,15 @@ export const registerStyleGuideReferenceVideo = async (
 	input: { file: File; durationSeconds: number },
 	signal: AbortSignal,
 ): Promise<StyleGuideReferenceVideo> => {
+	const contentType = acceptedVideoContentTypeOf(input.file);
+	if (contentType === null) {
+		throw new Error("The reference video is not an MP4 or MOV file");
+	}
 	const base = `/api/tenants/${encodeURIComponent(tenantId)}/style-guides/${encodeURIComponent(styleGuideId)}/reference-videos`;
 	const created = await browserApiClient.request<StyleGuideReferenceVideo>({
 		method: "POST",
 		path: base,
-		body: { durationSeconds: input.durationSeconds },
+		body: { durationSeconds: input.durationSeconds, contentType },
 		signal,
 	});
 	const videoPath = `${base}/${encodeURIComponent(created.id)}`;

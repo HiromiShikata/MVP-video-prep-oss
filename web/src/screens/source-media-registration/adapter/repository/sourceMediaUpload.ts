@@ -8,6 +8,7 @@ export type SourceMediaUploadInput = {
 	tenantId: string;
 	name: string;
 	durationSeconds: number;
+	contentType: "video/mp4" | "video/quicktime";
 	file: Blob;
 	partBytes?: number;
 	/** Produces the WAV bytes of one audio chunk; the browser decodes the file by default. */
@@ -42,7 +43,8 @@ const sourceMediaPath = (tenantId: string): string =>
  * Registers the source media, then sends the file as numbered parts, and
  * completes the upload. The routes are the ones the server defines:
  * `POST source-media`, `POST upload-parts`, `PUT upload-parts/{n}`,
- * `POST upload-parts/complete`, and `DELETE upload-parts` to stop.
+ * `POST upload-parts/complete`, `POST transcript` once the audio is sent, and
+ * `DELETE upload-parts` to stop.
  */
 export const uploadSourceMedia = async (
 	client: ApiClient,
@@ -56,6 +58,7 @@ export const uploadSourceMedia = async (
 			name: input.name,
 			durationSeconds: input.durationSeconds,
 			rightsConfirmed: true,
+			contentType: input.contentType,
 		},
 		signal: input.signal,
 	});
@@ -90,6 +93,13 @@ export const uploadSourceMedia = async (
 		}
 		await client.request({ method: "POST", path: `${uploadPath}/complete` });
 		await uploadAudioChunks(client, input, base, created.id);
+		// The audio is complete, so the transcript can start. The clip candidates
+		// screen shows it once it is ready.
+		await client.request({
+			method: "POST",
+			path: `${base}/${encodeURIComponent(created.id)}/transcript`,
+			signal: input.signal,
+		});
 		return created;
 	} catch (error) {
 		await stopUpload(client, uploadPath, error);

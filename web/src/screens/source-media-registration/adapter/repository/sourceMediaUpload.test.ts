@@ -29,6 +29,7 @@ const input = (
 	tenantId: "t1",
 	name: "Example recording",
 	durationSeconds: 90,
+	contentType: "video/mp4" as const,
 	file: new Blob([new Uint8Array(25)]),
 	partBytes: 10,
 	extractChunk: async () => new Uint8Array([1, 2]),
@@ -58,11 +59,13 @@ describe("uploadSourceMedia", () => {
 			`POST ${uploadPath}/complete`,
 			`POST ${base}/m1/audio-chunks/0?startMs=0&durationMs=60000`,
 			`POST ${base}/m1/audio-chunks/1?startMs=60000&durationMs=30000`,
+			`POST ${base}/m1/transcript`,
 		]);
 		expect(requests[0]?.body).toEqual({
 			name: "Example recording",
 			durationSeconds: 90,
 			rightsConfirmed: true,
+			contentType: "video/mp4",
 		});
 		expect(progress).toEqual([
 			[1, 3],

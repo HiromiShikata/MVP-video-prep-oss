@@ -22,3 +22,25 @@ export const isAcceptedVideoFile = (file: {
 	);
 	return byExtension || acceptedVideoMimeTypes.includes(file.type);
 };
+
+/**
+ * The content type the server stores with a source media. Only MP4 and MOV are
+ * accepted, so the type comes from the MIME type when it names one, and from
+ * the extension otherwise. Null when the file is not an accepted video.
+ */
+export const acceptedVideoContentTypeOf = (file: {
+	name: string;
+	type: string;
+}): "video/mp4" | "video/quicktime" | null => {
+	if (file.type === "video/mp4" || file.type === "video/quicktime") {
+		return file.type;
+	}
+	const lowerName = file.name.toLowerCase();
+	if (lowerName.endsWith(".mp4")) {
+		return "video/mp4";
+	}
+	if (lowerName.endsWith(".mov")) {
+		return "video/quicktime";
+	}
+	return null;
+};
