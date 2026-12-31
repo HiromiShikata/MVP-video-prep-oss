@@ -77,6 +77,11 @@ export class D1SourceMediaDataRepository implements SourceMediaDataRepository {
 				.bind(tenantId, tenantId, sourceMediaId),
 			this.db
 				.prepare(
+					`DELETE FROM clip_check_runs WHERE tenant_id=? AND clip_candidate_id IN (${candidateIdsOf})`,
+				)
+				.bind(tenantId, tenantId, sourceMediaId),
+			this.db
+				.prepare(
 					"DELETE FROM clip_candidates WHERE tenant_id=? AND source_media_id=?",
 				)
 				.bind(tenantId, sourceMediaId),
