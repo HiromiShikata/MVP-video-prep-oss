@@ -242,6 +242,15 @@ describe("clip API routes", () => {
 		expect(own.status).toBe(200);
 	});
 
+	it("returns the exports object shape for a fresh tenant", async () => {
+		const response = await request("/api/tenants/tenant-a/exports", "full");
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			adoptedCandidates: [],
+			history: [],
+		});
+	});
+
 	it("runs the pipeline, leaves a failed state with a reason on a usage limit, and re-runs without duplicating candidates", async () => {
 		const upload = await request(
 			"/api/tenants/tenant-a/source-media/media-a/audio-chunks/0?startMs=0&durationMs=60000",
@@ -376,15 +385,31 @@ describe("clip API routes", () => {
 		expect(job.status).toEqual({ kind: "completed" });
 		expect(job.clipCandidateIds).toEqual(["cand-b", "cand-c"]);
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
-		expect(await listed.json()).toEqual({
+		const listedBody = await listed.json();
+		expect(Object.keys(listedBody as object).sort()).toEqual([
+			"adoptedCandidates",
+			"history",
+		]);
+		expect(listedBody).toEqual({
 			adoptedCandidates: [
-				expect.objectContaining({ id: "cand-b", title: "Example adopted" }),
-				expect.objectContaining({ id: "cand-c", title: "Example second" }),
+				{
+					id: "cand-b",
+					title: "Example adopted",
+					startSeconds: 1,
+					endSeconds: 9,
+				},
+				{
+					id: "cand-c",
+					title: "Example second",
+					startSeconds: 12,
+					endSeconds: 20,
+				},
 			],
 			history: [
 				expect.objectContaining({
 					id: job.id,
 					clipCandidateIds: ["cand-b", "cand-c"],
+					createdAt: expect.any(String),
 				}),
 			],
 		});
@@ -395,7 +420,9 @@ describe("clip API routes", () => {
 		expect(download.status).toBe(200);
 		expect(download.headers.get("content-type")).toContain("subrip");
 		expect(download.headers.get("content-disposition")).toContain("attachment");
-		expect(await download.text()).toContain("Hi");
+		const downloadBody = await download.text();
+		expect(downloadBody).toContain("Hi");
+		expect(downloadBody).toContain("00:00:09,000 --> 00:00:10,000");
 
 		const dashboard = await request("/api/tenants/tenant-a/dashboard", "full");
 		expect(await dashboard.json()).toEqual({
