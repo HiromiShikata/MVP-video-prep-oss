@@ -612,8 +612,14 @@ describe("clip API routes", () => {
 			.run();
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
 		expect(await listed.json()).toEqual({
-			items: [expect.objectContaining({ id: "job-f" })],
-			total: 1,
+			adoptedCandidates: [],
+			history: [
+				expect.objectContaining({
+					id: "job-f",
+					createdAt: expect.any(String),
+					clipCandidateIds: [],
+				}),
+			],
 		});
 		const rerun = await request(
 			"/api/tenants/tenant-a/exports/job-f/run",
