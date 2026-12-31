@@ -69,6 +69,11 @@ export const formatSrtTimestamp = (milliseconds: number): string => {
 	return `${formatClockTimestamp(whole)},${pad(milliseconds % 1000, 3)}`;
 };
 
+// A blank line or a line break in a subtitle text would open another cue, so every run of line breaks becomes one space.
+const lineBreakRun = /\s*[\r\n]+\s*/g;
+export const singleLineSubtitleText = (text: string): string =>
+	text.replace(lineBreakRun, " ");
+
 export const buildSubtitleSrt = (
 	lines: readonly SubtitleLineInput[],
 ): DomainResult<string, { errors: readonly SubtitleLineError[] }> => {
@@ -78,7 +83,7 @@ export const buildSubtitleSrt = (
 	}
 	const blocks = valid.value.map(
 		(line, index) =>
-			`${index + 1}\n${formatSrtTimestamp(line.startMs)} --> ${formatSrtTimestamp(line.endMs)}\n${line.text}`,
+			`${index + 1}\n${formatSrtTimestamp(line.startMs)} --> ${formatSrtTimestamp(line.endMs)}\n${singleLineSubtitleText(line.text)}`,
 	);
 	return succeed(blocks.length === 0 ? "" : `${blocks.join("\n\n")}\n`);
 };
