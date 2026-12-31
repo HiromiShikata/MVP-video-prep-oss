@@ -27,6 +27,6 @@ describe("AuthCard", () => {
 			</AuthCard>,
 		);
 		expect(markup).toContain("fixed inset-x-0 bottom-0");
-		expect(markup).toMatch(/fixed inset-x-0 bottom-0[^\"]*\bw-full\b/);
+		expect(markup).toMatch(/fixed inset-x-0 bottom-0[^"]*\bw-full\b/);
 	});
 });

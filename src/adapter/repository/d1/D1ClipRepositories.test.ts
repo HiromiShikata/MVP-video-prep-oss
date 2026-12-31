@@ -420,6 +420,8 @@ describe("D1 clip repositories", () => {
 				.bind("retained-primary-job")
 				.first(),
 		).toBeNull();
+	});
+
 	it("counts proposed candidates and fix items per source media in one tenant", async () => {
 		const candidates = new D1ClipCandidateRepository(local.env.DB);
 		const checks = new D1ClipCandidateCheckRepository(local.env.DB);

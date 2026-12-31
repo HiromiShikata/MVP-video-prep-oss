@@ -45,6 +45,6 @@ describe("PageHeader", () => {
 			<PageHeader breadcrumbs={[]} title="x" action={<Button>保存</Button>} />,
 		);
 		expect(markup).toContain("fixed inset-x-0 bottom-0");
-		expect(markup).toMatch(/fixed inset-x-0 bottom-0[^\"]*\bw-full\b/);
+		expect(markup).toMatch(/fixed inset-x-0 bottom-0[^"]*\bw-full\b/);
 	});
 });

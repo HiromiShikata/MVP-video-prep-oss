@@ -121,17 +121,13 @@ describe("getClipDashboard", () => {
 			status: { kind: "completed" },
 			fileName: "completed.srt",
 		});
-		const result = await getClipDashboard(
-			fakes,
-			{
-				actor: actorWith([
-					grantFor("media", ["view"]),
-					grantFor("export", ["view"]),
-				]),
-				tenantId,
-				now: "2026-06-01T00:00:00.000Z",
-			},
-		);
+		const result = await getClipDashboard(fakes, {
+			actor: actorWith([
+				grantFor("media", ["view"]),
+				grantFor("export", ["view"]),
+			]),
+			tenantId,
+		});
 		expect(result.ok && result.value.failedExportCount).toBe(1);
 	});
 });
