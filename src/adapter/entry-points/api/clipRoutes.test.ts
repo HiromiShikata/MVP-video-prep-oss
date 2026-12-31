@@ -643,6 +643,7 @@ describe("clip API routes", () => {
 		expect(await listed.json()).toEqual({
 			items: [expect.objectContaining({ id: "cand-r" })],
 			total: 1,
+			sourceMedia: { id: "media-a", name: "Recording", durationSeconds: 60 },
 		});
 	});
 
