@@ -78,4 +78,31 @@ describe("retention deletion against real D1 and R2", () => {
 		expect(await files.get(kept.fileKey)).not.toBeNull();
 		expect(await audioChunks.findAll("tenant-a", "kept-a")).toHaveLength(1);
 	});
+
+	it("deletes the clip check runs of the deleted media's candidates", async () => {
+		const db = local.env.DB;
+		await db
+			.prepare(
+				"INSERT INTO clip_candidates (id, tenant_id, source_media_id, start_seconds, end_seconds, title, reason, status) VALUES (?, ?, ?, 0, 10, 'Title', 'Reason', 'proposed')",
+			)
+			.bind("check-candidate-a", "tenant-a", "check-media-a")
+			.run();
+		await db
+			.prepare(
+				"INSERT INTO clip_check_runs (clip_candidate_id, tenant_id, style_guide_id, style_guide_name) VALUES (?, ?, ?, ?)",
+			)
+			.bind("check-candidate-a", "tenant-a", "guide-a", "Guide")
+			.run();
+		await new D1SourceMediaDataRepository(db).deleteStoredRows(
+			"tenant-a",
+			"check-media-a",
+		);
+		const remaining = await db
+			.prepare(
+				"SELECT COUNT(*) AS count FROM clip_check_runs WHERE clip_candidate_id = ?",
+			)
+			.bind("check-candidate-a")
+			.first<{ count: number }>();
+		expect(remaining?.count).toBe(0);
+	});
 });
