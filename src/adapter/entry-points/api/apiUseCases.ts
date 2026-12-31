@@ -24,6 +24,7 @@ import { ProfileUpdateUseCase } from "../../../domain/usecase/profileUpdateUseCa
 import { SessionCreateUseCase } from "../../../domain/usecase/sessionCreateUseCase";
 import { SessionDeleteUseCase } from "../../../domain/usecase/sessionDeleteUseCase";
 import { SessionGetUseCase } from "../../../domain/usecase/sessionGetUseCase";
+import { SessionSummaryGetUseCase } from "../../../domain/usecase/sessionSummaryGetUseCase";
 import { TenantCreateUseCase } from "../../../domain/usecase/tenantCreateUseCase";
 import { TenantGetUseCase } from "../../../domain/usecase/tenantGetUseCase";
 import { TenantListUseCase } from "../../../domain/usecase/tenantListUseCase";
@@ -81,6 +82,11 @@ export const buildApiUseCases = (db: D1Database) => {
 			userRepository,
 			tokenHasher,
 			clock,
+		}),
+		sessionSummaryGet: SessionSummaryGetUseCase({
+			tenantUserRepository,
+			tenantRepository,
+			permissionGrantRepository,
 		}),
 		sessionDelete: SessionDeleteUseCase({ sessionRepository, tokenHasher }),
 		profileUpdate: ProfileUpdateUseCase({ userRepository }),
