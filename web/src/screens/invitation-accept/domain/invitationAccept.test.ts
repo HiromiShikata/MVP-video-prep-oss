@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../../api/apiClient";
 import {
 	hasInvitationAcceptErrors,
+	invitationAcceptFailureMessage,
 	invitationUnusableMessage,
 	validateInvitationAccept,
 } from "./invitationAccept";
@@ -87,5 +88,43 @@ describe("invitationUnusableMessage", () => {
 		},
 	])("$name", ({ error, contains }) => {
 		expect(invitationUnusableMessage(error)).toContain(contains);
+	});
+});
+
+describe("invitationAcceptFailureMessage", () => {
+	const genericMessage =
+		"登録できませんでした。入力内容を確認して再度お試しください。";
+	it.each<{ name: string; error: unknown; expected: string }>([
+		{
+			name: "expired at submit shows the same reason as the lookup",
+			error: new ApiError(409, "invitation_expired"),
+			expected: invitationUnusableMessage(
+				new ApiError(410, "invitation_expired"),
+			),
+		},
+		{
+			name: "cancelled at submit shows the same reason as the lookup",
+			error: new ApiError(409, "invitation_cancelled"),
+			expected: invitationUnusableMessage(
+				new ApiError(410, "invitation_cancelled"),
+			),
+		},
+		{
+			name: "used at submit shows the same reason as the lookup",
+			error: new ApiError(409, "invitation_used"),
+			expected: invitationUnusableMessage(new ApiError(410, "invitation_used")),
+		},
+		{
+			name: "an unrelated code keeps the generic message",
+			error: new ApiError(400, "validation_failed"),
+			expected: genericMessage,
+		},
+		{
+			name: "no connection keeps the communication message",
+			error: new ApiError(0, "network_error"),
+			expected: "通信できませんでした。時間をおいて再度お試しください。",
+		},
+	])("$name", ({ error, expected }) => {
+		expect(invitationAcceptFailureMessage(error)).toBe(expected);
 	});
 });
