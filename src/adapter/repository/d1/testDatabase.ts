@@ -33,8 +33,12 @@ export const openLocalEnv = async (): Promise<{
 	const media = raw.MEDIA as R2Bucket;
 	const ai = raw.AI as Ai;
 	await applyMigrations(db, [
+		"0001_identity.sql",
+		"0002_user_organization_import.sql",
 		"0003_style_guides_and_source_media.sql",
 		"0004_clips_transcripts_exports.sql",
+		"0005_clip_check_runs.sql",
+		"0006_clip_export_candidates.sql",
 	]);
 	return { env: { DB: db, MEDIA: media, AI: ai }, dispose: proxy.dispose };
 };

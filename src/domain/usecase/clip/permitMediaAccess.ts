@@ -13,13 +13,14 @@ export const permitMediaAccess = (input: {
 	permissionCode: PermissionCode;
 	operation: PermissionOperation;
 	createdByTenantUserId: string | null;
+	organizationIds: readonly string[];
 }): boolean =>
 	decidePermission(input.actor, {
 		permissionCode: input.permissionCode,
 		operation: input.operation,
 		target: {
 			tenantId: input.tenantId,
-			organizationIds: [],
+			organizationIds: input.organizationIds,
 			createdByTenantUserId: input.createdByTenantUserId,
 		},
 	}).allowed;

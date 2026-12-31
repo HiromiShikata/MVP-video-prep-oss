@@ -30,10 +30,12 @@ import {
 import {
 	listClipChecks,
 	runClipChecks,
+	type ClipChecksView,
 } from "../../../domain/usecase/clip/clipChecks";
+import { listStyleGuides } from "../../../domain/usecase/styleGuide/listStyleGuides";
+import { D1TenantUserOrganizationRepository } from "../../repository/d1/D1TenantUserOrganizationRepository";
 import {
 	downloadExport,
-	getExport,
 	listExports,
 	requestExport,
 	runExport,
@@ -42,6 +44,8 @@ import {
 import { createClipDependencies } from "../../../worker/clipDependencies";
 import { isRecord } from "../../external/workersAi/workersAiRunner";
 import type { WorkerEnv } from "../../../worker/env";
+import { permitMediaAccess } from "../../../domain/usecase/clip/permitMediaAccess";
+import { organizationIdsOfMedia } from "../../../domain/usecase/clip/mediaOrganizations";
 
 type Variables = { actor: PermissionActor | undefined };
 type RouteContext = {
@@ -86,12 +90,32 @@ const statusOf = (reason: ClipUseCaseError["reason"]): ContentfulStatusCode => {
 		case "already_in_status":
 		case "already_running":
 		case "candidates_exist":
+		case "style_guide_missing":
 			return 409;
 		case "service_failed":
 		case "limit_reached":
 			return 502;
+		case "subtitle_lines_missing":
+			return 409;
 	}
 };
+
+/** The style guides the request's actor may view; the actor already carries its grants. */
+const visibleStyleGuides = (
+	env: WorkerEnv,
+	actor: PermissionActor,
+	tenantId: string,
+) =>
+	listStyleGuides(
+		{
+			styleGuides: createClipDependencies(env).styleGuideRecords,
+			grants: {
+				findByTenantUser: () => Promise.resolve(actor.grants),
+			},
+			tenantUserOrganizations: new D1TenantUserOrganizationRepository(env.DB),
+		},
+		{ actor, tenantId },
+	);
 
 const respond = <Value>(
 	c: RouteContext,
@@ -105,7 +129,7 @@ const respond = <Value>(
 	return c.json(errorBody(error.reason, error.detail), statusOf(error.reason));
 };
 
-const invalid = (c: RouteContext, detail: string): Response =>
+const invalid = (c: RouteContext, detail?: string): Response =>
 	c.json(errorBody("invalid_input", detail), 400);
 
 const actorOf = (c: {
@@ -172,11 +196,12 @@ const parseExportRequest = (value: unknown): ExportClipFileInput | null => {
 	if (!isRecord(value)) {
 		return null;
 	}
-	if (value.format === "srt" && typeof value.clipCandidateId === "string") {
-		return { format: "srt", clipCandidateId: value.clipCandidateId };
-	}
-	if (value.format === "csv" && typeof value.sourceMediaId === "string") {
-		return { format: "csv", sourceMediaId: value.sourceMediaId };
+	if (
+		(value.format === "srt" || value.format === "csv") &&
+		Array.isArray(value.clipCandidateIds) &&
+		value.clipCandidateIds.every((id) => typeof id === "string")
+	) {
+		return { format: value.format, clipCandidateIds: value.clipCandidateIds };
 	}
 	return null;
 };
@@ -403,32 +428,47 @@ clipRoutes.put("/clip-candidates/:clipCandidateId/subtitles", async (c) => {
 		200,
 	);
 });
+const checksBody = (view: ClipChecksView) => ({
+	items: view.items,
+	total: view.items.length,
+	clipCandidate: view.clipCandidate,
+	styleGuide: view.styleGuide,
+});
+
 clipRoutes.post("/clip-candidates/:clipCandidateId/checks", async (c) => {
 	const body = await readJson(c.req);
-	if (!isRecord(body) || typeof body.styleGuideId !== "string") {
+	const styleGuideId = isRecord(body) ? body.styleGuideId : undefined;
+	if (styleGuideId !== undefined && typeof styleGuideId !== "string") {
 		return invalid(c, "style_guide_id");
+	}
+	const listed = await visibleStyleGuides(c.env, actorOf(c), tenantIdOf(c));
+	if (!listed.ok) {
+		return respond(c, listed, 200);
 	}
 	const result = await runClipChecks(createClipDependencies(c.env), {
 		actor: actorOf(c),
 		tenantId: tenantIdOf(c),
 		clipCandidateId: pathParam(c, "clipCandidateId"),
-		styleGuideId: body.styleGuideId,
+		styleGuideId,
+		visibleStyleGuides: listed.value,
 	});
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json(listOf(result.value), 200);
+	return c.json(checksBody(result.value), 200);
 });
 clipRoutes.get("/clip-candidates/:clipCandidateId/checks", async (c) => {
+	const listed = await visibleStyleGuides(c.env, actorOf(c), tenantIdOf(c));
 	const result = await listClipChecks(createClipDependencies(c.env), {
 		actor: actorOf(c),
 		tenantId: tenantIdOf(c),
 		clipCandidateId: pathParam(c, "clipCandidateId"),
+		visibleStyleGuides: listed.ok ? listed.value : [],
 	});
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json(listOf(result.value), 200);
+	return c.json(checksBody(result.value), 200);
 });
 
 clipRoutes.get("/exports", async (c) => {
@@ -439,13 +479,41 @@ clipRoutes.get("/exports", async (c) => {
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json(listOf(result.value), 200);
+	const adoptedCandidates = [];
+	for (const media of await createClipDependencies(c.env).sourceMedia.findAll(
+		tenantIdOf(c),
+	)) {
+		const deps = createClipDependencies(c.env);
+		if (
+			!permitMediaAccess({
+				actor: actorOf(c),
+				tenantId: tenantIdOf(c),
+				permissionCode: "export",
+				operation: "view",
+				createdByTenantUserId: media.registeredByTenantUserId,
+				organizationIds: await organizationIdsOfMedia(deps, media),
+			})
+		)
+			continue;
+		for (const candidate of await deps.clipCandidates.findBySourceMedia(
+			tenantIdOf(c),
+			media.id,
+		))
+			if (candidate.status === "adopted")
+				adoptedCandidates.push({
+					id: candidate.id,
+					title: candidate.title,
+					startSeconds: candidate.startSeconds,
+					endSeconds: candidate.endSeconds,
+				});
+	}
+	return c.json({ adoptedCandidates, history: result.value }, 200);
 });
 
 clipRoutes.post("/exports", async (c) => {
 	const request = parseExportRequest(await readJson(c.req));
 	if (request === null) {
-		return invalid(c, "export");
+		return invalid(c);
 	}
 	return respond(
 		c,
@@ -459,17 +527,21 @@ clipRoutes.post("/exports", async (c) => {
 	);
 });
 
-clipRoutes.get("/exports/:exportJobId", async (c) =>
-	respond(
-		c,
-		await getExport(createClipDependencies(c.env), {
-			actor: actorOf(c),
-			tenantId: tenantIdOf(c),
-			exportJobId: pathParam(c, "exportJobId"),
-		}),
-		200,
-	),
-);
+clipRoutes.get("/exports/:exportJobId", async (c) => {
+	const result = await downloadExport(createClipDependencies(c.env), {
+		actor: actorOf(c),
+		tenantId: tenantIdOf(c),
+		exportJobId: pathParam(c, "exportJobId"),
+	});
+	if (!result.ok) return respond(c, result, 200);
+	return new Response(result.value.body, {
+		status: 200,
+		headers: {
+			"Content-Type": result.value.contentType,
+			"Content-Disposition": `attachment; filename="${result.value.fileName}"`,
+		},
+	});
+});
 
 clipRoutes.post("/exports/:exportJobId/run", async (c) =>
 	respond(

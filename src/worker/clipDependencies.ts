@@ -9,6 +9,7 @@ import { D1SourceMediaDataRepository } from "../adapter/repository/d1/D1SourceMe
 import { D1SourceMediaFrameRepository } from "../adapter/repository/d1/D1SourceMediaFrameRepository";
 import { D1SourceMediaRepository } from "../adapter/repository/d1/D1SourceMediaRepository";
 import { D1StyleGuideRepository } from "../adapter/repository/d1/D1StyleGuideRepository";
+import { D1TenantUserOrganizationRepository } from "../adapter/repository/d1/D1TenantUserOrganizationRepository";
 import { D1StyleGuideReader } from "../adapter/repository/d1/D1StyleGuideReader";
 import { D1StaleProcessingRepository } from "../adapter/repository/d1/D1StaleProcessingRepository";
 import { D1TranscriptSegmentRepository } from "../adapter/repository/d1/D1TranscriptSegmentRepository";
@@ -17,6 +18,7 @@ import { CloudflareClipJobQueue } from "../adapter/external/queue/CloudflareClip
 import { WorkersAiClipCandidateGenerator } from "../adapter/external/workersAi/WorkersAiClipCandidateGenerator";
 import { WorkersAiImageReader } from "../adapter/external/workersAi/WorkersAiImageReader";
 import { WorkersAiTranscriptionService } from "../adapter/external/workersAi/WorkersAiTranscriptionService";
+import { JavaScriptDateClock } from "../adapter/external/JavaScriptDateClock";
 import type { AiRunner } from "../adapter/external/workersAi/workersAiRunner";
 import type { ContentAiPorts } from "../adapter/entry-points/api/contentRoutes";
 import {
@@ -31,6 +33,7 @@ export const createClipDependencies = (env: WorkerEnv) => {
 		run: (model, input) => env.AI.run(model as never, input as never),
 	};
 	return {
+		clock: new JavaScriptDateClock(),
 		files,
 		sourceMedia: new D1SourceMediaRepository(env.DB),
 		audioChunks: new D1SourceMediaAudioChunkRepository(env.DB),
@@ -46,6 +49,7 @@ export const createClipDependencies = (env: WorkerEnv) => {
 		stale: new D1StaleProcessingRepository(env.DB),
 		styleGuides: new D1StyleGuideReader(env.DB),
 		styleGuideRecords: new D1StyleGuideRepository(env.DB),
+		tenantUserOrganizations: new D1TenantUserOrganizationRepository(env.DB),
 		transcription: new WorkersAiTranscriptionService(ai, files),
 		candidateGenerator: new WorkersAiClipCandidateGenerator(ai),
 		imageReader: new WorkersAiImageReader(ai, files),

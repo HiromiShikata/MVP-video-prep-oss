@@ -9,7 +9,9 @@ export type ClipUseCaseError = {
 		| "already_in_status"
 		| "already_running"
 		| "candidates_exist"
+		| "style_guide_missing"
 		| "service_failed"
-		| "limit_reached";
+		| "limit_reached"
+		| "subtitle_lines_missing";
 	detail?: string;
 };

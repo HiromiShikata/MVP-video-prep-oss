@@ -100,6 +100,7 @@ describe("sixty minute video audio chunks", () => {
 				const result = await uploadSourceMediaAudioChunk(
 					{
 						sourceMedia: fakes.sourceMedia,
+						tenantUserOrganizations: fakes.tenantUserOrganizations,
 						files: fakes.files,
 						audioChunks: fakes.audioChunks,
 					},
@@ -133,6 +134,7 @@ describe("sixty minute video audio chunks", () => {
 		const result = await uploadSourceMediaAudioChunk(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				files: fakes.files,
 				audioChunks: fakes.audioChunks,
 			},

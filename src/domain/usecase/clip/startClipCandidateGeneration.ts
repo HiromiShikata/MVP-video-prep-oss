@@ -7,6 +7,10 @@ import type { SourceMediaRepository } from "../adapter-interface/repository/Sour
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
 import {
+	organizationIdsOfMedia,
+	type MediaOrganizationDependencies,
+} from "./mediaOrganizations";
+import {
 	expireStaleMedia,
 	nowIso,
 	queuedProcessingState,
@@ -15,6 +19,7 @@ import {
 export const startClipCandidateGeneration = async (
 	deps: {
 		sourceMedia: SourceMediaRepository;
+		tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 		clipCandidates: Pick<ClipCandidateRepository, "findBySourceMedia">;
 		queue: ClipJobQueue;
 	},
@@ -38,6 +43,7 @@ export const startClipCandidateGeneration = async (
 		permissionCode: "media",
 		operation: "register",
 		createdByTenantUserId: media.registeredByTenantUserId,
+		organizationIds: await organizationIdsOfMedia(deps, media),
 	});
 	if (!allowed) {
 		return fail({ reason: "forbidden" });

@@ -31,12 +31,25 @@ const setup = () => {
 		...candidateFixture({ id: "candidate-a", status: "proposed" }),
 		tenantId,
 	});
-	fakes.state.checks.push({
-		id: "check-a",
-		clipCandidateId: "candidate-a",
-		styleGuideId: "guide-a",
-		itemCode: "duration",
-		verdict: "fix",
+	fakes.state.checkRuns.set("candidate-a", {
+		styleGuide: { id: "guide-a", name: "Guide" },
+		items: [
+			{
+				check: {
+					id: "check-a",
+					clipCandidateId: "candidate-a",
+					styleGuideId: "guide-a",
+					itemCode: "duration",
+					verdict: "fix",
+				},
+				rule: { itemCode: "duration", targetSeconds: 10 },
+				observation: {
+					durationSeconds: 20,
+					subtitlePosition: null,
+					maxSubtitleCharsPerLine: null,
+				},
+			},
+		],
 	});
 	fakes.state.exportJobs.set("job-a", {
 		id: "job-a",

@@ -6,8 +6,11 @@ import { unstable_startWorker } from "wrangler";
 import { tenantId } from "../../../../tests/support/clipTestDoubles";
 
 const migrationFiles = [
+	"0001_identity.sql",
+	"0002_user_organization_import.sql",
 	"0003_style_guides_and_source_media.sql",
 	"0004_clips_transcripts_exports.sql",
+	"0005_clip_check_runs.sql",
 ];
 const mediaId = "media-a";
 const stateDir = await mkdtemp(join(tmpdir(), "stylecut-queue-"));

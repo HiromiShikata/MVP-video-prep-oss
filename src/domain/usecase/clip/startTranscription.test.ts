@@ -34,6 +34,7 @@ const run = (
 	startTranscription(
 		{
 			sourceMedia: fakes.sourceMedia,
+			tenantUserOrganizations: fakes.tenantUserOrganizations,
 			audioChunks: fakes.audioChunks,
 			queue: fakes.queue,
 		},
