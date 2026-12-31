@@ -49,6 +49,7 @@ describe("D1StyleGuideRepository", () => {
 				tenantId: "tenant-a",
 				name: "Example Guide",
 				updatedAt: "2026-01-01T00:00:00Z",
+				createdByTenantUserId: "user-a",
 			};
 			const rule = {
 				id: "rule-a",
@@ -74,6 +75,7 @@ describe("D1StyleGuideRepository", () => {
 				video,
 			);
 			expect(await repository.findAll("tenant-a")).toEqual([guide]);
+			expect(await repository.findAll("tenant-b")).toEqual([]);
 		} finally {
 			await dispose();
 		}

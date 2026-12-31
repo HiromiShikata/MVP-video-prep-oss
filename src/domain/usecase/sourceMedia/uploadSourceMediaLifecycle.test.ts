@@ -8,6 +8,7 @@ import type { SourceMediaUploadSession } from "../adapter-interface/repository/S
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
 const actor: PermissionActor = {
+	isSuperAdmin: false,
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
 	tenantUserStatus: "active",

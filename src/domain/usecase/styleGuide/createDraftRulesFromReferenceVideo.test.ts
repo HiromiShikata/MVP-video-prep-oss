@@ -3,6 +3,7 @@ import { createDraftRulesFromReferenceVideo } from "./createDraftRulesFromRefere
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { ExternalServiceError } from "../adapter-interface/external/ExternalServiceError";
 const actor: PermissionActor = {
+	isSuperAdmin: false,
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
 	tenantUserStatus: "active",
