@@ -78,7 +78,7 @@ describe("listStyleGuideRules", () => {
 			actor: makeActor({ visibleScope: "own" }),
 			expected: { ok: false, error: { reason: "forbidden" } },
 		},
-	])("returns forbidden $name", async ({ actor, expected }) => {
+	])("returns forbidden reason $name", async ({ actor, expected }) => {
 		const result = await listStyleGuideRules(
 			{
 				styleGuides: makeRepository(),

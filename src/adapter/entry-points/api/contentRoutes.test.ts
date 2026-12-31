@@ -1026,14 +1026,29 @@ describe("contentRoutes", () => {
 			for (const path of [
 				"/api/tenants/tenant-a/style-guides",
 				"/api/tenants/tenant-a/source-media",
-				`/api/tenants/tenant-a/style-guides/${guide.id}/rules`,
-				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
 			]) {
 				const response = await request(path, {}, organizationActor, env);
 				expect(response.status).toBe(200);
 				expect((await response.json()) as { total: number }).toMatchObject({
 					total: 0,
 				});
+			}
+			const deniedListActors = [
+				actor([], { tenantUserId: "user-b" }),
+				actor(["view"], { tenantUserId: "user-b", visibleScope: "own" }),
+				actor(["view"], { tenantUserStatus: "suspended" }),
+			];
+			for (const deniedActor of deniedListActors) {
+				for (const path of [
+					`/api/tenants/tenant-a/style-guides/${guide.id}/rules`,
+					`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				]) {
+					const response = await request(path, {}, deniedActor, env);
+					expect(response.status).toBe(403);
+					expect(await response.json()).toEqual({
+						error: { code: "forbidden" },
+					});
+				}
 			}
 			for (const path of [
 				`/api/tenants/tenant-a/style-guides/${guide.id}`,
