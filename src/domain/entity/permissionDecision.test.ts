@@ -1,3 +1,4 @@
+import { permissionCodes, permissionDefinitions } from "./permission";
 import type { PermissionCode, PermissionOperation } from "./permission";
 import { describe, expect, it } from "vitest";
 import {
@@ -38,6 +39,7 @@ const styleGuideViewTenantGrant: PermissionGrant = {
 };
 
 const actorWith = (grants: readonly PermissionGrant[], overrides: Partial<PermissionActor> = {}): PermissionActor => ({
+	isSuperAdmin: false,
 	tenantId: "tenant-1",
 	tenantUserId: "tenant-user-1",
 	tenantUserStatus: "active",
@@ -143,10 +145,34 @@ const cases: readonly {
 		expected: { allowed: false, reason: "suspended_user" },
 	},
 	{
-		name: "a super admin role without tenant grants is not granted tenant data",
+		name: "an actor without any grant is not granted tenant data",
 		actor: actorWith([]),
 		request: requestFor(),
 		expected: { allowed: false, reason: "not_granted" },
+	},
+	{
+		name: "a super admin reaches a target in another tenant without any grant",
+		actor: actorWith([], { isSuperAdmin: true }),
+		request: requestFor({ target: { tenantId: "tenant-2" } }),
+		expected: { allowed: true },
+	},
+	{
+		name: "a super admin reaches a target outside its own visible scope",
+		actor: actorWith([], { isSuperAdmin: true }),
+		request: requestFor({ permissionCode: "media", operation: "delete", target: { createdByTenantUserId: "tenant-user-2", organizationIds: ["organization-9"] } }),
+		expected: { allowed: true },
+	},
+	{
+		name: "a suspended super admin is refused",
+		actor: actorWith([], { isSuperAdmin: true, tenantUserStatus: "suspended" }),
+		request: requestFor({ target: { tenantId: "tenant-2" } }),
+		expected: { allowed: false, reason: "suspended_user" },
+	},
+	{
+		name: "a suspended user is refused for another tenant too",
+		actor: actorWith([ownerGrant], { tenantUserStatus: "suspended" }),
+		request: requestFor({ target: { tenantId: "tenant-2" } }),
+		expected: { allowed: false, reason: "suspended_user" },
 	},
 ];
 
@@ -158,5 +184,23 @@ describe("decidePermission", () => {
 		}));
 		const expected = cases.map((testCase) => ({ name: testCase.name, decision: testCase.expected }));
 		expect(results).toEqual(expected);
+	});
+
+	it("lets a super admin perform every operation of every permission code", () => {
+		const actor = actorWith([], { isSuperAdmin: true });
+		const requests = permissionCodes.flatMap((permissionCode) =>
+			permissionDefinitions[permissionCode].operations.map((operation) => ({
+				name: `${permissionCode}:${operation}`,
+				decision: decidePermission(actor, requestFor({ permissionCode, operation, target: { tenantId: "tenant-2" } })),
+			})),
+		);
+		expect(requests).toEqual(
+			permissionCodes.flatMap((permissionCode) =>
+				permissionDefinitions[permissionCode].operations.map((operation) => ({
+					name: `${permissionCode}:${operation}`,
+					decision: { allowed: true },
+				})),
+			),
+		);
 	});
 });
