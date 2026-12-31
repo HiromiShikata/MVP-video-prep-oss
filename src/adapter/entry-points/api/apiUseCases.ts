@@ -7,6 +7,7 @@ import { D1InvitationRepository } from "../../repository/d1/D1InvitationReposito
 import { D1OrganizationRepository } from "../../repository/d1/D1OrganizationRepository";
 import { D1PermissionGrantRepository } from "../../repository/d1/D1PermissionGrantRepository";
 import { D1RoleRepository } from "../../repository/d1/D1RoleRepository";
+import { D1SignInAttemptRepository } from "../../repository/d1/D1SignInAttemptRepository";
 import { D1SessionRepository } from "../../repository/d1/D1SessionRepository";
 import { D1TenantRepository } from "../../repository/d1/D1TenantRepository";
 import { D1TenantUserOrganizationRepository } from "../../repository/d1/D1TenantUserOrganizationRepository";
@@ -59,6 +60,7 @@ export const buildApiUseCases = (db: D1Database) => {
 		db,
 	);
 	const sessionRepository = new D1SessionRepository(db);
+	const signInAttemptRepository = new D1SignInAttemptRepository(db);
 	const permissionGrantRepository = new D1PermissionGrantRepository(db);
 	const tenantUserRoleRepository = new D1TenantUserRoleRepository(db);
 	const tenantUserOrganizationRepository =
@@ -76,6 +78,7 @@ export const buildApiUseCases = (db: D1Database) => {
 		sessionCreate: SessionCreateUseCase({
 			userRepository,
 			passwordHasher,
+			signInAttemptRepository,
 			...sessionDependencies,
 		}),
 		sessionGet: SessionGetUseCase({
@@ -139,6 +142,7 @@ export const buildApiUseCases = (db: D1Database) => {
 			roleRepository,
 			organizationRepository,
 			sessionRepository,
+			signInAttemptRepository,
 			passwordHasher,
 			tokenGenerator,
 			tokenHasher,

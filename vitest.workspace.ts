@@ -18,6 +18,7 @@ const workersRuntimeTests = [
 	"src/adapter/repository/d1/D1ClipRepositories.test.ts",
 	"src/adapter/repository/d1/D1ClipRetention.test.ts",
 	"src/adapter/repository/d1/d1IdentityRepositories.test.ts",
+	"src/adapter/repository/d1/D1SignInAttemptRepository.test.ts",
 	"src/adapter/repository/d1/D1SourceMediaRepository.test.ts",
 	"src/adapter/repository/d1/D1StaleProcessingRepository.test.ts",
 	"src/adapter/repository/d1/D1StyleGuideRepository.test.ts",

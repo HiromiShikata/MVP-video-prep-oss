@@ -33,6 +33,7 @@ const setup = () => {
 		tokenHasher: new PrefixTokenHasher(),
 		idGenerator: new SequenceIdGenerator(),
 		clock: new FixedClock("2026-12-31T00:00:00.000Z"),
+		signInAttemptRepository: new InMemorySignInAttemptRepository(),
 	};
 	void userRepository.save(user);
 	return { shared, sessionRepository, create: SessionCreateUseCase(shared) };

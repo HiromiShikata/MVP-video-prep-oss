@@ -13,6 +13,7 @@ export const failureStatus: Readonly<
 	Record<string, { status: ContentfulStatusCode; code: string }>
 > = {
 	invalid_credentials: { status: 401, code: "invalid_credentials" },
+	too_many_sign_in_attempts: { status: 429, code: "too_many_sign_in_attempts" },
 	unauthenticated: { status: 401, code: "unauthenticated" },
 	other_tenant: { status: 404, code: "not_found" },
 	suspended_user: { status: 403, code: "suspended_user" },

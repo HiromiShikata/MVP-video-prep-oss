@@ -26,6 +26,7 @@ export const createTestD1Database = async (): Promise<TestD1Database> => {
 		"0006_clip_export_candidates.sql",
 		"0007_clip_export_file_name.sql",
 		"0008_style_guide_reference_video_file_name.sql",
+		"0020_sign_in_attempts.sql",
 	];
 	for (const file of migrationFiles) {
 		const statements = readFileSync(join(migrationsDirectory, file), "utf8")

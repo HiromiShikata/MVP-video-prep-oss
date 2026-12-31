@@ -12,6 +12,7 @@ export type UseCaseError = {
 		| "limit_reached"
 		| "part_number_out_of_range"
 		| "part_too_large"
-		| "total_too_large";
+		| "total_too_large"
+		| "too_many_sign_in_attempts";
 	detail?: string;
 };

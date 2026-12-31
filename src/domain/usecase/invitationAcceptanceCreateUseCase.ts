@@ -25,6 +25,8 @@ import {
 } from "../entity/invitation";
 import type { TenantUser } from "../entity/tenantUser";
 import type { User } from "../entity/user";
+import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
+import { recordSignInFailure, signInGate } from "../entity/signInAttempt";
 import { addSecondsToTimestamp } from "../entity/timestamp";
 import { type DomainResult, fail, succeed } from "../result";
 import {
@@ -43,6 +45,7 @@ export type InvitationAcceptanceCreateUseCaseDependencies = {
 	roleRepository: RoleRepository;
 	organizationRepository: OrganizationRepository;
 	sessionRepository: SessionRepository;
+	signInAttemptRepository: SignInAttemptRepository;
 	passwordHasher: PasswordHasher;
 	tokenGenerator: TokenGenerator;
 	tokenHasher: TokenHasher;
@@ -75,7 +78,8 @@ export type InvitationAcceptanceCreateError =
 				| "name_empty"
 				| "password_mismatch"
 				| "already_member"
-				| "suspended_user";
+				| "suspended_user"
+				| "too_many_sign_in_attempts";
 	  }
 	| { reason: "role_not_found" | "organization_not_found" }
 	| UserPasswordPolicyError
@@ -129,13 +133,23 @@ export const InvitationAcceptanceCreateUseCase =
 				user = { ...existing, passwordHash };
 				passwordUpdate = { userId: existing.id, passwordHash };
 			} else {
+				const attempt = await d.signInAttemptRepository.findByEmail(
+					existing.email,
+				);
+				if (signInGate(attempt, now).kind === "locked")
+					return fail({ reason: "too_many_sign_in_attempts" });
 				if (
 					!(await d.passwordHasher.verify(
 						input.password,
 						existing.passwordHash,
 					))
-				)
+				) {
+					await d.signInAttemptRepository.save(
+						recordSignInFailure(attempt, existing.email, now),
+					);
 					return fail({ reason: "password_mismatch" });
+				}
+				await d.signInAttemptRepository.deleteByEmail(existing.email);
 				user = existing;
 			}
 		} else {
