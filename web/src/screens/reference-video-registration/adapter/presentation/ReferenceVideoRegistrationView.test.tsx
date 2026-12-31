@@ -97,7 +97,9 @@ describe("ReferenceVideoRegistrationView", () => {
 				onRerun: () => {},
 			} as unknown as ReferenceVideoRegistrationViewProps),
 		});
-		expect(markup).toContain("AI サービスで処理に失敗しました。再実行できます。");
+		expect(markup).toContain(
+			"AI サービスで処理に失敗しました。再実行できます。",
+		);
 		expect(markup).toContain(">再実行<");
 	});
 });

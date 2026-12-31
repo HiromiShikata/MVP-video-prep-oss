@@ -59,7 +59,9 @@ describe("ClipCandidatesView", () => {
 				} as unknown as ClipCandidatesViewProps)}
 			/>,
 		);
-		expect(markup).toContain("AI サービスで処理に失敗しました。再実行できます。");
+		expect(markup).toContain(
+			"AI サービスで処理に失敗しました。再実行できます。",
+		);
 		expect(markup).toContain(">再実行<");
 	});
 	it.each<{

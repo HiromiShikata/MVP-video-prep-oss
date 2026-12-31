@@ -26,7 +26,9 @@ const dashboard = {
 	failedExportCount: 0,
 };
 
-test("source media failure can be rerun by a permitted member", async ({ page }) => {
+test("source media failure can be rerun by a permitted member", async ({
+	page,
+}) => {
 	let transcriptPost = false;
 	await mockApi(page, {
 		"GET /api/session": (route) =>
@@ -48,12 +50,16 @@ test("source media failure can be rerun by a permitted member", async ({ page })
 	await page.goto("/tenants/tenant-1");
 	await page.getByRole("link", { name: /素材/ }).first().click();
 	const row = page.getByRole("row").nth(1);
-	await expect(row).toContainText("AI サービスで処理に失敗しました。再実行できます。");
+	await expect(row).toContainText(
+		"AI サービスで処理に失敗しました。再実行できます。",
+	);
 	await row.getByRole("button", { name: "再実行" }).click();
 	await expect.poll(() => transcriptPost).toBe(true);
 });
 
-test("source media failure hides rerun from a member without register permission", async ({ page }) => {
+test("source media failure hides rerun from a member without register permission", async ({
+	page,
+}) => {
 	await mockApi(page, {
 		"GET /api/session": (route) => respondJson(route, 200, memberSession),
 		"GET /api/tenants/tenant-1/dashboard": (route) =>

@@ -139,7 +139,8 @@ describe("ExportsView", () => {
 								...response.history[1],
 								status: {
 									kind: "failed",
-									reason: "Export file could not be stored. Run the export again.",
+									reason:
+										"Export file could not be stored. Run the export again.",
 									reasonCode: "export_storage_failed",
 								},
 							},

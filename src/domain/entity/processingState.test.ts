@@ -104,7 +104,9 @@ describe("transitionProcessingState", () => {
 			type: "fail",
 			reason: "AI service failed. Run it again.",
 		});
-		expect(result.ok && result.value.kind === "failed" ? result.value : null).toEqual({
+		expect(
+			result.ok && result.value.kind === "failed" ? result.value : null,
+		).toEqual({
 			kind: "failed",
 			reason: "AI service failed. Run it again.",
 			reasonCode: "service_failed",
