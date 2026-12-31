@@ -14,6 +14,7 @@ const clipCandidate = {
 
 const response: ClipChecksResponse = {
 	clipCandidate,
+	styleGuide: { id: "sg1", name: "Example style guide" },
 	total: 3,
 	items: [
 		{

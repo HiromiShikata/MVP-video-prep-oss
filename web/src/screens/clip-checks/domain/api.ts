@@ -16,4 +16,6 @@ export type ClipCheckRow = {
 /** `GET /api/tenants/{tenantId}/clip-candidates/{id}/checks`. */
 export type ClipChecksResponse = ApiListResponse<ClipCheckRow> & {
 	clipCandidate: ClipCandidate;
+	/** The style guide the checks ran against; the screen shows its name. */
+	styleGuide: { id: string; name: string };
 };

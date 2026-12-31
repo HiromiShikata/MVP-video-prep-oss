@@ -1,11 +1,11 @@
 import { browserApiClient } from "../../../../api/browserApiClient";
 import { useApiResource } from "../../../../api/useApiResource";
 import type { ClipCandidate } from "../../../../../../src/domain/entity/clipCandidate";
-import type {
-	ClipCandidateDecisionRequest,
-	ClipCandidateRangeRequest,
-	ClipCandidatesResponse,
-	SourceMediaTranscriptResponse,
+import {
+	decisionBody,
+	rangeBody,
+	type ClipCandidatesResponse,
+	type SourceMediaTranscriptResponse,
 } from "../../domain/api";
 
 const sourceMediaPath = (tenantId: string, sourceMediaId: string): string =>
@@ -45,15 +45,15 @@ export const useClipCandidateChanges = (
 		browserApiClient.request<ClipCandidate>({
 			method: "PATCH",
 			path: clipCandidatePath(tenantId, clipCandidateId),
-			body: { decision } satisfies ClipCandidateDecisionRequest,
+			body: decisionBody(decision),
 		}),
 	reviseCandidateRange: (
 		clipCandidateId: string,
-		range: ClipCandidateRangeRequest,
+		range: { startSeconds: number; endSeconds: number },
 	) =>
 		browserApiClient.request<ClipCandidate>({
 			method: "PATCH",
 			path: clipCandidatePath(tenantId, clipCandidateId),
-			body: range,
+			body: rangeBody(range),
 		}),
 });

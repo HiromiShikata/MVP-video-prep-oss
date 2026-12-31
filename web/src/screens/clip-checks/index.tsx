@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { PlaybackRequest } from "../../components/media/playback";
 import { sourceMediaContentPath } from "../../api/sourceMediaContent";
+import { ApiError } from "../../api/apiClient";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import { routePaths } from "../../routing/routes";
 import { ClipChecksView } from "./adapter/presentation/ClipChecksView";
@@ -24,6 +25,7 @@ export function ClipChecksScreen({
 	const [filter, setFilter] = useState<CheckFilter>("all");
 	const [notice, setNotice] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
+	const [styleGuideMissing, setStyleGuideMissing] = useState(false);
 
 	const runChecks = () => {
 		setIsBusy(true);
@@ -35,6 +37,10 @@ export function ClipChecksScreen({
 			},
 			(error: unknown) => {
 				setIsBusy(false);
+				if (error instanceof ApiError && error.code === "style_guide_missing") {
+					setStyleGuideMissing(true);
+					return;
+				}
 				setNotice(
 					mutationFailureMessage(error, "照合を開始できませんでした。"),
 				);
@@ -100,6 +106,13 @@ export function ClipChecksScreen({
 			)}
 			playback={playback}
 			onRetry={checks.reload}
+			styleGuideName={
+				checks.state.status === "loaded"
+					? checks.state.data.styleGuide.name
+					: null
+			}
+			styleGuideMissing={styleGuideMissing}
+			styleGuidesHref={routePaths.tenantSection(tenantId, "style-guides")}
 			onRunChecks={runChecks}
 			onFilterChange={setFilter}
 		/>

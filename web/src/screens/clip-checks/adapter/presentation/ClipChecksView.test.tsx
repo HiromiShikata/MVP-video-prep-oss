@@ -13,6 +13,7 @@ const response: ClipChecksResponse = {
 		reason: "Example reason",
 		status: "adopted",
 	},
+	styleGuide: { id: "sg1", name: "Example style guide" },
 	total: 2,
 	items: [
 		{
@@ -132,5 +133,24 @@ describe("ClipChecksView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+
+	it("shows the empty state with a link to the style guides when no style guide exists", () => {
+		const markup = renderToStaticMarkup(
+			<ClipChecksView
+				{...baseProps}
+				styleGuideMissing
+				styleGuidesHref="/tenants/t1/style-guides"
+			/>,
+		);
+		expect(markup).toContain("制作基準の一覧へ");
+		expect(markup).toContain('href="/tenants/t1/style-guides"');
+	});
+
+	it("shows the style guide name in the header", () => {
+		const markup = renderToStaticMarkup(
+			<ClipChecksView {...baseProps} styleGuideName="Example style guide" />,
+		);
+		expect(markup).toContain("Example style guide");
 	});
 });

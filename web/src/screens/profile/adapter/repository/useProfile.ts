@@ -8,12 +8,15 @@ export type ProfileUpdate = {
 
 /** `PATCH /api/profile` and `PUT /api/profile/password` for the signed-in user. */
 const profileRepository = {
-	updateProfile: (update: ProfileUpdate): Promise<SessionUser> =>
-		browserApiClient.request<SessionUser>({
+	/** The server answers `{ user }`; the screen reads the user from it. */
+	updateProfile: async (update: ProfileUpdate): Promise<SessionUser> => {
+		const answer = await browserApiClient.request<{ user: SessionUser }>({
 			method: "PATCH",
 			path: "/api/profile",
 			body: update,
-		}),
+		});
+		return answer.user;
+	},
 	changePassword: (
 		currentPassword: string,
 		newPassword: string,

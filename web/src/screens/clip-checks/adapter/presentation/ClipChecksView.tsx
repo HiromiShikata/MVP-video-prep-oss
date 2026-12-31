@@ -48,6 +48,12 @@ export type ClipChecksViewProps = {
 	correctionTarget: (itemCode: StyleRuleValue["itemCode"]) => CorrectionTarget;
 	onRetry: () => void;
 	onRunChecks: () => void;
+	/** The style guide name the checks ran against, shown in the header. */
+	styleGuideName?: string | null;
+	/** True after a run found no style guide to check against. */
+	styleGuideMissing?: boolean;
+	/** Where the user creates a style guide, for the empty state. */
+	styleGuidesHref?: string;
 	onFilterChange: (filter: CheckFilter) => void;
 };
 
@@ -185,6 +191,9 @@ export function ClipChecksView({
 	onRetry,
 	onRunChecks,
 	onFilterChange,
+	styleGuideName = null,
+	styleGuideMissing = false,
+	styleGuidesHref = "/",
 }: ClipChecksViewProps) {
 	const header = (action?: ReactNode) => (
 		<PageHeader
@@ -210,12 +219,35 @@ export function ClipChecksView({
 		);
 	}
 	const { items } = state.data;
+	if (styleGuideMissing) {
+		return (
+			<div className="flex flex-col gap-6">
+				{header()}
+				<div className="flex flex-col gap-3 rounded-md border border-border p-6">
+					<p className="text-base text-foreground">
+						照合する制作基準がありません。先に制作基準を作成してください。
+					</p>
+					<a
+						href={styleGuidesHref}
+						className="font-bold text-primary underline"
+					>
+						制作基準の一覧へ
+					</a>
+				</div>
+			</div>
+		);
+	}
 	return (
 		<div className="flex flex-col gap-6 pb-24 md:pb-0">
 			{header(
 				<Button onClick={onRunChecks} disabled={isBusy}>
 					照合を開始
 				</Button>,
+			)}
+			{styleGuideName === null ? null : (
+				<p className="text-sm text-muted-foreground">
+					制作基準: {styleGuideName}
+				</p>
 			)}
 			{notice === null ? null : (
 				<p

@@ -20,11 +20,27 @@ export type SourceMediaTranscriptResponse = {
 
 /** Body of `PATCH /api/tenants/{tenantId}/clip-candidates/{id}` to adopt or exclude. */
 export type ClipCandidateDecisionRequest = {
-	decision: "adopt" | "exclude";
+	action: "adopt" | "exclude";
 };
 
 /** Body of `PATCH /api/tenants/{tenantId}/clip-candidates/{id}` to correct the times. */
 export type ClipCandidateRangeRequest = {
+	action: "revise";
 	startSeconds: number;
 	endSeconds: number;
 };
+
+/** The PATCH body that adopts or excludes a candidate. */
+export const decisionBody = (
+	decision: "adopt" | "exclude",
+): ClipCandidateDecisionRequest => ({ action: decision });
+
+/** The PATCH body that corrects the times of a candidate. */
+export const rangeBody = (range: {
+	startSeconds: number;
+	endSeconds: number;
+}): ClipCandidateRangeRequest => ({
+	action: "revise",
+	startSeconds: range.startSeconds,
+	endSeconds: range.endSeconds,
+});
