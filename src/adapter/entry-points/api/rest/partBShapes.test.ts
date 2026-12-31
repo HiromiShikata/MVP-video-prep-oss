@@ -41,12 +41,6 @@ const cookieOf = (response: Response) =>
 	/stylecut_session=([^;]+)/.exec(
 		response.headers.get("set-cookie") ?? "",
 	)?.[1] ?? "";
-const count = async (table: string) =>
-	(
-		await database.db
-			.prepare(`SELECT COUNT(*) AS count FROM ${table}`)
-			.first<{ count: number }>()
-	)?.count ?? 0;
 
 beforeAll(async () => {
 	database = await createTestD1Database();

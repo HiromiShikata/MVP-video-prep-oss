@@ -115,7 +115,7 @@ describe("streamSourceMediaContent", () => {
 		["bytes=4-", 206, "4-6", 3, [4, 5, 6]],
 	] as const)(
 		"streams %s",
-		async (range, status, contentRange, size, expected) => {
+		async (range, status, contentRange, _size, expected) => {
 			const result = await streamSourceMediaContent(
 				{ sourceMedia: repository(), grants, files: storage() },
 				{ actor, tenantId: "tenant-a", id: "media-a", range },
