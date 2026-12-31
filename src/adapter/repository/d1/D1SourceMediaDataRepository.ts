@@ -47,6 +47,11 @@ export class D1SourceMediaDataRepository implements SourceMediaDataRepository {
 				.bind(tenantId, tenantId, sourceMediaId, sourceMediaId),
 			this.db
 				.prepare(
+					`DELETE FROM clip_export_job_candidates WHERE tenant_id=? AND clip_candidate_id IN (${candidateIdsOf})`,
+				)
+				.bind(tenantId, tenantId, sourceMediaId),
+			this.db
+				.prepare(
 					"DELETE FROM clip_export_job_candidates WHERE tenant_id=? AND export_job_id NOT IN (SELECT id FROM clip_export_jobs)",
 				)
 				.bind(tenantId),
@@ -93,11 +98,6 @@ export class D1SourceMediaDataRepository implements SourceMediaDataRepository {
 			this.db
 				.prepare(
 					"DELETE FROM source_media_frames WHERE tenant_id=? AND source_media_id=?",
-				)
-				.bind(tenantId, sourceMediaId),
-			this.db
-				.prepare(
-					"DELETE FROM clip_export_jobs WHERE tenant_id=? AND source_media_id=?",
 				)
 				.bind(tenantId, sourceMediaId),
 			this.db

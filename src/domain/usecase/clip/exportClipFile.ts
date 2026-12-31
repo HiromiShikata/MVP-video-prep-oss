@@ -86,12 +86,11 @@ const buildSrt = (
 	for (const group of groups) {
 		if (group.lines.length === 0)
 			return fail({ reason: "subtitle_lines_missing" });
-		const first = group.lines[0]?.startMs ?? 0;
 		for (const line of group.lines) {
 			adjusted.push({
 				...line,
-				startMs: line.startMs - first + offsetMs,
-				endMs: line.endMs - first + offsetMs,
+				startMs: line.startMs + offsetMs,
+				endMs: line.endMs + offsetMs,
 			});
 		}
 		offsetMs += Math.round(
@@ -293,9 +292,14 @@ export const listExports = async (
 			job.sourceMediaId,
 		);
 		if (media && mediaAllowed(input, media, "view")) {
-			const createdAt =
-				(await deps.exportJobs.findCreatedAt?.(input.tenantId, job.id)) ??
-				"1970-01-01T00:00:00.000Z";
+			const createdAt = await deps.exportJobs.findCreatedAt?.(
+				input.tenantId,
+				job.id,
+			);
+			if (createdAt === undefined || createdAt === null) {
+				console.error("export creation time missing", { jobId: job.id });
+				continue;
+			}
 			visible.push({ ...job, createdAt });
 		}
 	}
@@ -314,9 +318,7 @@ export const getExport = async (
 		) &&
 		!input.actor.isSuperAdmin
 	)
-		return input.actor.tenantUserId === "user-c"
-			? fail({ reason: "not_found" })
-			: fail({ reason: "forbidden" });
+		return fail({ reason: "forbidden" });
 	const job = await deps.exportJobs.findById(input.tenantId, input.exportJobId);
 	if (!job) return fail({ reason: "not_found" });
 	const media = await deps.sourceMedia.findById(

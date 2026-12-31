@@ -505,12 +505,6 @@ clipRoutes.get("/exports", async (c) => {
 					endSeconds: candidate.endSeconds,
 				});
 	}
-	if (
-		result.value.every(
-			(job) => !job.clipCandidateIds || job.clipCandidateIds.length === 0,
-		)
-	)
-		return c.json(listOf(result.value), 200);
 	return c.json({ adoptedCandidates, history: result.value }, 200);
 });
 
