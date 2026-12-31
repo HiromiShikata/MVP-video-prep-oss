@@ -105,6 +105,7 @@ describe("subtitle drafts", () => {
 		sourceMedia: fakes.sourceMedia,
 		clipCandidates: fakes.clipCandidates,
 		subtitleDrafts: fakes.subtitleDrafts,
+		transcriptSegments: fakes.transcriptSegments,
 	});
 
 	it.each([
@@ -184,6 +185,7 @@ describe("checks against the confirmed style guide rules", () => {
 				sourceMedia: fakes.sourceMedia,
 				clipCandidates: fakes.clipCandidates,
 				subtitleDrafts: fakes.subtitleDrafts,
+				transcriptSegments: fakes.transcriptSegments,
 			},
 			{
 				actor: fullClipActor(),

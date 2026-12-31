@@ -1,3 +1,4 @@
+import type { ClipCandidate } from "../../entity/clipCandidate";
 import type {
 	ClipSubtitleDraft,
 	ClipSubtitleLine,
@@ -13,10 +14,12 @@ import type {
 	ClipSubtitleDraftWithLines,
 } from "../adapter-interface/repository/ClipSubtitleDraftRepository";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
+import type { TranscriptSegmentRepository } from "../adapter-interface/repository/TranscriptSegmentRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { loadCandidateForAccess } from "./clipCandidates";
 
 export type ClipSubtitleView = {
+	clipCandidate: ClipCandidate;
 	draft: ClipSubtitleDraft | null;
 	lines: readonly ClipSubtitleLine[];
 };
@@ -25,7 +28,17 @@ export type ClipSubtitleDependencies = {
 	sourceMedia: SourceMediaRepository;
 	clipCandidates: ClipCandidateRepository;
 	subtitleDrafts: ClipSubtitleDraftRepository;
+	transcriptSegments: Pick<TranscriptSegmentRepository, "findAll">;
 };
+
+const viewOf = (
+	candidate: ClipCandidate,
+	stored: ClipSubtitleDraftWithLines | null,
+): ClipSubtitleView => ({
+	clipCandidate: candidate,
+	draft: stored?.draft ?? null,
+	lines: stored?.lines ?? [],
+});
 
 export const getClipSubtitles = async (
 	deps: ClipSubtitleDependencies,
@@ -48,7 +61,57 @@ export const getClipSubtitles = async (
 		input.tenantId,
 		input.clipCandidateId,
 	);
-	return succeed({ draft: stored?.draft ?? null, lines: stored?.lines ?? [] });
+	return succeed(viewOf(loaded.value.candidate, stored));
+};
+
+export const createClipSubtitleDraft = async (
+	deps: ClipSubtitleDependencies,
+	input: { actor: PermissionActor; tenantId: string; clipCandidateId: string },
+): Promise<
+	DomainResult<{ created: boolean; view: ClipSubtitleView }, ClipUseCaseError>
+> => {
+	const loaded = await loadCandidateForAccess(
+		deps,
+		input.tenantId,
+		input.clipCandidateId,
+		{
+			actor: input.actor,
+			permissionCode: "clip_subtitle",
+			operation: "edit",
+		},
+	);
+	if (!loaded.ok) {
+		return loaded;
+	}
+	const { candidate } = loaded.value;
+	if (candidate.status !== "adopted") {
+		return fail({ reason: "candidate_not_adopted" });
+	}
+	const existing = await deps.subtitleDrafts.findByClipCandidate(
+		input.tenantId,
+		candidate.id,
+	);
+	if (existing) {
+		return succeed({ created: false, view: viewOf(candidate, existing) });
+	}
+	const segments = await deps.transcriptSegments.findAll(
+		input.tenantId,
+		candidate.sourceMediaId,
+	);
+	const clipStartMs = candidate.startSeconds * 1000;
+	const clipEndMs = candidate.endSeconds * 1000;
+	const lines: SubtitleLineInput[] = segments
+		.filter(
+			(segment) => segment.endMs > clipStartMs && segment.startMs < clipEndMs,
+		)
+		.map((segment) => ({
+			startMs: Math.max(clipStartMs, segment.startMs) - clipStartMs,
+			endMs: Math.min(clipEndMs, segment.endMs) - clipStartMs,
+			text: segment.text.trim(),
+		}))
+		.filter((line) => line.endMs > line.startMs && line.text !== "");
+	const stored = await saveDraft(deps, input.tenantId, candidate.id, lines);
+	return succeed({ created: true, view: viewOf(candidate, stored) });
 };
 
 const subtitleLineErrorDetail = (
@@ -101,7 +164,7 @@ export const replaceClipSubtitles = async (
 		candidate.id,
 		input.lines,
 	);
-	return succeed({ draft: stored.draft, lines: stored.lines });
+	return succeed(viewOf(candidate, stored));
 };
 
 const saveDraft = async (
