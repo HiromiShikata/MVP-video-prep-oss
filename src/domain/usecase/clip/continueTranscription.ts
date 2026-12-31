@@ -224,6 +224,13 @@ const generateNextWindow = async (
 		sourceDurationSeconds: media.durationSeconds,
 		proposals: generated.value,
 	});
+	if (generated.value.length > 0 && candidates.length === 0) {
+		return failMedia(
+			deps,
+			media,
+			"AI returned no valid clip candidates. Run it again.",
+		);
+	}
 	for (const candidate of candidates) {
 		await deps.clipCandidates.insertIfAbsent(media.tenantId, candidate);
 	}

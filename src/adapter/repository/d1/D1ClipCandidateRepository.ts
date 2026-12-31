@@ -77,4 +77,21 @@ export class D1ClipCandidateRepository implements ClipCandidateRepository {
 			)
 			.run();
 	}
+
+	async countProposedBySourceMedia(
+		tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		const result = await this.db
+			.prepare(
+				"SELECT source_media_id, COUNT(*) AS item_count FROM clip_candidates WHERE tenant_id=? AND status='proposed' GROUP BY source_media_id",
+			)
+			.bind(tenantId)
+			.all<Record<string, unknown>>();
+		return new Map(
+			result.results.map((row) => [
+				String(row.source_media_id),
+				Number(row.item_count),
+			]),
+		);
+	}
 }

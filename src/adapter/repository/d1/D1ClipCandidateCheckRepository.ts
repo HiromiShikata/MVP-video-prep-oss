@@ -97,4 +97,21 @@ export class D1ClipCandidateCheckRepository
 			})),
 		};
 	}
+
+	async countFixItemsBySourceMedia(
+		tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		const result = await this.db
+			.prepare(
+				"SELECT c.source_media_id, COUNT(*) AS item_count FROM clip_candidate_checks k JOIN clip_candidates c ON c.id = k.clip_candidate_id AND c.tenant_id = k.tenant_id WHERE k.tenant_id=? AND k.verdict='fix' GROUP BY c.source_media_id",
+			)
+			.bind(tenantId)
+			.all<Record<string, unknown>>();
+		return new Map(
+			result.results.map((row) => [
+				String(row.source_media_id),
+				Number(row.item_count),
+			]),
+		);
+	}
 }

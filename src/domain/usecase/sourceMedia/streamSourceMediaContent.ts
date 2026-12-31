@@ -5,14 +5,14 @@ import {
 } from "../../entity/permissionDecision";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
-import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
+import type { MediaOrganizationDependencies } from "../clip/mediaOrganizations";
+import { organizationIdsOfMedia } from "../clip/mediaOrganizations";
 
 export const streamSourceMediaContent = async (
-	d: {
+	d: MediaOrganizationDependencies & {
 		sourceMedia: SourceMediaRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {
@@ -29,13 +29,14 @@ export const streamSourceMediaContent = async (
 		i.actor.tenantId,
 		i.actor.tenantUserId,
 	);
+	const organizationIds = await organizationIdsOfMedia(d, media);
 	if (
 		!decidePermission(i.actor, {
 			permissionCode: "media",
 			operation: "view",
 			target: {
 				tenantId: i.tenantId,
-				organizationIds: [],
+				organizationIds,
 				createdByTenantUserId: media.registeredByTenantUserId,
 			},
 		}).allowed ||

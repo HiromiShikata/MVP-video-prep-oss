@@ -14,4 +14,7 @@ export interface ClipCandidateRepository {
 		clipCandidate: ClipCandidate,
 	): Promise<boolean>;
 	save(tenantId: string, clipCandidate: ClipCandidate): Promise<void>;
+	countProposedBySourceMedia(
+		tenantId: string,
+	): Promise<ReadonlyMap<string, number>>;
 }
