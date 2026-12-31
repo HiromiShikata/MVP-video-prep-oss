@@ -22,4 +22,9 @@ test("the menu button opens the sidebar on a narrow screen", async ({
 	await expect(
 		page.getByRole("button", { name: "メニューを閉じる" }),
 	).toBeVisible();
+	await expect(
+		page.getByRole("navigation", { name: "主要メニュー" }),
+	).toBeVisible();
+	const mainBox = await page.getByRole("main").boundingBox();
+	expect(mainBox?.width ?? 0).toBeGreaterThan(300);
 });
