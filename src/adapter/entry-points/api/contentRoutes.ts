@@ -169,38 +169,49 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 				{ actor: actorFor(c), tenantId: routeParam(c, "tenantId") },
 			);
 			if (!listResult.ok) return result(c, listResult, 200);
-			const items = await Promise.all(
+			const rulesResults = await Promise.all(
 				listResult.value.map(async (styleGuide) => {
-					const rulesResult = await listStyleGuideRules(
-						{ ...deps(c) },
-						{
-							actor: actorFor(c),
-							tenantId: routeParam(c, "tenantId"),
-							styleGuideId: styleGuide.id,
-						},
-					);
-					if (!rulesResult.ok) return null;
-					const rules = rulesResult.value;
 					return {
-						id: styleGuide.id,
-						name: styleGuide.name,
-						ruleCount: rules.length,
-						draftRuleCount: rules.filter((rule) => rule.status === "draft")
-							.length,
-						state:
-							rules.length > 0 &&
-							rules.every((rule) => rule.status === "confirmed")
-								? "confirmed"
-								: "draft",
-						updatedAt: styleGuide.updatedAt,
-						createdByTenantUserId: styleGuide.createdByTenantUserId,
+						styleGuide,
+						rulesResult: await listStyleGuideRules(
+							{ ...deps(c) },
+							{
+								actor: actorFor(c),
+								tenantId: routeParam(c, "tenantId"),
+								styleGuideId: styleGuide.id,
+							},
+						),
 					};
 				}),
 			);
+			const failedRulesResult = rulesResults.find(
+				({ rulesResult }) => !rulesResult.ok,
+			);
+			if (failedRulesResult && !failedRulesResult.rulesResult.ok)
+				return result(c, failedRulesResult.rulesResult, 200);
+			const items = rulesResults.map(({ styleGuide, rulesResult }) => {
+				if (!rulesResult.ok)
+					throw new Error("Rules result failed after list validation");
+				const rules = rulesResult.value;
+				return {
+					id: styleGuide.id,
+					name: styleGuide.name,
+					ruleCount: rules.length,
+					draftRuleCount: rules.filter((rule) => rule.status === "draft")
+						.length,
+					state:
+						rules.length > 0 &&
+						rules.every((rule) => rule.status === "confirmed")
+							? "confirmed"
+							: "draft",
+					updatedAt: styleGuide.updatedAt,
+					createdByTenantUserId: styleGuide.createdByTenantUserId,
+				};
+			});
 			return c.json(
 				{
-					items: items.filter((item) => item !== null),
-					total: items.filter((item) => item !== null).length,
+					items,
+					total: items.length,
 				},
 				200,
 			);
