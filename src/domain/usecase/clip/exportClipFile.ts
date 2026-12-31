@@ -207,9 +207,13 @@ export const requestExport = async (
 	},
 ): Promise<DomainResult<ClipExportJob, ClipUseCaseError>> => {
 	if ("sourceMediaId" in input.request) {
-		const media = await deps.sourceMedia.findById(input.tenantId, input.request.sourceMediaId);
+		const media = await deps.sourceMedia.findById(
+			input.tenantId,
+			input.request.sourceMediaId,
+		);
 		if (!media) return fail({ reason: "not_found" });
-		if (!mediaAllowed(input, media, "execute")) return fail({ reason: "forbidden" });
+		if (!mediaAllowed(input, media, "execute"))
+			return fail({ reason: "forbidden" });
 	}
 	const ids =
 		"clipCandidateIds" in input.request
