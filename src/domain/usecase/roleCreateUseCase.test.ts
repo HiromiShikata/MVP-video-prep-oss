@@ -164,4 +164,33 @@ describe("RoleCreateUseCase", () => {
 		});
 		expect(denied).toEqual({ ok: false, error: { reason: "not_granted" } });
 	});
+	it("refuses a role permission wider than the actor's organization grant", async () => {
+		const limitedActor: PermissionActor = {
+			...actor,
+			grants: [
+				...actor.grants,
+				{
+					roleKind: "custom",
+					permissionCode: "user_invitation",
+					operations: ["view"],
+					visibleScope: "organization",
+					roleOrganizationIds: ["org-a"],
+				},
+			],
+		};
+		const result = await RoleCreateUseCase({
+			roleRepository: new Roles(),
+			organizationRepository: new Organizations(),
+			idGenerator: new Ids(),
+		})({
+			actor: limitedActor,
+			name: "Editor",
+			permissions: [{ ...permission, visibleScope: "tenant" }],
+			organizationIds: [],
+		});
+		expect(result).toEqual({
+			ok: false,
+			error: { reason: "wider_than_own_permission" },
+		});
+	});
 });
