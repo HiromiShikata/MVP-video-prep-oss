@@ -10,7 +10,7 @@ import {
 	grantFor,
 	mediaFixture,
 	tenantId,
-} from "./clipTestDoubles";
+} from "../../../../tests/support/clipTestDoubles";
 
 const wavBytes = (length = 64): Uint8Array => {
 	const bytes = new Uint8Array(length);
@@ -37,21 +37,21 @@ describe("uploadSourceMediaAudioChunk", () => {
 			name: "stores a valid first chunk",
 			chunkIndex: 0,
 			startMs: 0,
-			durationMs: 300_000,
+			durationMs: 60_000,
 			bytes: wavBytes(),
 			reason: undefined,
 		},
 		{
-			name: "stores the shorter last chunk",
-			chunkIndex: 2,
-			startMs: 600_000,
-			durationMs: 300_000,
+			name: "stores the last chunk of the media",
+			chunkIndex: 14,
+			startMs: 840_000,
+			durationMs: 60_000,
 			bytes: wavBytes(),
 			reason: undefined,
 		},
 		{
 			name: "refuses an index past the media",
-			chunkIndex: 3,
+			chunkIndex: 15,
 			startMs: 900_000,
 			durationMs: 1000,
 			bytes: wavBytes(),
@@ -61,7 +61,7 @@ describe("uploadSourceMediaAudioChunk", () => {
 			name: "refuses a start that does not match the index",
 			chunkIndex: 1,
 			startMs: 100_000,
-			durationMs: 300_000,
+			durationMs: 60_000,
 			bytes: wavBytes(),
 			reason: "start_ms",
 		},
@@ -69,7 +69,7 @@ describe("uploadSourceMediaAudioChunk", () => {
 			name: "refuses a chunk longer than five minutes",
 			chunkIndex: 0,
 			startMs: 0,
-			durationMs: 300_001,
+			durationMs: 60_001,
 			bytes: wavBytes(),
 			reason: "duration_ms",
 		},

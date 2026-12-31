@@ -24,26 +24,33 @@ export type ExportClipFileDependencies = {
 	files: FileStorage;
 };
 
-export type ExportedClipFile = {
-	fileName: string;
-	contentType: string;
-	body: string;
-};
-
 export type ExportClipFileInput =
 	| { format: "srt"; clipCandidateId: string }
 	| { format: "csv"; sourceMediaId: string };
 
-const exportAccessAllowed = (
-	actor: PermissionActor,
-	tenantId: string,
+export type ExportedFile = {
+	fileName: string;
+	contentType: string;
+	body: Uint8Array;
+};
+
+type ExportContext = { actor: PermissionActor; tenantId: string };
+
+const contentTypeOf = (format: ClipExportJob["format"]): string =>
+	format === "srt"
+		? "application/x-subrip; charset=utf-8"
+		: "text/csv; charset=utf-8";
+
+const mediaAllowed = (
+	context: ExportContext,
 	media: SourceMedia,
+	operation: "view" | "execute",
 ): boolean =>
 	permitMediaAccess({
-		actor,
-		tenantId,
+		actor: context.actor,
+		tenantId: context.tenantId,
 		permissionCode: "export",
-		operation: "execute",
+		operation,
 		createdByTenantUserId: media.registeredByTenantUserId,
 	});
 
@@ -67,108 +74,221 @@ const srtFor = (
 		: fail({ reason: "invalid_input", detail: "subtitle_lines" });
 };
 
-export const exportClipFile = async (
+const resolveTarget = async (
 	deps: ExportClipFileDependencies,
-	input: {
-		actor: PermissionActor;
-		tenantId: string;
-		exportJobId: string;
-		request: ExportClipFileInput;
-	},
-): Promise<DomainResult<ExportedClipFile, ClipUseCaseError>> => {
-	if (input.request.format === "srt") {
-		return exportSrt(deps, input, input.request.clipCandidateId);
+	tenantId: string,
+	request: ExportClipFileInput,
+): Promise<
+	DomainResult<
+		{ media: SourceMedia; clipCandidateId: string | null },
+		ClipUseCaseError
+	>
+> => {
+	if (request.format === "srt") {
+		const candidate = await deps.clipCandidates.findById(
+			tenantId,
+			request.clipCandidateId,
+		);
+		if (!candidate) {
+			return fail({ reason: "not_found" });
+		}
+		const media = await deps.sourceMedia.findById(
+			tenantId,
+			candidate.sourceMediaId,
+		);
+		return media
+			? succeed({ media, clipCandidateId: candidate.id })
+			: fail({ reason: "not_found" });
 	}
-	return exportCsv(deps, input, input.request.sourceMediaId);
+	const media = await deps.sourceMedia.findById(
+		tenantId,
+		request.sourceMediaId,
+	);
+	return media
+		? succeed({ media, clipCandidateId: null })
+		: fail({ reason: "not_found" });
 };
 
-const exportSrt = async (
+const buildExportContent = async (
 	deps: ExportClipFileDependencies,
-	input: { actor: PermissionActor; tenantId: string; exportJobId: string },
-	clipCandidateId: string,
-): Promise<DomainResult<ExportedClipFile, ClipUseCaseError>> => {
-	const candidate = await deps.clipCandidates.findById(
-		input.tenantId,
+	job: ClipExportJob,
+): Promise<DomainResult<string, ClipUseCaseError>> => {
+	if (job.format === "srt") {
+		if (!job.clipCandidateId) {
+			return fail({ reason: "not_found" });
+		}
+		const candidate = await deps.clipCandidates.findById(
+			job.tenantId,
+			job.clipCandidateId,
+		);
+		if (!candidate) {
+			return fail({ reason: "not_found" });
+		}
+		if (candidate.status !== "adopted") {
+			return fail({ reason: "candidate_not_adopted" });
+		}
+		const stored = await deps.subtitleDrafts.findByClipCandidate(
+			job.tenantId,
+			candidate.id,
+		);
+		return srtFor(stored?.lines ?? []);
+	}
+	const adopted = (
+		await deps.clipCandidates.findBySourceMedia(job.tenantId, job.sourceMediaId)
+	)
+		.filter((candidate) => candidate.status === "adopted")
+		.sort((a, b) => a.startSeconds - b.startSeconds);
+	return succeed(buildCsv(adopted));
+};
+
+const storeExport = async (
+	deps: ExportClipFileDependencies,
+	job: ClipExportJob,
+	body: string,
+): Promise<ClipExportJob> => {
+	const fileKey = `tenants/${job.tenantId}/exports/${job.id}.${job.format}`;
+	try {
+		await deps.files.put(fileKey, new TextEncoder().encode(body));
+		const completed: ClipExportJob = {
+			...job,
+			status: { kind: "completed" },
+			fileKey,
+		};
+		await deps.exportJobs.save(completed);
+		return completed;
+	} catch (error) {
+		const failed: ClipExportJob = {
+			...job,
+			status: {
+				kind: "failed",
+				reason: "Export file could not be stored. Run the export again.",
+			},
+			fileKey: null,
+		};
+		console.error("export file storage failed", {
+			jobId: job.id,
+			error: error instanceof Error ? error.message : String(error),
+		});
+		await deps.exportJobs.save(failed);
+		return failed;
+	}
+};
+
+export const requestExport = async (
+	deps: ExportClipFileDependencies,
+	input: ExportContext & { exportJobId: string; request: ExportClipFileInput },
+): Promise<DomainResult<ClipExportJob, ClipUseCaseError>> => {
+	const target = await resolveTarget(deps, input.tenantId, input.request);
+	if (!target.ok) {
+		return target;
+	}
+	const { media, clipCandidateId } = target.value;
+	if (!mediaAllowed(input, media, "execute")) {
+		return fail({ reason: "forbidden" });
+	}
+	const job: ClipExportJob = {
+		id: input.exportJobId,
+		tenantId: input.tenantId,
+		sourceMediaId: media.id,
 		clipCandidateId,
-	);
-	if (!candidate) {
+		format: input.request.format,
+		status: { kind: "processing" },
+		fileKey: null,
+	};
+	const content = await buildExportContent(deps, job);
+	if (!content.ok) {
+		return content;
+	}
+	await deps.exportJobs.save(job);
+	return succeed(await storeExport(deps, job, content.value));
+};
+
+export const runExport = async (
+	deps: ExportClipFileDependencies,
+	input: ExportContext & { exportJobId: string },
+): Promise<DomainResult<ClipExportJob, ClipUseCaseError>> => {
+	const job = await deps.exportJobs.findById(input.tenantId, input.exportJobId);
+	if (!job) {
 		return fail({ reason: "not_found" });
 	}
 	const media = await deps.sourceMedia.findById(
 		input.tenantId,
-		candidate.sourceMediaId,
+		job.sourceMediaId,
 	);
 	if (!media) {
 		return fail({ reason: "not_found" });
 	}
-	if (!exportAccessAllowed(input.actor, input.tenantId, media)) {
+	if (!mediaAllowed(input, media, "execute")) {
 		return fail({ reason: "forbidden" });
 	}
-	if (candidate.status !== "adopted") {
-		return fail({ reason: "candidate_not_adopted" });
+	if (job.status.kind !== "failed") {
+		return fail({ reason: "already_in_status" });
 	}
-	const stored = await deps.subtitleDrafts.findByClipCandidate(
+	const processing: ClipExportJob = { ...job, status: { kind: "processing" } };
+	const content = await buildExportContent(deps, processing);
+	if (!content.ok) {
+		return content;
+	}
+	await deps.exportJobs.save(processing);
+	return succeed(await storeExport(deps, processing, content.value));
+};
+
+export const listExports = async (
+	deps: ExportClipFileDependencies,
+	input: ExportContext,
+): Promise<DomainResult<readonly ClipExportJob[], ClipUseCaseError>> => {
+	const jobs = await deps.exportJobs.findAll(input.tenantId);
+	const visible: ClipExportJob[] = [];
+	for (const job of jobs) {
+		const media = await deps.sourceMedia.findById(
+			input.tenantId,
+			job.sourceMediaId,
+		);
+		if (media && mediaAllowed(input, media, "view")) {
+			visible.push(job);
+		}
+	}
+	return succeed(visible);
+};
+
+export const getExport = async (
+	deps: ExportClipFileDependencies,
+	input: ExportContext & { exportJobId: string },
+): Promise<DomainResult<ClipExportJob, ClipUseCaseError>> => {
+	const job = await deps.exportJobs.findById(input.tenantId, input.exportJobId);
+	if (!job) {
+		return fail({ reason: "not_found" });
+	}
+	const media = await deps.sourceMedia.findById(
 		input.tenantId,
-		candidate.id,
+		job.sourceMediaId,
 	);
-	const srt = srtFor(stored?.lines ?? []);
-	if (!srt.ok) {
-		return srt;
-	}
-	return saveExport(deps, input, media, {
-		format: "srt",
-		fileName: `${candidate.id}.srt`,
-		contentType: "application/x-subrip; charset=utf-8",
-		body: srt.value,
-	});
-};
-
-const exportCsv = async (
-	deps: ExportClipFileDependencies,
-	input: { actor: PermissionActor; tenantId: string; exportJobId: string },
-	sourceMediaId: string,
-): Promise<DomainResult<ExportedClipFile, ClipUseCaseError>> => {
-	const media = await deps.sourceMedia.findById(input.tenantId, sourceMediaId);
 	if (!media) {
 		return fail({ reason: "not_found" });
 	}
-	if (!exportAccessAllowed(input.actor, input.tenantId, media)) {
-		return fail({ reason: "forbidden" });
-	}
-	const adopted = (
-		await deps.clipCandidates.findBySourceMedia(input.tenantId, media.id)
-	)
-		.filter((candidate) => candidate.status === "adopted")
-		.sort((a, b) => a.startSeconds - b.startSeconds);
-	return saveExport(deps, input, media, {
-		format: "csv",
-		fileName: `${media.id}-clips.csv`,
-		contentType: "text/csv; charset=utf-8",
-		body: buildCsv(adopted),
-	});
+	return mediaAllowed(input, media, "view")
+		? succeed(job)
+		: fail({ reason: "forbidden" });
 };
 
-const saveExport = async (
+export const downloadExport = async (
 	deps: ExportClipFileDependencies,
-	input: { tenantId: string; exportJobId: string },
-	media: SourceMedia,
-	file: ExportedClipFile & { format: "srt" | "csv" },
-): Promise<DomainResult<ExportedClipFile, ClipUseCaseError>> => {
-	const extension = file.format;
-	const fileKey = `tenants/${input.tenantId}/exports/${input.exportJobId}.${extension}`;
-	const bytes = new TextEncoder().encode(file.body);
-	await deps.files.put(fileKey, bytes);
-	const job: ClipExportJob = {
-		id: input.exportJobId,
-		tenantId: input.tenantId,
-		format: file.format,
-		status: { kind: "completed" },
-		fileKey,
-	};
-	await deps.exportJobs.save({ job, sourceMediaId: media.id });
+	input: ExportContext & { exportJobId: string },
+): Promise<DomainResult<ExportedFile, ClipUseCaseError>> => {
+	const job = await getExport(deps, input);
+	if (!job.ok) {
+		return job;
+	}
+	if (job.value.status.kind !== "completed" || !job.value.fileKey) {
+		return fail({ reason: "not_processable" });
+	}
+	const bytes = await deps.files.get(job.value.fileKey);
+	if (!bytes) {
+		return fail({ reason: "not_found" });
+	}
 	return succeed({
-		fileName: file.fileName,
-		contentType: file.contentType,
-		body: file.body,
+		fileName: `${job.value.id}.${job.value.format}`,
+		contentType: contentTypeOf(job.value.format),
+		body: bytes,
 	});
 };

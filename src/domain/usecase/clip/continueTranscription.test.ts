@@ -13,7 +13,7 @@ import {
 	mediaFixture,
 	okSegments,
 	tenantId,
-} from "./clipTestDoubles";
+} from "../../../../tests/support/clipTestDoubles";
 import { fail, succeed } from "../../result";
 
 const setup = (
@@ -94,7 +94,7 @@ const oneProposal = () => () =>
 
 describe("continueTranscription", () => {
 	it("transcribes every chunk with its time offset and completes with candidates", async () => {
-		const fakes = setup({ durationSeconds: 600 });
+		const fakes = setup({ durationSeconds: 120 });
 		const transcription = new FakeTranscription(() =>
 			okSegments([0, 1000, "hello"]),
 		);
@@ -112,7 +112,7 @@ describe("continueTranscription", () => {
 			kind: "completed",
 		});
 		expect(fakes.state.segments.get("media-a/1")).toEqual([
-			{ startMs: 300_000, endMs: 301_000, text: "hello" },
+			{ startMs: 60_000, endMs: 61_000, text: "hello" },
 		]);
 		expect(
 			[...fakes.state.candidates.values()].map((candidate) => candidate.id),
@@ -120,7 +120,7 @@ describe("continueTranscription", () => {
 	});
 
 	it("leaves a failed state with a reason when a chunk fails and resumes only that chunk on re-run", async () => {
-		const fakes = setup({ durationSeconds: 600 });
+		const fakes = setup({ durationSeconds: 120 });
 		let failNextChunkOne = true;
 		const transcription = new FakeTranscription((fileKey) => {
 			if (fileKey.endsWith("/1.wav") && failNextChunkOne) {
@@ -179,7 +179,7 @@ describe("continueTranscription", () => {
 			reason: "AI service failed. Run it again.",
 		},
 	])("maps a $name to a failed media reason", async ({ error, reason }) => {
-		const fakes = setup({ durationSeconds: 300 });
+		const fakes = setup({ durationSeconds: 60 });
 		const transcription = new FakeTranscription(() => fail(error));
 		const outcomes = await runUntil(
 			fakes,
@@ -194,7 +194,7 @@ describe("continueTranscription", () => {
 	});
 
 	it("rejects segments with negative start and fails the chunk instead of storing them", async () => {
-		const fakes = setup({ durationSeconds: 300 });
+		const fakes = setup({ durationSeconds: 60 });
 		const transcription = new FakeTranscription(() =>
 			okSegments([-5, 1000, "bad"]),
 		);
@@ -212,7 +212,7 @@ describe("continueTranscription", () => {
 	});
 
 	it("drops proposals whose times fall outside the media or whose title is empty", async () => {
-		const fakes = setup({ durationSeconds: 300 });
+		const fakes = setup({ durationSeconds: 60 });
 		const transcription = new FakeTranscription(() =>
 			okSegments([0, 1000, "hello"]),
 		);
@@ -241,7 +241,7 @@ describe("continueTranscription", () => {
 	});
 
 	it("does not duplicate candidates when a window is generated again", async () => {
-		const fakes = setup({ durationSeconds: 300 });
+		const fakes = setup({ durationSeconds: 60 });
 		const transcription = new FakeTranscription(() =>
 			okSegments([0, 1000, "hello"]),
 		);
@@ -251,7 +251,7 @@ describe("continueTranscription", () => {
 		fakes.state.media.set(
 			"media-a",
 			mediaFixture({
-				durationSeconds: 300,
+				durationSeconds: 60,
 				processingState: { kind: "processing" },
 			}),
 		);
@@ -260,7 +260,7 @@ describe("continueTranscription", () => {
 	});
 
 	it("fails the media when a stored chunk is missing", async () => {
-		const fakes = setup({ durationSeconds: 600 });
+		const fakes = setup({ durationSeconds: 120 });
 		fakes.state.chunks.delete("media-a/1");
 		const outcomes = await runUntil(
 			fakes,

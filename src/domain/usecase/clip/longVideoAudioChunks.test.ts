@@ -17,7 +17,7 @@ import {
 	fullClipActor,
 	mediaFixture,
 	tenantId,
-} from "./clipTestDoubles";
+} from "../../../../tests/support/clipTestDoubles";
 import { uploadSourceMediaAudioChunk } from "./uploadSourceMediaAudio";
 
 const sampleRate = 16_000;
@@ -70,7 +70,7 @@ afterAll(() => {
 });
 
 describe("sixty minute video audio chunks", () => {
-	it("splits the generated WAV into five minute chunks that each fit the upload limit and complete the set", async () => {
+	it("splits the generated WAV into sixty second chunks that each fit the upload limit and complete the set", async () => {
 		expect(statSync(generatedPath).size).toBeGreaterThan(
 			durationSeconds * bytesPerSecond,
 		);
@@ -120,7 +120,7 @@ describe("sixty minute video audio chunks", () => {
 			closeSync(fd);
 		}
 		const stored = await fakes.audioChunks.findAll(tenantId, "media-long");
-		expect(stored).toHaveLength(12);
+		expect(stored).toHaveLength(60);
 		expect(isAudioChunkSetComplete(stored, durationSeconds)).toBe(true);
 	});
 
@@ -140,8 +140,8 @@ describe("sixty minute video audio chunks", () => {
 				actor: fullClipActor(),
 				tenantId,
 				sourceMediaId: "media-long",
-				chunkIndex: 12,
-				startMs: 12 * AUDIO_CHUNK_SECONDS * 1000,
+				chunkIndex: 60,
+				startMs: 60 * AUDIO_CHUNK_SECONDS * 1000,
 				durationMs: 1000,
 				bytes: wavHeader(0),
 			},

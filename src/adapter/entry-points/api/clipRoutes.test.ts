@@ -159,7 +159,7 @@ beforeEach(async () => {
 		tenantId: "tenant-a",
 		name: "Recording",
 		fileKey: "tenants/tenant-a/source-media/media-a/original",
-		durationSeconds: 300,
+		durationSeconds: 60,
 		processingState: { kind: "waiting" },
 		rightsConfirmedAt: "2026-01-01T00:00:00.000Z",
 		registeredByTenantUserId: "user-a",
@@ -213,7 +213,7 @@ describe("clip API routes", () => {
 
 	it("runs the pipeline, leaves a failed state with a reason on a usage limit, and re-runs without duplicating candidates", async () => {
 		const upload = await request(
-			"/api/tenants/tenant-a/source-media/media-a/audio-chunks/0?startMs=0&durationMs=300000",
+			"/api/tenants/tenant-a/source-media/media-a/audio-chunks/0?startMs=0&durationMs=60000",
 			"full",
 			{ method: "POST", body: wavBytes() },
 		);
@@ -292,17 +292,116 @@ describe("clip API routes", () => {
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ format: "srt", clipCandidateId: "cand-b" }),
 		});
-		expect(exported.status).toBe(200);
-		expect(exported.headers.get("content-type")).toContain("subrip");
-		expect(await exported.text()).toBe(
+		expect(exported.status).toBe(201);
+		const job = (await exported.json()) as { id: string; status: unknown };
+		expect(job.status).toEqual({ kind: "completed" });
+		const listed = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await listed.json()).toEqual(expect.objectContaining({ total: 1 }));
+		const download = await request(
+			`/api/tenants/tenant-a/exports/${job.id}/download`,
+			"full",
+		);
+		expect(download.status).toBe(200);
+		expect(download.headers.get("content-type")).toContain("subrip");
+		expect(await download.text()).toBe(
 			"1\n00:00:00,000 --> 00:00:01,000\nHi\n",
 		);
 
 		const dashboard = await request("/api/tenants/tenant-a/dashboard", "full");
 		expect(await dashboard.json()).toEqual({
-			proposedCandidateCount: 0,
-			fixCheckCount: 0,
-			failedProcessingCount: 0,
+			candidatesToConfirm: 0,
+			itemsToFix: 0,
+			exportsWaitingOrFailed: 0,
+			expiredInvitations: 0,
+		});
+	});
+
+	it("returns the error envelope with a code, and lists with items and total", async () => {
+		const missing = await request(
+			"/api/tenants/tenant-a/clip-candidates/unknown",
+			"full",
+		);
+		expect(missing.status).toBe(404);
+		expect(await missing.json()).toEqual({ error: { code: "not_found" } });
+
+		const listed = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+		);
+		expect(await listed.json()).toEqual({ items: [], total: 0 });
+	});
+
+	it("starts candidate generation again on a completed transcript without duplicating candidates", async () => {
+		await new D1SourceMediaRepository(local.env.DB).save({
+			id: "media-a",
+			tenantId: "tenant-a",
+			name: "Recording",
+			fileKey: "tenants/tenant-a/source-media/media-a/original",
+			durationSeconds: 60,
+			processingState: { kind: "completed" },
+			rightsConfirmedAt: "2026-01-01T00:00:00.000Z",
+			registeredByTenantUserId: "user-a",
+			registeredAt: "2026-01-01T00:00:00.000Z",
+			retentionExpiresAt: "2026-02-01T00:00:00.000Z",
+		});
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind("cand-r", "tenant-a", "media-a", 1, 9, "Kept", "R", "proposed")
+			.run();
+		const started = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+			{ method: "POST" },
+		);
+		expect(started.status).toBe(202);
+		await drain();
+		const listed = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+		);
+		expect(await listed.json()).toEqual({
+			items: [expect.objectContaining({ id: "cand-r" })],
+			total: 1,
+		});
+	});
+
+	it("re-runs a failed export and lists export jobs with their state", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"job-f",
+				"tenant-a",
+				"media-a",
+				null,
+				"csv",
+				JSON.stringify({ kind: "failed", reason: "stored failed" }),
+				null,
+			)
+			.run();
+		const listed = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await listed.json()).toEqual({
+			items: [expect.objectContaining({ id: "job-f" })],
+			total: 1,
+		});
+		const rerun = await request(
+			"/api/tenants/tenant-a/exports/job-f/run",
+			"full",
+			{ method: "POST" },
+		);
+		expect(rerun.status).toBe(200);
+		expect(await rerun.json()).toEqual(
+			expect.objectContaining({ id: "job-f", status: { kind: "completed" } }),
+		);
+		const again = await request(
+			"/api/tenants/tenant-a/exports/job-f/run",
+			"full",
+			{ method: "POST" },
+		);
+		expect(again.status).toBe(409);
+		expect(await again.json()).toEqual({
+			error: { code: "already_in_status" },
 		});
 	});
 });

@@ -178,10 +178,8 @@ describe("D1 clip repositories", () => {
 	});
 
 	it("reads style guide rules as stored", async () => {
-		await local.env.DB.prepare(
-			"INSERT INTO style_guides (id, tenant_id, name, updated_at, created_by_tenant_user_id) VALUES (?,?,?,?,?)",
-		)
-			.bind("g-1", "tenant-a", "Guide", "2026-01-01T00:00:00.000Z", "user-a")
+		await local.env.DB.prepare("INSERT INTO style_guides VALUES (?,?,?,?,?)")
+			.bind("g-1", "tenant-a", "Guide", "2026-01-01T00:00:00.000Z", "user-1")
 			.run();
 		await local.env.DB.prepare("INSERT INTO style_guide_rules VALUES (?,?,?,?)")
 			.bind(
@@ -207,12 +205,13 @@ describe("D1 clip repositories", () => {
 	it("lists stored file keys and deletes only the rows of one media", async () => {
 		const data = new D1SourceMediaDataRepository(local.env.DB);
 		await local.env.DB.prepare(
-			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?)",
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
 		)
 			.bind(
 				"j-1",
 				"tenant-a",
 				"m-1",
+				null,
 				"csv",
 				JSON.stringify({ kind: "completed" }),
 				"exports/j-1.csv",

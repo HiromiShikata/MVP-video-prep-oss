@@ -2,8 +2,7 @@ import type { SubtitlePosition } from "../../../domain/entity/styleGuideRule";
 import { fail, succeed, type DomainResult } from "../../../domain/result";
 import type { ExternalServiceError } from "../../../domain/usecase/adapter-interface/external/ExternalServiceError";
 import type { FileStorage } from "../../../domain/usecase/adapter-interface/external/FileStorage";
-import type { ImageReader } from "../../../domain/usecase/adapter-interface/external/ImageReader";
-import type { ClipObservation } from "../../../domain/entity/clipCandidateCheck";
+import type { SubtitlePositionReader } from "../../../domain/usecase/adapter-interface/external/SubtitlePositionReader";
 import { IMAGE_READER_MODEL } from "./workersAiModels";
 import {
 	type AiRunner,
@@ -43,21 +42,11 @@ const imageMimeType = (
 	return null;
 };
 
-export class WorkersAiImageReader implements ImageReader {
+export class WorkersAiImageReader implements SubtitlePositionReader {
 	constructor(
 		private readonly ai: AiRunner,
 		private readonly files: FileStorage,
 	) {}
-
-	/**
-	 * Not connected yet: the reference video observation has no model call.
-	 * It reports a service failure rather than inventing values.
-	 */
-	async readObservation(): Promise<
-		DomainResult<ClipObservation, ExternalServiceError>
-	> {
-		return fail({ reason: "service_failed" as const });
-	}
 
 	async readSubtitlePosition(input: {
 		fileKey: string;

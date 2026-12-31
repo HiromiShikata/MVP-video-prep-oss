@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createClipFakes } from "../../../domain/usecase/clip/clipTestDoubles";
+import { createClipFakes } from "../../../../tests/support/clipTestDoubles";
 import {
 	parseClipProposals,
 	WorkersAiClipCandidateGenerator,

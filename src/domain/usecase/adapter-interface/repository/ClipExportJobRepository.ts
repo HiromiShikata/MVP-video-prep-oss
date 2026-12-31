@@ -1,5 +1,7 @@
 import type { ClipExportJob } from "../../../entity/clipExportJob";
 
 export interface ClipExportJobRepository {
-	save(input: { job: ClipExportJob; sourceMediaId: string }): Promise<void>;
+	save(job: ClipExportJob): Promise<void>;
+	findById(tenantId: string, id: string): Promise<ClipExportJob | null>;
+	findAll(tenantId: string): Promise<readonly ClipExportJob[]>;
 }

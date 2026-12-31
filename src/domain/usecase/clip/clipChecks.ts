@@ -9,7 +9,7 @@ import type {
 	StyleGuideRule,
 } from "../../entity/styleGuideRule";
 import { fail, succeed, type DomainResult } from "../../result";
-import type { ImageReader } from "../adapter-interface/external/ImageReader";
+import type { SubtitlePositionReader } from "../adapter-interface/external/SubtitlePositionReader";
 import type { ClipCandidateRepository } from "../adapter-interface/repository/ClipCandidateRepository";
 import type { ClipCandidateCheckRepository } from "../adapter-interface/repository/ClipCandidateCheckRepository";
 import type { ClipSubtitleDraftRepository } from "../adapter-interface/repository/ClipSubtitleDraftRepository";
@@ -26,7 +26,7 @@ export type ClipCheckDependencies = {
 	styleGuides: Pick<StyleGuideRepository, "findById" | "findRules">;
 	frames: SourceMediaFrameRepository;
 	checks: ClipCandidateCheckRepository;
-	imageReader: ImageReader;
+	imageReader: SubtitlePositionReader;
 };
 
 const longestLineCharacters = (

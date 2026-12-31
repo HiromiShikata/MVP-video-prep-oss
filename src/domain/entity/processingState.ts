@@ -2,7 +2,7 @@ import { type DomainResult, fail, succeed } from "../result";
 
 export type ProcessingState =
 	| { kind: "waiting" }
-	| { kind: "processing" }
+	| { kind: "processing"; queuedAt?: string }
 	| { kind: "completed" }
 	| { kind: "failed"; reason: string };
 

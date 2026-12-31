@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "../../csv";
-import { exportClipFile } from "./exportClipFile";
+import { downloadExport, requestExport } from "./exportClipFile";
 import { getClipCandidate, updateClipCandidate } from "./clipCandidates";
 import { getClipSubtitles, replaceClipSubtitles } from "./clipSubtitles";
 import { runClipChecks } from "./clipChecks";
@@ -16,7 +16,7 @@ import {
 	ownerUserId,
 	subtitleLines,
 	tenantId,
-} from "./clipTestDoubles";
+} from "../../../../tests/support/clipTestDoubles";
 
 const setup = () => {
 	const fakes = createClipFakes();
@@ -271,7 +271,7 @@ describe("exports", () => {
 
 	it("exports SRT only for an adopted candidate and refuses a proposed one", async () => {
 		const fakes = setup();
-		const notAdopted = await exportClipFile(exportDeps(fakes), {
+		const notAdopted = await requestExport(exportDeps(fakes), {
 			actor: fullClipActor(),
 			tenantId,
 			exportJobId: "job-1",
@@ -291,18 +291,21 @@ describe("exports", () => {
 			draft: { id: "draft-a", clipCandidateId: "candidate-a", status: "draft" },
 			lines: subtitleLines([0, 1500, "First line"], [1600, 3000, "Second"]),
 		});
-		const result = await exportClipFile(exportDeps(fakes), {
+		const result = await requestExport(exportDeps(fakes), {
 			actor: fullClipActor(),
 			tenantId,
 			exportJobId: "job-2",
 			request: { format: "srt", clipCandidateId: "candidate-a" },
 		});
-		expect(result.ok && result.value.body).toBe(
+		expect(result.ok && result.value.status).toEqual({ kind: "completed" });
+		const file = await downloadExport(exportDeps(fakes), {
+			actor: fullClipActor(),
+			tenantId,
+			exportJobId: "job-2",
+		});
+		expect(file.ok && new TextDecoder().decode(file.value.body)).toBe(
 			"1\n00:00:00,000 --> 00:00:01,500\nFirst line\n\n2\n00:00:01,600 --> 00:00:03,000\nSecond\n",
 		);
-		expect(fakes.state.exportJobs.get("job-2")?.job.status).toEqual({
-			kind: "completed",
-		});
 	});
 
 	it.each([
@@ -339,17 +342,24 @@ describe("exports", () => {
 			}),
 			tenantId,
 		});
-		const result = await exportClipFile(exportDeps(fakes), {
+		const result = await requestExport(exportDeps(fakes), {
 			actor: fullClipActor(),
 			tenantId,
 			exportJobId: "job-csv",
 			request: { format: "csv", sourceMediaId: "media-a" },
 		});
 		expect(result.ok).toBe(true);
-		if (!result.ok) {
+		const file = await downloadExport(exportDeps(fakes), {
+			actor: fullClipActor(),
+			tenantId,
+			exportJobId: "job-csv",
+		});
+		if (!file.ok) {
 			return;
 		}
-		const rows = parseCsv(result.value.body).map((record) => record.cells);
+		const rows = parseCsv(new TextDecoder().decode(file.value.body)).map(
+			(record) => record.cells,
+		);
 		expect(rows[0]).toEqual(["No", "Title", "Start", "End", "Reason"]);
 		expect(rows[1]?.[1]).toBe("'=SUM(A1)");
 		expect(rows[1]?.[4]).toBe("'-x");
@@ -358,7 +368,7 @@ describe("exports", () => {
 
 	it("refuses an export for a user without the export permission", async () => {
 		const fakes = setup();
-		const result = await exportClipFile(exportDeps(fakes), {
+		const result = await requestExport(exportDeps(fakes), {
 			actor: actorWith([grantFor("media", ["view"])], ownerUserId),
 			tenantId,
 			exportJobId: "job-x",

@@ -5,8 +5,13 @@ import type { SubtitleLineInput } from "../../../domain/entity/clipSubtitle";
 import type { DomainResult } from "../../../domain/result";
 import type { ClipUseCaseError } from "../../../domain/usecase/clip/ClipUseCaseError";
 import { getClipDashboard } from "../../../domain/usecase/clip/getClipDashboard";
+import {
+	uploadReferenceVideoAudioChunk,
+	uploadReferenceVideoFrame,
+} from "../../../domain/usecase/clip/uploadReferenceVideoAudio";
 import { getTranscript } from "../../../domain/usecase/clip/getTranscript";
 import { startTranscription } from "../../../domain/usecase/clip/startTranscription";
+import { startClipCandidateGeneration } from "../../../domain/usecase/clip/startClipCandidateGeneration";
 import {
 	uploadSourceMediaAudioChunk,
 	uploadSourceMediaFrame,
@@ -26,16 +31,19 @@ import {
 	runClipChecks,
 } from "../../../domain/usecase/clip/clipChecks";
 import {
+	downloadExport,
+	getExport,
+	listExports,
+	requestExport,
+	runExport,
 	type ExportClipFileInput,
-	exportClipFile,
 } from "../../../domain/usecase/clip/exportClipFile";
 import { createClipDependencies } from "../../../worker/clipDependencies";
-
 import { isRecord } from "../../external/workersAi/workersAiRunner";
 import type { WorkerEnv } from "../../../worker/env";
 
 type Variables = { actor: PermissionActor | undefined };
-type JsonContext = {
+type RouteContext = {
 	json: (body: unknown, status?: ContentfulStatusCode) => Response;
 };
 
@@ -44,9 +52,21 @@ export const clipRoutes = new Hono<{
 	Variables: Variables;
 }>();
 
+const errorBody = (code: string, detail?: string) =>
+	detail === undefined ? { error: { code } } : { error: { code, detail } };
+
+const listOf = <Item>(items: readonly Item[]) => ({
+	items,
+	total: items.length,
+});
+
+clipRoutes.notFound((c) => c.json(errorBody("not_found"), 404));
+
+clipRoutes.onError((_error, c) => c.json(errorBody("internal_error"), 500));
+
 clipRoutes.use(async (c, next) => {
 	if (!c.get("actor")) {
-		return c.json({ error: "unauthenticated" }, 401);
+		return c.json(errorBody("unauthenticated"), 401);
 	}
 	return next();
 });
@@ -71,7 +91,7 @@ const statusOf = (reason: ClipUseCaseError["reason"]): ContentfulStatusCode => {
 };
 
 const respond = <Value>(
-	c: JsonContext,
+	c: RouteContext,
 	result: DomainResult<Value, ClipUseCaseError>,
 	success: ContentfulStatusCode,
 ): Response => {
@@ -79,16 +99,11 @@ const respond = <Value>(
 		return c.json(result.value, success);
 	}
 	const error = result.error;
-	return c.json(
-		error.detail
-			? { error: error.reason, detail: error.detail }
-			: { error: error.reason },
-		statusOf(error.reason),
-	);
+	return c.json(errorBody(error.reason, error.detail), statusOf(error.reason));
 };
 
-const invalid = (c: JsonContext, detail: string): Response =>
-	c.json({ error: "invalid_input", detail }, 400);
+const invalid = (c: RouteContext, detail: string): Response =>
+	c.json(errorBody("invalid_input", detail), 400);
 
 const actorOf = (c: {
 	get: (key: "actor") => PermissionActor | undefined;
@@ -178,6 +193,7 @@ clipRoutes.get("/dashboard", async (c) =>
 		await getClipDashboard(createClipDependencies(c.env), {
 			actor: actorOf(c),
 			tenantId: tenantIdOf(c),
+			now: new Date().toISOString(),
 		}),
 		200,
 	),
@@ -215,22 +231,88 @@ clipRoutes.post("/source-media/:sourceMediaId/frames", async (c) => {
 	return respond(c, result, 201);
 });
 
-clipRoutes.get("/source-media/:sourceMediaId/transcript", async (c) =>
-	respond(
-		c,
-		await getTranscript(createClipDependencies(c.env), {
-			actor: actorOf(c),
-			tenantId: tenantIdOf(c),
-			sourceMediaId: pathParam(c, "sourceMediaId"),
-		}),
-		200,
-	),
+clipRoutes.post(
+	"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/audio-chunks/:chunkIndex",
+	async (c) => {
+		const deps = createClipDependencies(c.env);
+		const result = await uploadReferenceVideoAudioChunk(
+			{
+				styleGuides: deps.styleGuideRecords,
+				files: deps.files,
+				audioChunks: deps.audioChunks,
+			},
+			{
+				actor: actorOf(c),
+				tenantId: tenantIdOf(c),
+				styleGuideId: pathParam(c, "styleGuideId"),
+				referenceVideoId: pathParam(c, "referenceVideoId"),
+				chunkIndex: Number(pathParam(c, "chunkIndex")),
+				startMs: Number(c.req.query("startMs")),
+				durationMs: Number(c.req.query("durationMs")),
+				bytes: new Uint8Array(await c.req.arrayBuffer()),
+			},
+		);
+		return respond(c, result, 201);
+	},
 );
+
+clipRoutes.post(
+	"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/frames",
+	async (c) => {
+		const deps = createClipDependencies(c.env);
+		const result = await uploadReferenceVideoFrame(
+			{
+				styleGuides: deps.styleGuideRecords,
+				files: deps.files,
+				frames: deps.frames,
+			},
+			{
+				actor: actorOf(c),
+				tenantId: tenantIdOf(c),
+				styleGuideId: pathParam(c, "styleGuideId"),
+				referenceVideoId: pathParam(c, "referenceVideoId"),
+				atSeconds: Number(c.req.query("atSeconds")),
+				bytes: new Uint8Array(await c.req.arrayBuffer()),
+			},
+		);
+		return respond(c, result, 201);
+	},
+);
+
+clipRoutes.get("/source-media/:sourceMediaId/transcript", async (c) => {
+	const result = await getTranscript(createClipDependencies(c.env), {
+		actor: actorOf(c),
+		tenantId: tenantIdOf(c),
+		sourceMediaId: pathParam(c, "sourceMediaId"),
+	});
+	if (!result.ok) {
+		return respond(c, result, 200);
+	}
+	return c.json(
+		{
+			processingState: result.value.processingState,
+			segments: listOf(result.value.segments),
+		},
+		200,
+	);
+});
 
 clipRoutes.post("/source-media/:sourceMediaId/transcript", async (c) =>
 	respond(
 		c,
 		await startTranscription(createClipDependencies(c.env), {
+			actor: actorOf(c),
+			tenantId: tenantIdOf(c),
+			sourceMediaId: pathParam(c, "sourceMediaId"),
+		}),
+		202,
+	),
+);
+
+clipRoutes.post("/source-media/:sourceMediaId/clip-candidates", async (c) =>
+	respond(
+		c,
+		await startClipCandidateGeneration(createClipDependencies(c.env), {
 			actor: actorOf(c),
 			tenantId: tenantIdOf(c),
 			sourceMediaId: pathParam(c, "sourceMediaId"),
@@ -248,7 +330,7 @@ clipRoutes.get("/source-media/:sourceMediaId/clip-candidates", async (c) => {
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json({ items: result.value, total: result.value.length }, 200);
+	return c.json(listOf(result.value), 200);
 });
 
 clipRoutes.get("/clip-candidates/:clipCandidateId", async (c) =>
@@ -280,31 +362,37 @@ clipRoutes.patch("/clip-candidates/:clipCandidateId", async (c) => {
 	);
 });
 
-clipRoutes.get("/clip-candidates/:clipCandidateId/subtitles", async (c) =>
-	respond(
-		c,
-		await getClipSubtitles(createClipDependencies(c.env), {
-			actor: actorOf(c),
-			tenantId: tenantIdOf(c),
-			clipCandidateId: pathParam(c, "clipCandidateId"),
-		}),
+clipRoutes.get("/clip-candidates/:clipCandidateId/subtitles", async (c) => {
+	const result = await getClipSubtitles(createClipDependencies(c.env), {
+		actor: actorOf(c),
+		tenantId: tenantIdOf(c),
+		clipCandidateId: pathParam(c, "clipCandidateId"),
+	});
+	if (!result.ok) {
+		return respond(c, result, 200);
+	}
+	return c.json(
+		{ draft: result.value.draft, lines: listOf(result.value.lines) },
 		200,
-	),
-);
+	);
+});
 
 clipRoutes.put("/clip-candidates/:clipCandidateId/subtitles", async (c) => {
 	const lines = parseLines(await readJson(c.req));
 	if (lines === null) {
 		return invalid(c, "lines");
 	}
-	return respond(
-		c,
-		await replaceClipSubtitles(createClipDependencies(c.env), {
-			actor: actorOf(c),
-			tenantId: tenantIdOf(c),
-			clipCandidateId: pathParam(c, "clipCandidateId"),
-			lines,
-		}),
+	const result = await replaceClipSubtitles(createClipDependencies(c.env), {
+		actor: actorOf(c),
+		tenantId: tenantIdOf(c),
+		clipCandidateId: pathParam(c, "clipCandidateId"),
+		lines,
+	});
+	if (!result.ok) {
+		return respond(c, result, 200);
+	}
+	return c.json(
+		{ draft: result.value.draft, lines: listOf(result.value.lines) },
 		200,
 	);
 });
@@ -323,7 +411,7 @@ clipRoutes.post("/clip-candidates/:clipCandidateId/checks", async (c) => {
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json({ items: result.value }, 200);
+	return c.json(listOf(result.value), 200);
 });
 
 clipRoutes.get("/clip-candidates/:clipCandidateId/checks", async (c) => {
@@ -335,7 +423,18 @@ clipRoutes.get("/clip-candidates/:clipCandidateId/checks", async (c) => {
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json({ items: result.value }, 200);
+	return c.json(listOf(result.value), 200);
+});
+
+clipRoutes.get("/exports", async (c) => {
+	const result = await listExports(createClipDependencies(c.env), {
+		actor: actorOf(c),
+		tenantId: tenantIdOf(c),
+	});
+	if (!result.ok) {
+		return respond(c, result, 200);
+	}
+	return c.json(listOf(result.value), 200);
 });
 
 clipRoutes.post("/exports", async (c) => {
@@ -343,11 +442,47 @@ clipRoutes.post("/exports", async (c) => {
 	if (request === null) {
 		return invalid(c, "export");
 	}
-	const result = await exportClipFile(createClipDependencies(c.env), {
+	return respond(
+		c,
+		await requestExport(createClipDependencies(c.env), {
+			actor: actorOf(c),
+			tenantId: tenantIdOf(c),
+			exportJobId: crypto.randomUUID(),
+			request,
+		}),
+		201,
+	);
+});
+
+clipRoutes.get("/exports/:exportJobId", async (c) =>
+	respond(
+		c,
+		await getExport(createClipDependencies(c.env), {
+			actor: actorOf(c),
+			tenantId: tenantIdOf(c),
+			exportJobId: pathParam(c, "exportJobId"),
+		}),
+		200,
+	),
+);
+
+clipRoutes.post("/exports/:exportJobId/run", async (c) =>
+	respond(
+		c,
+		await runExport(createClipDependencies(c.env), {
+			actor: actorOf(c),
+			tenantId: tenantIdOf(c),
+			exportJobId: pathParam(c, "exportJobId"),
+		}),
+		200,
+	),
+);
+
+clipRoutes.get("/exports/:exportJobId/download", async (c) => {
+	const result = await downloadExport(createClipDependencies(c.env), {
 		actor: actorOf(c),
 		tenantId: tenantIdOf(c),
-		exportJobId: crypto.randomUUID(),
-		request,
+		exportJobId: pathParam(c, "exportJobId"),
 	});
 	if (!result.ok) {
 		return respond(c, result, 200);

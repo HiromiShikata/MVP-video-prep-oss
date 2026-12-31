@@ -1,3 +1,4 @@
+import { D1InvitationCountRepository } from "../adapter/repository/d1/D1InvitationCountRepository";
 import { D1ClipCandidateCheckRepository } from "../adapter/repository/d1/D1ClipCandidateCheckRepository";
 import { D1ClipCandidateRepository } from "../adapter/repository/d1/D1ClipCandidateRepository";
 import { D1ClipExportJobRepository } from "../adapter/repository/d1/D1ClipExportJobRepository";
@@ -7,7 +8,9 @@ import { D1SourceMediaAudioChunkRepository } from "../adapter/repository/d1/D1So
 import { D1SourceMediaDataRepository } from "../adapter/repository/d1/D1SourceMediaDataRepository";
 import { D1SourceMediaFrameRepository } from "../adapter/repository/d1/D1SourceMediaFrameRepository";
 import { D1SourceMediaRepository } from "../adapter/repository/d1/D1SourceMediaRepository";
+import { D1StyleGuideRepository } from "../adapter/repository/d1/D1StyleGuideRepository";
 import { D1StyleGuideReader } from "../adapter/repository/d1/D1StyleGuideReader";
+import { D1StaleProcessingRepository } from "../adapter/repository/d1/D1StaleProcessingRepository";
 import { D1TranscriptSegmentRepository } from "../adapter/repository/d1/D1TranscriptSegmentRepository";
 import { R2FileStorage } from "../adapter/external/r2/R2FileStorage";
 import { CloudflareClipJobQueue } from "../adapter/external/queue/CloudflareClipJobQueue";
@@ -15,6 +18,11 @@ import { WorkersAiClipCandidateGenerator } from "../adapter/external/workersAi/W
 import { WorkersAiImageReader } from "../adapter/external/workersAi/WorkersAiImageReader";
 import { WorkersAiTranscriptionService } from "../adapter/external/workersAi/WorkersAiTranscriptionService";
 import type { AiRunner } from "../adapter/external/workersAi/workersAiRunner";
+import type { ContentAiPorts } from "../adapter/entry-points/api/contentRoutes";
+import {
+	ReferenceVideoImageReader,
+	ReferenceVideoTranscriptionService,
+} from "../adapter/external/workersAi/referenceVideoPorts";
 import type { WorkerEnv } from "./env";
 
 export const createClipDependencies = (env: WorkerEnv) => {
@@ -34,7 +42,10 @@ export const createClipDependencies = (env: WorkerEnv) => {
 		checks: new D1ClipCandidateCheckRepository(env.DB),
 		exportJobs: new D1ClipExportJobRepository(env.DB),
 		mediaData: new D1SourceMediaDataRepository(env.DB),
+		invitations: new D1InvitationCountRepository(env.DB),
+		stale: new D1StaleProcessingRepository(env.DB),
 		styleGuides: new D1StyleGuideReader(env.DB),
+		styleGuideRecords: new D1StyleGuideRepository(env.DB),
 		transcription: new WorkersAiTranscriptionService(ai, files),
 		candidateGenerator: new WorkersAiClipCandidateGenerator(ai),
 		imageReader: new WorkersAiImageReader(ai, files),
@@ -43,3 +54,18 @@ export const createClipDependencies = (env: WorkerEnv) => {
 };
 
 export type ClipDependencies = ReturnType<typeof createClipDependencies>;
+
+export const createContentAiPorts = (env: WorkerEnv): ContentAiPorts => {
+	const deps = createClipDependencies(env);
+	return {
+		imageReader: new ReferenceVideoImageReader(
+			env.DB,
+			deps.files,
+			deps.imageReader,
+		),
+		transcriptionService: new ReferenceVideoTranscriptionService(
+			env.DB,
+			deps.transcription,
+		),
+	};
+};
