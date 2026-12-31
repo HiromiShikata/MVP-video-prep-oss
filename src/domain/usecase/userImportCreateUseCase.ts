@@ -42,12 +42,14 @@ export const UserImportCreateUseCase =
 		kind: "users" | "organizations";
 		roleId: string | null;
 		csvText: string;
+		dryRun?: boolean;
 	}): Promise<
 		DomainResult<
 			{
-				record: UserOrganizationImport;
-				registeredCount: number;
-				invitations: readonly {
+				rowCount: number;
+				record?: UserOrganizationImport;
+				registeredCount?: number;
+				invitations?: readonly {
 					invitationId: string;
 					email: string;
 					token: string;
@@ -144,6 +146,7 @@ export const UserImportCreateUseCase =
 					});
 			}
 		if (rowErrors.length > 0) return fail({ reason: "csv_invalid", rowErrors });
+		if (input.dryRun) return succeed({ rowCount: parsed.value.length });
 		const newOrganizations: Organization[] = [];
 		const users: User[] = [];
 		const invitations: InvitationRecord[] = [];
@@ -215,6 +218,7 @@ export const UserImportCreateUseCase =
 			invitations,
 		});
 		return succeed({
+			rowCount: parsed.value.length,
 			record,
 			registeredCount: parsed.value.length,
 			invitations: invitationTokens,
