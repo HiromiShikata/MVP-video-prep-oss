@@ -451,10 +451,9 @@ const uploadFile = async (
 
 const csvOf = (users: CaptureUser[]): string =>
 	[
-		"email,name,displayLanguage,organizationName",
+		"email,name,organizationName",
 		...users.map(
-			(user) =>
-				`${user.email},${user.name},${user.displayLanguage},${user.organizationName}`,
+			(user) => `${user.email},${user.name},${user.organizationName}`,
 		),
 	].join("\n");
 
