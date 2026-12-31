@@ -89,10 +89,7 @@ export const UserUpdateUseCase =
 			if (input.roleIds === undefined) {
 				continue;
 			}
-			if (
-				!role ||
-				(role.tenantId !== input.actor.tenantId && role.kind !== "owner")
-			)
+			if (!role || role.tenantId !== input.actor.tenantId)
 				return fail({ reason: "role_not_found" });
 			const assigned = assignTenantUserRole(
 				d.idGenerator.generate(),
