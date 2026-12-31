@@ -1,10 +1,10 @@
 # StyleCut
 
-StyleCut is a web app that helps a video production team cut clips from source videos. It finds candidate clip ranges from a transcript, checks each subtitle line against the team's production style guide, and exports the chosen clips as SRT and CSV.
+StyleCut is the planned name of a web app for cutting clips from source videos. This repository currently holds only its foundation; no clip, subtitle, or export feature is implemented yet.
 
 ## Status
 
-This repository holds the foundation: the Worker entry, the React entry with the shared theme, the app shell, the CI workflow, and the import-direction check. Domain logic, the screens for each feature, and deployment are added in later pull requests.
+This repository holds the foundation: the Worker entry, the React entry with the shared theme, the app shell, the CI workflow, and the import-direction check. Domain logic, the feature screens, and deployment are not in this repository yet and are added in later pull requests.
 
 ## Stack
 
