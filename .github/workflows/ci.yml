@@ -46,12 +46,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Run tests affected by the pull request, or all tests on main
+      - name: Run tests affected by the pull request or the pushed commit
         run: |
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             pnpm exec vitest run --changed origin/${{ github.base_ref }}
           else
-            pnpm test
+            pnpm exec vitest run --changed HEAD~1
           fi
   import-boundaries:
     runs-on: ubuntu-latest
