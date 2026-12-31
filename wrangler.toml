@@ -20,3 +20,11 @@ bucket_name = "stylecut-media"
 
 [ai]
 binding = "AI"
+
+[[queues.producers]]
+binding = "CLIP_QUEUE"
+queue = "stylecut-clip-jobs"
+
+[[queues.consumers]]
+queue = "stylecut-clip-jobs"
+max_retries = 3

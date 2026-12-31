@@ -1,10 +1,9 @@
 import type { DomainResult } from "../../../result";
-import type { ClipObservation } from "../../../entity/clipCandidateCheck";
+import type { SubtitlePosition } from "../../../entity/styleGuideRule";
 import type { ExternalServiceError } from "./ExternalServiceError";
 
 export interface ImageReader {
-	readObservation(input: {
+	readSubtitlePosition(input: {
 		fileKey: string;
-		atSeconds: number;
-	}): Promise<DomainResult<ClipObservation, ExternalServiceError>>;
+	}): Promise<DomainResult<SubtitlePosition | null, ExternalServiceError>>;
 }
