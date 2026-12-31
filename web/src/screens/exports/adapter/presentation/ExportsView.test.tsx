@@ -1,0 +1,111 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { ExportsResponse } from "../../domain/api";
+import { ExportsView, type ExportsViewProps } from "./ExportsView";
+
+const response: ExportsResponse = {
+	adoptedCandidates: [
+		{ id: "c1", title: "Example title", startSeconds: 120, endSeconds: 180 },
+	],
+	history: [
+		{
+			id: "e1",
+			tenantId: "t1",
+			format: "srt",
+			status: { kind: "completed" },
+			fileKey: "e1.srt",
+			createdAt: "2026-12-31T04:05:00Z",
+			clipCandidateIds: ["c1"],
+		},
+		{
+			id: "e2",
+			tenantId: "t1",
+			format: "csv",
+			status: { kind: "failed", reason: "Example failure reason" },
+			fileKey: null,
+			createdAt: "2026-12-31T05:00:00Z",
+			clipCandidateIds: ["c1"],
+		},
+	],
+};
+
+const baseProps: ExportsViewProps = {
+	state: { status: "loaded", data: response },
+	format: "srt",
+	selectedIds: ["c1"],
+	notice: null,
+	isBusy: false,
+	downloadPath: (exportId) => `/api/tenants/t1/exports/${exportId}`,
+	onRetry: () => {},
+	onFormatChange: () => {},
+	onToggleCandidate: () => {},
+	onStartExport: () => {},
+	onRerun: () => {},
+};
+
+describe("ExportsView", () => {
+	it.each<{
+		name: string;
+		props: Partial<ExportsViewProps>;
+		contains: ReadonlyArray<string>;
+		absent: ReadonlyArray<string>;
+	}>([
+		{
+			name: "history: shows the completed download link and the failed job with its reason and re-run",
+			props: {},
+			contains: [
+				"書き出しを開始",
+				"Example title",
+				'checked=""',
+				'value="srt"',
+				'value="csv"',
+				"e1.srt",
+				'href="/api/tenants/t1/exports/e1"',
+				"ダウンロード",
+				"Example failure reason",
+				">再実行<",
+				"2026-12-31 04:05",
+			],
+			absent: ["書き出しはまだありません"],
+		},
+		{
+			name: "nothing selected: the start button is disabled",
+			props: { selectedIds: [] },
+			contains: ["書き出しを開始", "disabled"],
+			absent: [],
+		},
+		{
+			name: "empty: shows the empty states of the candidates and the history",
+			props: {
+				state: {
+					status: "loaded",
+					data: { adoptedCandidates: [], history: [] },
+				},
+			},
+			contains: ["採用した候補はありません", "書き出しはまだありません"],
+			absent: ["ダウンロード"],
+		},
+		{
+			name: "loading: shows the loading status",
+			props: { state: { status: "loading" } },
+			contains: ['role="status"', "読み込み中です"],
+			absent: ["ダウンロード"],
+		},
+		{
+			name: "failed: shows the error and the retry button",
+			props: { state: { status: "failed", message: "読み込めません" } },
+			contains: ['role="alert"', "読み込めません", "再読み込み"],
+			absent: ["ダウンロード"],
+		},
+	])("$name", ({ props, contains, absent }) => {
+		const markup = renderToStaticMarkup(
+			<ExportsView {...baseProps} {...props} />,
+		);
+		for (const expected of contains) {
+			expect(markup).toContain(expected);
+		}
+		for (const unexpected of absent) {
+			expect(markup).not.toContain(unexpected);
+		}
+	});
+});

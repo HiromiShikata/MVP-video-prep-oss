@@ -63,6 +63,10 @@ export const decideRouteDecision = (
 		case "tenantRoles":
 		case "tenantRoleDetail":
 		case "tenantSettings":
+		case "clipCandidates":
+		case "clipSubtitles":
+		case "clipChecks":
+		case "exports":
 		case "profile":
 			return state.status === "signedOut"
 				? { kind: "redirect", path: routePaths.login() }

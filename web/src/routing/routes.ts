@@ -15,6 +15,10 @@ export type Route =
 	| { kind: "tenantRoles"; tenantId: string }
 	| { kind: "tenantRoleDetail"; tenantId: string; roleId: string }
 	| { kind: "tenantSettings"; tenantId: string }
+	| { kind: "clipCandidates"; tenantId: string; sourceMediaId: string }
+	| { kind: "clipSubtitles"; tenantId: string; clipCandidateId: string }
+	| { kind: "clipChecks"; tenantId: string; clipCandidateId: string }
+	| { kind: "exports"; tenantId: string }
 	| { kind: "notFound" };
 
 const normalizePath = (pathname: string): string => {
@@ -59,6 +63,35 @@ export const parseRoute = (pathname: string, search: string): Route => {
 		const tenantId = decodeSegment(tenantMatch[1] ?? "");
 		if (tenantId !== null) {
 			return { kind: "tenantDashboard", tenantId };
+		}
+	}
+	const clipCandidatesMatch =
+		/^\/tenants\/([^/]+)\/source-media\/([^/]+)\/clip-candidates$/.exec(path);
+	if (clipCandidatesMatch !== null) {
+		const tenantId = decodeSegment(clipCandidatesMatch[1] ?? "");
+		const sourceMediaId = decodeSegment(clipCandidatesMatch[2] ?? "");
+		if (tenantId !== null && sourceMediaId !== null) {
+			return { kind: "clipCandidates", tenantId, sourceMediaId };
+		}
+	}
+	const clipSubtitlesMatch =
+		/^\/tenants\/([^/]+)\/clip-candidates\/([^/]+)\/(subtitles|checks)$/.exec(
+			path,
+		);
+	if (clipSubtitlesMatch !== null) {
+		const tenantId = decodeSegment(clipSubtitlesMatch[1] ?? "");
+		const clipCandidateId = decodeSegment(clipSubtitlesMatch[2] ?? "");
+		if (tenantId !== null && clipCandidateId !== null) {
+			return clipSubtitlesMatch[3] === "subtitles"
+				? { kind: "clipSubtitles", tenantId, clipCandidateId }
+				: { kind: "clipChecks", tenantId, clipCandidateId };
+		}
+	}
+	const exportsMatch = /^\/tenants\/([^/]+)\/exports$/.exec(path);
+	if (exportsMatch !== null) {
+		const tenantId = decodeSegment(exportsMatch[1] ?? "");
+		if (tenantId !== null) {
+			return { kind: "exports", tenantId };
 		}
 	}
 	const tenantSectionMatch = /^\/tenants\/([^/]+)\/(.+)$/.exec(path);
@@ -120,4 +153,10 @@ export const routePaths = {
 		`/tenants/${encodeURIComponent(tenantId)}`,
 	tenantSection: (tenantId: string, section: string): string =>
 		`/tenants/${encodeURIComponent(tenantId)}/${section}`,
+	clipCandidates: (tenantId: string, sourceMediaId: string): string =>
+		`/tenants/${encodeURIComponent(tenantId)}/source-media/${encodeURIComponent(sourceMediaId)}/clip-candidates`,
+	clipSubtitles: (tenantId: string, clipCandidateId: string): string =>
+		`/tenants/${encodeURIComponent(tenantId)}/clip-candidates/${encodeURIComponent(clipCandidateId)}/subtitles`,
+	clipChecks: (tenantId: string, clipCandidateId: string): string =>
+		`/tenants/${encodeURIComponent(tenantId)}/clip-candidates/${encodeURIComponent(clipCandidateId)}/checks`,
 };

@@ -46,6 +46,34 @@ describe("parseRoute", () => {
 			expected: { kind: "invitationAccept", token: null },
 		},
 		{
+			name: "clip candidates of a source media",
+			pathname: "/tenants/t1/source-media/m1/clip-candidates",
+			search: "",
+			expected: { kind: "clipCandidates", tenantId: "t1", sourceMediaId: "m1" },
+		},
+		{
+			name: "subtitles of a clip candidate",
+			pathname: "/tenants/t1/clip-candidates/c1/subtitles",
+			search: "",
+			expected: {
+				kind: "clipSubtitles",
+				tenantId: "t1",
+				clipCandidateId: "c1",
+			},
+		},
+		{
+			name: "checks of a clip candidate",
+			pathname: "/tenants/t1/clip-candidates/c1/checks",
+			search: "",
+			expected: { kind: "clipChecks", tenantId: "t1", clipCandidateId: "c1" },
+		},
+		{
+			name: "exports of a tenant",
+			pathname: "/tenants/t1/exports",
+			search: "",
+			expected: { kind: "exports", tenantId: "t1" },
+		},
+		{
 			name: "profile",
 			pathname: "/profile",
 			search: "",

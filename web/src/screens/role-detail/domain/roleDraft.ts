@@ -6,6 +6,7 @@ import {
 	type VisibleScope,
 } from "../../../../../src/domain/entity/permission";
 import { createRolePermission } from "../../../../../src/domain/entity/rolePermission";
+import type { Role } from "../../../../../src/domain/entity/role";
 
 /** One permission row of the role form: the operations held and the range seen. */
 export type RolePermissionDraft = {
@@ -124,6 +125,9 @@ const domainReasonMessage = (reason: string): string =>
 				? "同じ操作が重なっています。"
 				: "権限を確かめてください。";
 
+/** A custom role stands in for the role being edited; only its editability is checked here. */
+const CHECK_ROLE: Role = { id: "", tenantId: null, name: "", kind: "custom" };
+
 /**
  * Checks the name and every permission row the role will hold. A row without
  * operations grants nothing and is not checked.
@@ -141,9 +145,9 @@ export const validateRoleDraft = (
 			permissions[draft.permissionCode] = SCOPE_REQUIRED_MESSAGE;
 			continue;
 		}
-		const checked = createRolePermission({
+		const checked = createRolePermission(CHECK_ROLE, {
 			id: "",
-			roleId: "",
+			roleId: CHECK_ROLE.id,
 			permissionCode: draft.permissionCode,
 			operations: draft.operations,
 			visibleScope: draft.visibleScope,

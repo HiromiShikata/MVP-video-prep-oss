@@ -1,7 +1,11 @@
 import { useEffect, type ReactNode } from "react";
 import { PRODUCT_NAME } from "../../src/domain/product";
 import { AppShellScreen } from "./screens/app-shell";
+import { ClipCandidatesScreen } from "./screens/clip-candidates";
+import { ClipChecksScreen } from "./screens/clip-checks";
+import { ClipSubtitlesScreen } from "./screens/clip-subtitles";
 import { DashboardScreen } from "./screens/dashboard";
+import { ExportsScreen } from "./screens/exports";
 import { InvitationAcceptScreen } from "./screens/invitation-accept";
 import { LoginScreen } from "./screens/login";
 import { ProfileScreen } from "./screens/profile";
@@ -83,7 +87,11 @@ const renderSignedIn = (
 		case "tenantCreate":
 			return withShell(session, pathname, <TenantCreateScreen />);
 		case "tenantDashboard":
-			return withShell(session, pathname, <DashboardScreen />);
+			return withShell(
+				session,
+				pathname,
+				<DashboardScreen tenantId={route.tenantId} />,
+			);
 		case "tenantUsers":
 			return withShell(
 				session,
@@ -143,6 +151,39 @@ const renderSignedIn = (
 				session,
 				pathname,
 				<TenantSettingsScreen tenantId={route.tenantId} session={session} />,
+			);
+		case "clipCandidates":
+			return withShell(
+				session,
+				pathname,
+				<ClipCandidatesScreen
+					tenantId={route.tenantId}
+					sourceMediaId={route.sourceMediaId}
+				/>,
+			);
+		case "clipSubtitles":
+			return withShell(
+				session,
+				pathname,
+				<ClipSubtitlesScreen
+					tenantId={route.tenantId}
+					clipCandidateId={route.clipCandidateId}
+				/>,
+			);
+		case "clipChecks":
+			return withShell(
+				session,
+				pathname,
+				<ClipChecksScreen
+					tenantId={route.tenantId}
+					clipCandidateId={route.clipCandidateId}
+				/>,
+			);
+		case "exports":
+			return withShell(
+				session,
+				pathname,
+				<ExportsScreen tenantId={route.tenantId} />,
 			);
 		case "profile":
 			return withShell(
