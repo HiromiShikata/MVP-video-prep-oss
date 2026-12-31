@@ -4,6 +4,7 @@ import { getPlatformProxy } from "wrangler";
 import { readFileSync } from "node:fs";
 import { createContentRoutes } from "./contentRoutes";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
+import { D1StyleGuideRepository } from "../../repository/d1/D1StyleGuideRepository";
 import type { Env } from "../../../worker/env";
 import type { PermissionActor } from "../../../domain/entity/permissionDecision";
 import type { ImageReader } from "../../../domain/usecase/adapter-interface/external/ImageReader";
@@ -263,6 +264,46 @@ describe("contentRoutes", () => {
 				],
 				total: 1,
 			});
+		} finally {
+			await dispose();
+		}
+	});
+	it("fails the list when a rules read fails", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor(["create", "view", "edit"]);
+			const created = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			expect(created.status).toBe(201);
+
+			const findRulesFailure = vi
+				.spyOn(D1StyleGuideRepository.prototype, "findRules")
+				.mockRejectedValueOnce(new Error("rules repository failure"));
+			try {
+				const response = await request(
+					"/api/tenants/tenant-a/style-guides",
+					{},
+					actor(["view"]),
+					env,
+				);
+				expect(response.status).toBe(500);
+				expect(response.status).not.toBe(200);
+			} finally {
+				findRulesFailure.mockRestore();
+			}
 		} finally {
 			await dispose();
 		}
