@@ -2,10 +2,8 @@ import type { SubtitlePosition } from "../../../domain/entity/styleGuideRule";
 import { fail, succeed, type DomainResult } from "../../../domain/result";
 import type { ExternalServiceError } from "../../../domain/usecase/adapter-interface/external/ExternalServiceError";
 import type { FileStorage } from "../../../domain/usecase/adapter-interface/external/FileStorage";
-import type {
-	ImageReader,
-	VideoObservation,
-} from "../../../domain/usecase/adapter-interface/external/ImageReader";
+import type { ImageReader } from "../../../domain/usecase/adapter-interface/external/ImageReader";
+import type { ClipObservation } from "../../../domain/entity/clipCandidateCheck";
 import { IMAGE_READER_MODEL } from "./workersAiModels";
 import {
 	type AiRunner,
@@ -56,7 +54,7 @@ export class WorkersAiImageReader implements ImageReader {
 	 * It reports a service failure rather than inventing values.
 	 */
 	async readObservation(): Promise<
-		DomainResult<VideoObservation, ExternalServiceError>
+		DomainResult<ClipObservation, ExternalServiceError>
 	> {
 		return fail({ reason: "service_failed" as const });
 	}
