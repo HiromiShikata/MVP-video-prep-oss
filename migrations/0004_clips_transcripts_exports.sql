@@ -7,4 +7,3 @@ CREATE TABLE clip_subtitle_drafts (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL,
 CREATE TABLE clip_subtitle_lines (subtitle_draft_id TEXT NOT NULL, line_index INTEGER NOT NULL, id TEXT NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY (subtitle_draft_id, line_index));
 CREATE TABLE clip_candidate_checks (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, clip_candidate_id TEXT NOT NULL, style_guide_id TEXT NOT NULL, item_code TEXT NOT NULL, verdict TEXT NOT NULL);
 CREATE TABLE clip_export_jobs (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, source_media_id TEXT NOT NULL, clip_candidate_id TEXT, format TEXT NOT NULL, status_json TEXT NOT NULL, file_key TEXT);
-CREATE TABLE clip_export_job_candidates (tenant_id TEXT NOT NULL, export_job_id TEXT NOT NULL, clip_candidate_id TEXT NOT NULL, PRIMARY KEY (tenant_id, export_job_id, clip_candidate_id));

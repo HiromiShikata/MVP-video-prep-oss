@@ -132,8 +132,14 @@ describe("export clip file use cases", () => {
 			request: { format: "srt", clipCandidateId: "candidate-a" },
 		});
 		expect(first.ok && first.value.status.kind).toBe("failed");
+		if (!first.ok) {
+			throw new Error("Expected the first export run to produce a failed job");
+		}
+		if (first.value.status.kind !== "failed") {
+			throw new Error("Expected the first export run to produce a failed job");
+		}
 		const retried = dependencies();
-		retried.jobs.set("job-retry", first.ok ? first.value : undefined);
+		retried.jobs.set("job-retry", first.value);
 		const result = await runExport(retried.deps, {
 			actor,
 			tenantId: "tenant-a",
