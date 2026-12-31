@@ -7,11 +7,6 @@ export class D1UserOrganizationImportRepository
 	async registerBatch(
 		input: Parameters<UserOrganizationImportRepository["registerBatch"]>[0],
 	): Promise<void> {
-		const kind =
-			input.organizations.length > 0 ||
-			(input.users.length === 0 && input.tenantUsers.length === 0)
-				? "organizations"
-				: "users";
 		const statements = [
 			this.db
 				.prepare(
@@ -20,7 +15,7 @@ export class D1UserOrganizationImportRepository
 				.bind(
 					input.record.id,
 					input.record.tenantId,
-					kind,
+					input.kind,
 					input.record.fileKey,
 					input.record.status,
 					input.record.importedAt,
@@ -46,19 +41,22 @@ export class D1UserOrganizationImportRepository
 						row.accountKind,
 					),
 			),
-			...input.tenantUsers.map((row) =>
+			...input.invitations.map((row) =>
 				this.db
 					.prepare(
-						"INSERT INTO tenant_users (id, tenant_id, user_id, status) VALUES (?, ?, ?, ?)",
+						"INSERT INTO invitations (id, tenant_id, email, token_hash, expires_at, cancelled_at, used_at, role_id, organization_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 					)
-					.bind(row.id, row.tenantId, row.userId, row.status),
-			),
-			...input.tenantUserOrganizations.map((row) =>
-				this.db
-					.prepare(
-						"INSERT INTO tenant_user_organizations (id, tenant_id, tenant_user_id, organization_id) VALUES (?, ?, ?, ?)",
-					)
-					.bind(row.id, row.tenantId, row.tenantUserId, row.organizationId),
+					.bind(
+						row.invitation.id,
+						row.invitation.tenantId,
+						row.invitation.email,
+						row.invitation.tokenHash,
+						row.invitation.expiresAt,
+						row.invitation.cancelledAt,
+						row.invitation.usedAt,
+						row.assignment.roleId,
+						JSON.stringify(row.assignment.organizationIds),
+					),
 			),
 		];
 		await this.db.batch(statements);

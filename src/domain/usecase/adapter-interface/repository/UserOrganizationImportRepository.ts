@@ -1,6 +1,5 @@
 import type { Organization } from "../../../entity/organization";
-import type { TenantUser } from "../../../entity/tenantUser";
-import type { TenantUserOrganization } from "../../../entity/tenantUserOrganization";
+import type { InvitationRecord } from "./InvitationRepository";
 import type { User } from "../../../entity/user";
 import type { UserOrganizationImport } from "../../../entity/userOrganizationImport";
 
@@ -9,7 +8,7 @@ export interface UserOrganizationImportRepository {
 		record: UserOrganizationImport;
 		organizations: readonly Organization[];
 		users: readonly User[];
-		tenantUsers: readonly TenantUser[];
-		tenantUserOrganizations: readonly TenantUserOrganization[];
+		kind: "users" | "organizations";
+		invitations: readonly InvitationRecord[];
 	}): Promise<void>;
 }

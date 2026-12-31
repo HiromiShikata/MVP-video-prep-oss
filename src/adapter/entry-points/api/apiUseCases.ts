@@ -38,6 +38,8 @@ import { RoleDeleteUseCase } from "../../../domain/usecase/roleDeleteUseCase";
 import { UserListUseCase } from "../../../domain/usecase/userListUseCase";
 import { UserUpdateUseCase } from "../../../domain/usecase/userUpdateUseCase";
 import { UserImportCreateUseCase } from "../../../domain/usecase/userImportCreateUseCase";
+import { D1InvitationAcceptanceRepository } from "../../repository/d1/D1InvitationAcceptanceRepository";
+import { InvitationCancelUseCase } from "../../../domain/usecase/invitationCancelUseCase";
 
 export const buildApiUseCases = (db: D1Database) => {
 	const clock = new JavaScriptDateClock();
@@ -51,6 +53,9 @@ export const buildApiUseCases = (db: D1Database) => {
 	const organizationRepository = new D1OrganizationRepository(db);
 	const roleRepository = new D1RoleRepository(db);
 	const invitationRepository = new D1InvitationRepository(db);
+	const invitationAcceptanceRepository = new D1InvitationAcceptanceRepository(
+		db,
+	);
 	const sessionRepository = new D1SessionRepository(db);
 	const permissionGrantRepository = new D1PermissionGrantRepository(db);
 	const tenantUserRoleRepository = new D1TenantUserRoleRepository(db);
@@ -82,6 +87,7 @@ export const buildApiUseCases = (db: D1Database) => {
 		profilePasswordUpdate: ProfilePasswordUpdateUseCase({
 			userRepository,
 			passwordHasher,
+			sessionRepository,
 		}),
 		permissionActorGet: PermissionActorGetUseCase({
 			tenantRepository,
@@ -119,11 +125,10 @@ export const buildApiUseCases = (db: D1Database) => {
 		}),
 		invitationAcceptanceCreate: InvitationAcceptanceCreateUseCase({
 			invitationRepository,
+			invitationAcceptanceRepository,
 			tenantRepository,
 			userRepository,
 			tenantUserRepository,
-			tenantUserRoleRepository,
-			tenantUserOrganizationRepository,
 			roleRepository,
 			organizationRepository,
 			sessionRepository,
@@ -133,6 +138,7 @@ export const buildApiUseCases = (db: D1Database) => {
 			idGenerator,
 			clock,
 		}),
+		invitationCancel: InvitationCancelUseCase({ invitationRepository, clock }),
 		organizationList: OrganizationListUseCase({ organizationRepository }),
 		organizationCreate: OrganizationCreateUseCase({
 			organizationRepository,
@@ -167,10 +173,11 @@ export const buildApiUseCases = (db: D1Database) => {
 			tenantUserRepository,
 			userRepository,
 			organizationRepository,
-			tenantUserOrganizationRepository,
 			userOrganizationImportRepository,
+			roleRepository,
 			idGenerator,
 			tokenHasher,
+			tokenGenerator,
 			clock,
 		}),
 	};
