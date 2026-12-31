@@ -83,6 +83,8 @@ const statusOf = (reason: ClipUseCaseError["reason"]): ContentfulStatusCode => {
 		case "not_processable":
 		case "candidate_not_adopted":
 		case "already_in_status":
+		case "already_running":
+		case "candidates_exist":
 			return 409;
 		case "service_failed":
 		case "limit_reached":
