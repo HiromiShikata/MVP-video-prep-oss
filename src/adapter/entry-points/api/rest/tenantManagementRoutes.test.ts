@@ -268,7 +268,7 @@ describe("tenant management routes", () => {
 				body: {
 					kind: "users",
 					roleId: ownerRole?.id,
-					csv: "email,name,displayLanguage,organizationName\nuser-b@example.com,User B,en,Org A\nuser-c@example.com,User C,en,Org A\n",
+					csv: "email,name,organizationName\nuser-b@example.com,User B,Org A\nuser-c@example.com,User C,Org A\n",
 				},
 			},
 		);

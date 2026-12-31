@@ -39,12 +39,6 @@ export const userImportHeader = ["email", "name", "organizationName"] as const;
 
 const maxNameLength = 100;
 const emailPattern = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
-const legacyUserImportHeader = [
-	"email",
-	"name",
-	"displayLanguage",
-	"organizationName",
-] as const;
 
 const sameHeader = (
 	cells: readonly string[],
@@ -118,12 +112,9 @@ export const validateUserImportCsv = (
 ): DomainResult<readonly UserImportRow[], ImportValidationError> => {
 	const records = parseCsv(text);
 	const [headerRecord, ...body] = records;
-	const legacyHeader =
-		headerRecord !== undefined &&
-		sameHeader(headerRecord.cells, legacyUserImportHeader);
 	if (
 		headerRecord === undefined ||
-		(!sameHeader(headerRecord.cells, userImportHeader) && !legacyHeader)
+		!sameHeader(headerRecord.cells, userImportHeader)
 	) {
 		return fail({
 			rowErrors: [
@@ -138,18 +129,15 @@ export const validateUserImportCsv = (
 	const errors: ImportRowError[] = [];
 	const emails = new Set<string>();
 	for (const record of body) {
-		if (record.cells.length !== (legacyHeader ? 4 : userImportHeader.length)) {
+		if (record.cells.length !== userImportHeader.length) {
 			errors.push({
 				rowNumber: record.rowNumber,
 				reason: "column_count_mismatch",
 			});
 			continue;
 		}
-		const [rawEmail = "", rawName = "", rawOrganization = ""] = legacyHeader
-			? [record.cells[0], record.cells[1], record.cells[3]].map((cell) =>
-					(cell ?? "").trim(),
-				)
-			: record.cells.map((cell) => cell.trim());
+		const [rawEmail = "", rawName = "", rawOrganization = ""] =
+			record.cells.map((cell) => cell.trim());
 		const email = rawEmail.toLowerCase();
 		const nameError = validateName(rawName);
 		if (!emailPattern.test(email)) {
