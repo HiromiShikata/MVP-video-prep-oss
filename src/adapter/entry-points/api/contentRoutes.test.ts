@@ -258,6 +258,50 @@ describe("contentRoutes", () => {
 			await dispose();
 		}
 	});
+	it("returns 500 and stores nothing when tenant lookup fails", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			// Dropping the real local D1 tenants table makes the repository lookup throw.
+			await env.DB.prepare("DROP TABLE tenants").run();
+			const response = await request(
+				"/api/tenants/tenant-a/source-media",
+				{
+					method: "POST",
+					body: JSON.stringify({
+						name: "Example Recording",
+						durationSeconds: 10,
+						rightsConfirmed: true,
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				actor(["register"]),
+				env,
+			);
+
+			expect(response.status).toBe(500);
+			const responseBody = await response.text();
+			expect(responseBody).not.toContain("sourceMediaRetentionDays");
+			expect(responseBody).not.toContain('"30"');
+			expect(
+				(
+					await env.DB.prepare(
+						"SELECT COUNT(*) AS count FROM source_media",
+					).first<{ count: number }>()
+				)?.count,
+			).toBe(0);
+			expect(
+				(await env.MEDIA.list({ prefix: "tenants/tenant-a/source-media/" }))
+					.objects,
+			).toHaveLength(0);
+		} finally {
+			await dispose();
+		}
+	});
 	it("covers reference video multipart playback, ranges, and own scope", async () => {
 		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
