@@ -1,4 +1,4 @@
-import { Film, Plus, Trash2 } from "lucide-react";
+import { Play, Plus, Trash2 } from "lucide-react";
 import type { ResourceState } from "../../../../api/resourceState";
 import { Button } from "../../../../components/ui/Button";
 import {
@@ -10,7 +10,12 @@ import {
 	ErrorState,
 	LoadingState,
 } from "../../../../components/ui/StateViews";
-import { formatClipTime } from "../../../../format/timecode";
+import type {
+	PlaybackRequest,
+	SubtitleCue,
+} from "../../../../components/media/playback";
+import { SourceVideoPlayer } from "../../../../components/media/SourceVideoPlayer";
+import type { SubtitlePosition } from "../../../../../../src/domain/entity/styleGuideRule";
 import type { ClipSubtitlesResponse } from "../../domain/api";
 import type {
 	EditableSubtitleLine,
@@ -35,6 +40,14 @@ export type SubtitleEditorViewProps = {
 	) => void;
 	onAddLine: () => void;
 	onRemoveLine: (index: number) => void;
+	/** The registered video, played over the candidate's range. */
+	sourceMediaUrl: string;
+	playback: PlaybackRequest | null;
+	/** The saved lines on the video's timeline, shown over the picture. */
+	cues: ReadonlyArray<SubtitleCue>;
+	subtitlePosition: SubtitlePosition;
+	/** Plays the range from the start of the line at this index. */
+	onPlayLine: (index: number) => void;
 };
 
 const inputClassName =
@@ -53,6 +66,11 @@ export function SubtitleEditorView({
 	onLineChange,
 	onAddLine,
 	onRemoveLine,
+	sourceMediaUrl,
+	playback,
+	cues,
+	subtitlePosition,
+	onPlayLine,
 }: SubtitleEditorViewProps) {
 	if (state.status === "loading") {
 		return (
@@ -71,9 +89,6 @@ export function SubtitleEditorView({
 		);
 	}
 	const hasDraft = state.data.draft !== null;
-	const { clipCandidate } = state.data;
-	const clipDurationSeconds =
-		clipCandidate.endSeconds - clipCandidate.startSeconds;
 	return (
 		<div className="flex flex-col gap-6 pb-24 md:pb-0">
 			<PageHeader
@@ -95,16 +110,13 @@ export function SubtitleEditorView({
 			)}
 			<div className="grid gap-6 md:grid-cols-2">
 				<div className="sticky top-0 z-10 flex flex-col gap-3 bg-background md:static">
-					<div className="flex aspect-video items-center justify-center rounded-lg border border-border bg-muted">
-						<Film
-							aria-hidden="true"
-							size={48}
-							className="text-muted-foreground"
-						/>
-					</div>
-					<p className="text-base tabular-nums text-muted-foreground">
-						00:00:00 / {formatClipTime(clipDurationSeconds)}
-					</p>
+					<SourceVideoPlayer
+						src={sourceMediaUrl}
+						label="字幕の元の動画"
+						playback={playback}
+						cues={cues}
+						subtitlePosition={subtitlePosition}
+					/>
 				</div>
 				{hasDraft ? (
 					<ol className="flex flex-col gap-3">
@@ -138,6 +150,14 @@ export function SubtitleEditorView({
 											onLineChange(index, "endText", event.target.value)
 										}
 									/>
+									<Button
+										variant="secondary"
+										disabled={isBusy}
+										onClick={() => onPlayLine(index)}
+									>
+										<Play aria-hidden="true" size={16} />
+										再生
+									</Button>
 									<Button
 										variant="secondary"
 										aria-label={`${index + 1}行目を削除`}

@@ -210,8 +210,14 @@ test("profile: saving shows a status message", async ({ page }, testInfo) => {
 test("navigation: a member sees only the sections the permissions allow", async ({
 	page,
 }, testInfo) => {
+	const sessionWithoutMedia = {
+		...memberSession,
+		grantedPermissions: memberSession.grantedPermissions.filter(
+			(granted) => granted.permissionCode !== "media",
+		),
+	};
 	await mockApi(page, {
-		"GET /api/session": (route) => respondJson(route, 200, memberSession),
+		"GET /api/session": (route) => respondJson(route, 200, sessionWithoutMedia),
 	});
 	await page.goto("/tenants/tenant-1");
 	if (testInfo.project.name === "mobile") {

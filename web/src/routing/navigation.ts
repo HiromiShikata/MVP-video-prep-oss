@@ -84,11 +84,14 @@ const isCurrentPath = (
 
 /**
  * Lists the navigation items the signed-in user may open. An item appears only
- * when the user holds the view permission of the section it leads to.
+ * when the user holds the view permission of the section it leads to. The
+ * section items follow the tenant in the URL, and only when the session holds
+ * that tenant (a SuperAdmin may open any tenant).
  */
 export const buildNavigationItems = (
 	session: SessionState,
 	currentPath: string,
+	routeTenantId: string | null = session.tenant?.id ?? null,
 ): ReadonlyArray<AppShellNavigationItem> => {
 	const items: AppShellNavigationItem[] = [];
 	if (superAdminDefinition.isVisible(session)) {
@@ -100,8 +103,11 @@ export const buildNavigationItems = (
 			isCurrent: currentPath === href,
 		});
 	}
-	if (session.tenant !== null) {
-		const tenantId = session.tenant.id;
+	const isSectionTenant =
+		routeTenantId !== null &&
+		(isSuperAdmin(session) || session.tenant?.id === routeTenantId);
+	if (routeTenantId !== null && isSectionTenant) {
+		const tenantId = routeTenantId;
 		for (const definition of tenantSectionDefinitions) {
 			if (!definition.isVisible(session)) {
 				continue;

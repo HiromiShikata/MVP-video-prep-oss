@@ -80,8 +80,18 @@ const meta = {
 			},
 			{ label: "基準との照合" },
 		],
-		styleGuidePath: (styleGuideId: string) =>
-			`/tenants/t1/style-guides/${styleGuideId}`,
+		sourceMediaUrl: "/api/tenants/t1/source-media/m1/content",
+		playback: null,
+		correctionTarget: (itemCode) =>
+			itemCode === "duration"
+				? {
+						label: "時間の範囲を直す",
+						href: "/tenants/t1/source-media/m1/clip-candidates",
+					}
+				: {
+						label: "字幕を直す",
+						href: "/tenants/t1/clip-candidates/c1/subtitles",
+					},
 		onRetry: () => {},
 		onRunChecks: () => {},
 		onFilterChange: () => {},

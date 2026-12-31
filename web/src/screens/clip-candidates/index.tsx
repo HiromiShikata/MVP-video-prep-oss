@@ -1,4 +1,7 @@
 import { useState } from "react";
+import type { ClipCandidate } from "../../../../src/domain/entity/clipCandidate";
+import type { PlaybackRequest } from "../../components/media/playback";
+import { sourceMediaContentPath } from "../../api/sourceMediaContent";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import { routePaths } from "../../routing/routes";
 import type { ClipCandidateStatus } from "../../../../src/domain/entity/clipCandidate";
@@ -25,6 +28,7 @@ export function ClipCandidatesScreen({
 	const [tab, setTab] = useState<ClipCandidateStatus>("proposed");
 	const [notice, setNotice] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
+	const [playback, setPlayback] = useState<PlaybackRequest | null>(null);
 
 	/** Sends one change, then reloads the list so it shows the saved state. */
 	const runChange = (change: () => Promise<unknown>, failure: string) => {
@@ -87,6 +91,14 @@ export function ClipCandidatesScreen({
 				)
 			}
 			onReviseRange={reviseRange}
+			sourceMediaUrl={sourceMediaContentPath(tenantId, sourceMediaId)}
+			playback={playback}
+			onPlayCandidate={(candidate: ClipCandidate) =>
+				setPlayback({
+					startSeconds: candidate.startSeconds,
+					endSeconds: candidate.endSeconds,
+				})
+			}
 		/>
 	);
 }

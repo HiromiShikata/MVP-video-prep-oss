@@ -65,6 +65,11 @@ const meta = {
 		onLineChange: () => {},
 		onAddLine: () => {},
 		onRemoveLine: () => {},
+		sourceMediaUrl: "/api/tenants/t1/source-media/m1/content",
+		playback: null,
+		cues: [],
+		subtitlePosition: "bottom",
+		onPlayLine: () => {},
 	},
 } satisfies Meta<typeof SubtitleEditorView>;
 

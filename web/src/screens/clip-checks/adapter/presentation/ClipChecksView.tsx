@@ -1,11 +1,5 @@
 import type { ReactNode } from "react";
-import {
-	CheckCircle2,
-	CircleAlert,
-	Clock,
-	Film,
-	ListChecks,
-} from "lucide-react";
+import { CheckCircle2, CircleAlert, Clock, ListChecks } from "lucide-react";
 import type { ResourceState } from "../../../../api/resourceState";
 import { Button } from "../../../../components/ui/Button";
 import {
@@ -22,7 +16,9 @@ import {
 	LoadingState,
 } from "../../../../components/ui/StateViews";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
-import { formatClipTime } from "../../../../format/timecode";
+import { SourceVideoPlayer } from "../../../../components/media/SourceVideoPlayer";
+import type { PlaybackRequest } from "../../../../components/media/playback";
+import type { StyleRuleValue } from "../../../../../../src/domain/entity/styleGuideRule";
 import type { ClipChecksResponse, ClipCheckRow } from "../../domain/api";
 import {
 	type CheckCounts,
@@ -36,14 +32,20 @@ import {
 	filterChecks,
 } from "../../domain/clipCheckRow";
 
+/** Where a `fix` verdict is corrected: the candidate time range or its subtitles. */
+export type CorrectionTarget = { label: string; href: string };
+
 export type ClipChecksViewProps = {
 	state: ResourceState<ClipChecksResponse>;
 	filter: CheckFilter;
 	notice: string | null;
 	isBusy: boolean;
 	breadcrumbs: ReadonlyArray<Breadcrumb>;
-	/** The path of one style guide, where a `fix` verdict is corrected. */
-	styleGuidePath: (styleGuideId: string) => string;
+	/** The registered video, played over the candidate's range. */
+	sourceMediaUrl: string;
+	playback: PlaybackRequest | null;
+	/** The screen that corrects a `fix` verdict for one criterion. */
+	correctionTarget: (itemCode: StyleRuleValue["itemCode"]) => CorrectionTarget;
 	onRetry: () => void;
 	onRunChecks: () => void;
 	onFilterChange: (filter: CheckFilter) => void;
@@ -92,14 +94,22 @@ function FilterCards({
 	);
 }
 
+function CorrectionLink({ target }: { target: CorrectionTarget }) {
+	return (
+		<a href={target.href} className="font-bold text-primary underline">
+			{target.label}
+		</a>
+	);
+}
+
 function ChecksTable({
 	rows,
 	filter,
-	styleGuidePath,
+	correctionTarget,
 }: {
 	rows: ReadonlyArray<ClipCheckRow>;
 	filter: CheckFilter;
-	styleGuidePath: (styleGuideId: string) => string;
+	correctionTarget: (itemCode: StyleRuleValue["itemCode"]) => CorrectionTarget;
 }) {
 	const columns: ReadonlyArray<DataTableColumn<ClipCheckRow>> = [
 		{
@@ -133,12 +143,7 @@ function ChecksTable({
 			align: "end",
 			render: (row) =>
 				row.check.verdict === "fix" ? (
-					<a
-						href={styleGuidePath(row.check.styleGuideId)}
-						className="font-bold text-primary underline"
-					>
-						制作基準
-					</a>
+					<CorrectionLink target={correctionTarget(row.check.itemCode)} />
 				) : (
 					"—"
 				),
@@ -174,7 +179,9 @@ export function ClipChecksView({
 	notice,
 	isBusy,
 	breadcrumbs,
-	styleGuidePath,
+	correctionTarget,
+	sourceMediaUrl,
+	playback,
 	onRetry,
 	onRunChecks,
 	onFilterChange,
@@ -202,9 +209,7 @@ export function ClipChecksView({
 			</div>
 		);
 	}
-	const { clipCandidate, items } = state.data;
-	const clipDurationSeconds =
-		clipCandidate.endSeconds - clipCandidate.startSeconds;
+	const { items } = state.data;
 	return (
 		<div className="flex flex-col gap-6 pb-24 md:pb-0">
 			{header(
@@ -222,16 +227,11 @@ export function ClipChecksView({
 			)}
 			<div className="grid gap-6 md:grid-cols-2">
 				<div className="sticky top-0 z-10 flex flex-col gap-3 bg-background md:static">
-					<div className="flex aspect-video items-center justify-center rounded-lg border border-border bg-muted">
-						<Film
-							aria-hidden="true"
-							size={48}
-							className="text-muted-foreground"
-						/>
-					</div>
-					<p className="text-base tabular-nums text-muted-foreground">
-						00:00:00 / {formatClipTime(clipDurationSeconds)}
-					</p>
+					<SourceVideoPlayer
+						src={sourceMediaUrl}
+						label="切り抜き候補の元の動画"
+						playback={playback}
+					/>
 				</div>
 				<FilterCards
 					counts={countChecks(items)}
@@ -242,7 +242,7 @@ export function ClipChecksView({
 			<ChecksTable
 				rows={filterChecks(items, filter)}
 				filter={filter}
-				styleGuidePath={styleGuidePath}
+				correctionTarget={correctionTarget}
 			/>
 		</div>
 	);

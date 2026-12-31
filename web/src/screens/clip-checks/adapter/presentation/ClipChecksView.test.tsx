@@ -54,7 +54,18 @@ const baseProps: ClipChecksViewProps = {
 	notice: null,
 	isBusy: false,
 	breadcrumbs: [{ label: "基準との照合" }],
-	styleGuidePath: (styleGuideId) => `/tenants/t1/style-guides/${styleGuideId}`,
+	sourceMediaUrl: "/api/tenants/t1/source-media/m1/content",
+	playback: null,
+	correctionTarget: (itemCode) =>
+		itemCode === "duration"
+			? {
+					label: "時間の範囲を直す",
+					href: "/tenants/t1/source-media/m1/clip-candidates",
+				}
+			: {
+					label: "字幕を直す",
+					href: "/tenants/t1/clip-candidates/c1/subtitles",
+				},
 	onRetry: () => {},
 	onRunChecks: () => {},
 	onFilterChange: () => {},
@@ -79,7 +90,8 @@ describe("ClipChecksView", () => {
 				"下",
 				"合う",
 				"直す",
-				'href="/tenants/t1/style-guides/g1"',
+				'href="/tenants/t1/clip-candidates/c1/subtitles"',
+				"字幕を直す",
 				'aria-pressed="true"',
 			],
 			absent: ["照合の結果はまだありません"],

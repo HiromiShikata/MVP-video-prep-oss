@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Check, Film, X } from "lucide-react";
+import { Check, Play, X } from "lucide-react";
 import type { ResourceState } from "../../../../api/resourceState";
 import { Button } from "../../../../components/ui/Button";
 import { Card } from "../../../../components/ui/Card";
@@ -14,6 +14,8 @@ import {
 	LoadingState,
 } from "../../../../components/ui/StateViews";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import { SourceVideoPlayer } from "../../../../components/media/SourceVideoPlayer";
+import type { PlaybackRequest } from "../../../../components/media/playback";
 import { Tabs } from "../../../../components/ui/Tabs";
 import { formatClipTime } from "../../../../format/timecode";
 import type {
@@ -49,6 +51,11 @@ export type ClipCandidatesViewProps = {
 	onCreateCandidates: () => void;
 	onDecide: (clipCandidateId: string, decision: "adopt" | "exclude") => void;
 	onReviseRange: (clipCandidateId: string, text: ClipRangeText) => void;
+	/** The registered video, played in the player above the candidates. */
+	sourceMediaUrl: string;
+	/** The range the player shows; a new object seeks it. */
+	playback: PlaybackRequest | null;
+	onPlayCandidate: (candidate: ClipCandidate) => void;
 };
 
 const emptyTitle: Record<ClipCandidateStatus, string> = {
@@ -99,12 +106,14 @@ function ClipCandidatesTable({
 	isBusy,
 	onDecide,
 	onReviseRange,
+	onPlayCandidate,
 }: {
 	candidates: ReadonlyArray<ClipCandidate>;
 	tab: ClipCandidateStatus;
 	isBusy: boolean;
 	onDecide: ClipCandidatesViewProps["onDecide"];
 	onReviseRange: ClipCandidatesViewProps["onReviseRange"];
+	onPlayCandidate: ClipCandidatesViewProps["onPlayCandidate"];
 }) {
 	const columns: ReadonlyArray<DataTableColumn<ClipCandidate>> = [
 		{
@@ -146,6 +155,14 @@ function ClipCandidatesTable({
 			align: "end",
 			render: (candidate) => (
 				<div className="flex justify-end gap-2">
+					<Button
+						variant="secondary"
+						disabled={isBusy}
+						onClick={() => onPlayCandidate(candidate)}
+					>
+						<Play aria-hidden="true" size={16} />
+						再生
+					</Button>
 					{clipCandidateDecisions(candidate.status).map((decision) =>
 						decision === "adopt" ? (
 							<Button
@@ -198,6 +215,9 @@ export function ClipCandidatesView({
 	onCreateCandidates,
 	onDecide,
 	onReviseRange,
+	sourceMediaUrl,
+	playback,
+	onPlayCandidate,
 }: ClipCandidatesViewProps) {
 	const header = (action?: ReactNode) => (
 		<PageHeader
@@ -225,7 +245,7 @@ export function ClipCandidatesView({
 			</div>
 		);
 	}
-	const { sourceMedia, items } = state.data;
+	const { items } = state.data;
 	return (
 		<div className="flex flex-col gap-6 pb-24 md:pb-0">
 			{header(
@@ -242,18 +262,11 @@ export function ClipCandidatesView({
 				</p>
 			)}
 			<div className="grid gap-6 md:grid-cols-2">
-				<div className="flex flex-col gap-3">
-					<div className="flex aspect-video items-center justify-center rounded-lg border border-border bg-muted">
-						<Film
-							aria-hidden="true"
-							size={48}
-							className="text-muted-foreground"
-						/>
-					</div>
-					<p className="text-base tabular-nums text-muted-foreground">
-						00:00:00 / {formatClipTime(sourceMedia.durationSeconds)}
-					</p>
-				</div>
+				<SourceVideoPlayer
+					src={sourceMediaUrl}
+					label="元の動画"
+					playback={playback}
+				/>
 				<Card title="文字起こし">
 					<TranscriptPanel transcript={transcript} />
 				</Card>
@@ -270,6 +283,7 @@ export function ClipCandidatesView({
 				isBusy={isBusy}
 				onDecide={onDecide}
 				onReviseRange={onReviseRange}
+				onPlayCandidate={onPlayCandidate}
 			/>
 		</div>
 	);

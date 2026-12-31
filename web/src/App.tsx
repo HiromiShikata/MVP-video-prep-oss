@@ -59,6 +59,12 @@ const handleLinkClick = (event: globalThis.MouseEvent) => {
 	}
 };
 
+/** The tenant named in the URL, or null for a page outside any tenant. */
+const tenantIdOfPath = (pathname: string): string | null => {
+	const route = parseRoute(pathname, "");
+	return "tenantId" in route ? route.tenantId : null;
+};
+
 const withShell = (
 	session: SessionState,
 	pathname: string,
@@ -66,7 +72,11 @@ const withShell = (
 ): ReactNode => (
 	<AppShellScreen
 		productName={PRODUCT_NAME}
-		navigationItems={buildNavigationItems(session, pathname)}
+		navigationItems={buildNavigationItems(
+			session,
+			pathname,
+			tenantIdOfPath(pathname),
+		)}
 		userName={session.user.name}
 		userMenuItems={userMenuItems}
 	>

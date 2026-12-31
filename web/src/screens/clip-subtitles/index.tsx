@@ -1,4 +1,12 @@
 import { useState } from "react";
+import { parseSubtitleMilliseconds } from "../../format/timecode";
+import type {
+	PlaybackRequest,
+	SubtitleCue,
+} from "../../components/media/playback";
+import { sourceMediaContentPath } from "../../api/sourceMediaContent";
+import type { SubtitlePosition } from "../../../../src/domain/entity/styleGuideRule";
+import { useClipChecks } from "../clip-checks/adapter/repository/useClipChecks";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import { routePaths } from "../../routing/routes";
 import { SubtitleEditorView } from "./adapter/presentation/SubtitleEditorView";
@@ -7,6 +15,10 @@ import {
 	useClipSubtitles,
 } from "./adapter/repository/useClipSubtitles";
 import type { ClipSubtitlesResponse } from "./domain/api";
+import {
+	DEFAULT_SUBTITLE_POSITION,
+	subtitlePositionOf,
+} from "./domain/subtitlePosition";
 import {
 	addSubtitleLine,
 	type EditableSubtitleLine,
@@ -25,14 +37,24 @@ export type ClipSubtitlesScreenProps = {
 type WorkspaceProps = {
 	tenantId: string;
 	data: ClipSubtitlesResponse;
+	subtitlePosition: SubtitlePosition;
 	reload: () => void;
 	changes: ReturnType<typeof useClipSubtitleChanges>;
 };
+
+/** The saved lines on the source video's timeline: the clip starts at its candidate's start. */
+const cuesOf = (data: ClipSubtitlesResponse): ReadonlyArray<SubtitleCue> =>
+	data.lines.map((line) => ({
+		startSeconds: data.clipCandidate.startSeconds + line.startMs / 1000,
+		endSeconds: data.clipCandidate.startSeconds + line.endMs / 1000,
+		text: line.text,
+	}));
 
 /** Holds the lines being edited. It is mounted only once the subtitles are loaded. */
 function SubtitleWorkspace({
 	tenantId,
 	data,
+	subtitlePosition,
 	reload,
 	changes,
 }: WorkspaceProps) {
@@ -44,6 +66,23 @@ function SubtitleWorkspace({
 	>({});
 	const [notice, setNotice] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
+	const [playback, setPlayback] = useState<PlaybackRequest | null>(null);
+
+	/** Plays the range from the line's start to the end of the clip. */
+	const playLine = (index: number) => {
+		const line = lines[index];
+		const startMs =
+			line === undefined ? null : parseSubtitleMilliseconds(line.startText);
+		if (startMs === null) {
+			setNotice("再生する行の開始時刻を 00:00:00,000 の形で入力してください。");
+			return;
+		}
+		setNotice(null);
+		setPlayback({
+			startSeconds: data.clipCandidate.startSeconds + startMs / 1000,
+			endSeconds: data.clipCandidate.endSeconds,
+		});
+	};
 
 	/** Sends one change, then reloads so the view shows the saved state. */
 	const runChange = (change: () => Promise<unknown>, failure: string) => {
@@ -109,6 +148,14 @@ function SubtitleWorkspace({
 				setLines(removeSubtitleLine(lines, index));
 				setLineErrors({});
 			}}
+			sourceMediaUrl={sourceMediaContentPath(
+				tenantId,
+				data.clipCandidate.sourceMediaId,
+			)}
+			playback={playback}
+			cues={cuesOf(data)}
+			subtitlePosition={subtitlePosition}
+			onPlayLine={playLine}
 		/>
 	);
 }
@@ -119,6 +166,11 @@ export function ClipSubtitlesScreen({
 }: ClipSubtitlesScreenProps) {
 	const subtitles = useClipSubtitles(tenantId, clipCandidateId);
 	const changes = useClipSubtitleChanges(tenantId, clipCandidateId);
+	const checks = useClipChecks(tenantId, clipCandidateId);
+	const subtitlePosition =
+		checks.state.status === "loaded"
+			? subtitlePositionOf(checks.state.data.items.map((row) => row.rule))
+			: DEFAULT_SUBTITLE_POSITION;
 	if (subtitles.state.status !== "loaded") {
 		return (
 			<SubtitleEditorView
@@ -140,6 +192,11 @@ export function ClipSubtitlesScreen({
 				onLineChange={() => undefined}
 				onAddLine={() => undefined}
 				onRemoveLine={() => undefined}
+				sourceMediaUrl=""
+				playback={null}
+				cues={[]}
+				subtitlePosition={DEFAULT_SUBTITLE_POSITION}
+				onPlayLine={() => undefined}
 			/>
 		);
 	}
@@ -147,6 +204,7 @@ export function ClipSubtitlesScreen({
 		<SubtitleWorkspace
 			tenantId={tenantId}
 			data={subtitles.state.data}
+			subtitlePosition={subtitlePosition}
 			reload={subtitles.reload}
 			changes={changes}
 		/>

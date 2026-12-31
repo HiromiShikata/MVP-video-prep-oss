@@ -26,6 +26,7 @@ export const memberSession = {
 			permissionCode: "style_guide",
 			operations: ["view", "create", "edit", "delete"],
 		},
+		{ permissionCode: "media", operations: ["view", "create"] },
 		{ permissionCode: "export", operations: ["view", "execute"] },
 	],
 };

@@ -44,6 +44,11 @@ const baseProps: SubtitleEditorViewProps = {
 	onLineChange: () => {},
 	onAddLine: () => {},
 	onRemoveLine: () => {},
+	sourceMediaUrl: "/api/tenants/t1/source-media/m1/content",
+	playback: null,
+	cues: [],
+	subtitlePosition: "bottom",
+	onPlayLine: () => {},
 };
 
 describe("SubtitleEditorView", () => {
@@ -63,7 +68,7 @@ describe("SubtitleEditorView", () => {
 				'value="Example line"',
 				">保存<",
 				"行を追加",
-				"00:01:00",
+				'aria-label="字幕の元の動画"',
 			],
 			absent: ["字幕がありません", "下書きを作成", 'role="alert"'],
 		},

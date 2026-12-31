@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { PlaybackRequest } from "../../components/media/playback";
+import { sourceMediaContentPath } from "../../api/sourceMediaContent";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import { routePaths } from "../../routing/routes";
 import { ClipChecksView } from "./adapter/presentation/ClipChecksView";
@@ -40,6 +42,19 @@ export function ClipChecksScreen({
 		);
 	};
 
+	const clipCandidate =
+		checks.state.status === "loaded" ? checks.state.data.clipCandidate : null;
+	const playback = useMemo<PlaybackRequest | null>(
+		() =>
+			clipCandidate === null
+				? null
+				: {
+						startSeconds: clipCandidate.startSeconds,
+						endSeconds: clipCandidate.endSeconds,
+					},
+		[clipCandidate],
+	);
+
 	const sourceMediaPath =
 		checks.state.status === "loaded"
 			? routePaths.clipCandidates(
@@ -62,12 +77,28 @@ export function ClipChecksScreen({
 				{ label: "切り抜き候補", href: sourceMediaPath },
 				{ label: "基準との照合" },
 			]}
-			styleGuidePath={(styleGuideId) =>
-				routePaths.tenantSection(
-					tenantId,
-					`style-guides/${encodeURIComponent(styleGuideId)}`,
-				)
+			correctionTarget={(itemCode) =>
+				itemCode === "duration"
+					? {
+							label: "時間の範囲を直す",
+							href:
+								checks.state.status === "loaded"
+									? routePaths.clipCandidates(
+											tenantId,
+											checks.state.data.clipCandidate.sourceMediaId,
+										)
+									: sourceMediaPath,
+						}
+					: {
+							label: "字幕を直す",
+							href: routePaths.clipSubtitles(tenantId, clipCandidateId),
+						}
 			}
+			sourceMediaUrl={sourceMediaContentPath(
+				tenantId,
+				clipCandidate?.sourceMediaId ?? "",
+			)}
+			playback={playback}
 			onRetry={checks.reload}
 			onRunChecks={runChecks}
 			onFilterChange={setFilter}

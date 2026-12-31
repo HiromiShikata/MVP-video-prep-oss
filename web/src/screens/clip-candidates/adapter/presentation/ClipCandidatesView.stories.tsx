@@ -45,6 +45,9 @@ const meta = {
 		onCreateCandidates: () => {},
 		onDecide: () => {},
 		onReviseRange: () => {},
+		sourceMediaUrl: "/api/tenants/t1/source-media/m1/content",
+		playback: null,
+		onPlayCandidate: () => {},
 	},
 } satisfies Meta<typeof ClipCandidatesView>;
 
