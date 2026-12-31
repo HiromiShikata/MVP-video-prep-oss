@@ -13,7 +13,7 @@ import {
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import { TextField } from "../../../../components/ui/TextField";
 import type { ResourceState } from "../../../../api/resourceState";
-import { formatUtcDate } from "../../../../format/date";
+import { formatLocalDateTime } from "../../../../format/date";
 import type { StyleGuide } from "../../../../../../src/domain/entity/styleGuide";
 
 export type StyleGuideCreateState = {
@@ -42,7 +42,7 @@ const columns = (
 	{
 		key: "updatedAt",
 		header: "更新日",
-		render: (row) => formatUtcDate(row.updatedAt),
+		render: (row) => formatLocalDateTime(row.updatedAt),
 	},
 	{
 		key: "action",

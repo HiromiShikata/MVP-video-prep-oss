@@ -13,7 +13,7 @@ import {
 	LoadingState,
 } from "../../../../components/ui/StateViews";
 import { formatTimecode } from "../../../../format/timecode";
-import { formatUtcDate } from "../../../../format/date";
+import { formatLocalDateTime } from "../../../../format/date";
 import {
 	type SourceMediaListItem,
 	processingStateView,
@@ -58,7 +58,7 @@ const columns = (
 	{
 		key: "registeredAt",
 		header: "登録日",
-		render: (row) => formatUtcDate(row.registeredAt),
+		render: (row) => formatLocalDateTime(row.registeredAt),
 	},
 	{
 		key: "action",
