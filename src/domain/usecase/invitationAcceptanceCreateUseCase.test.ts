@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Organization } from "../entity/organization";
 import type { Role } from "../entity/role";
 import type { Tenant } from "../entity/tenant";
 import type { TenantUser } from "../entity/tenantUser";
 import type { User } from "../entity/user";
+import type { InvitationAcceptanceRepository } from "./adapter-interface/repository/InvitationAcceptanceRepository";
 import { InvitationAcceptanceCreateUseCase } from "./invitationAcceptanceCreateUseCase";
 import {
 	invitationFixture,
@@ -51,11 +52,22 @@ const existingUser: User = {
 	accountKind: "member",
 };
 
+class AcceptanceBatches implements InvitationAcceptanceRepository {
+	calls: Parameters<InvitationAcceptanceRepository["acceptBatch"]>[0][] = [];
+	async acceptBatch(
+		input: Parameters<InvitationAcceptanceRepository["acceptBatch"]>[0],
+	): Promise<"accepted" | "not_accepted"> {
+		this.calls.push(input);
+		return "accepted";
+	}
+}
+
 const setup = (
 	options: {
 		invitation?: Parameters<typeof invitationFixture>[0];
 		membership?: TenantUser["status"];
 		withExistingUser?: boolean;
+		existingWithoutPassword?: boolean;
 		organizationIds?: readonly string[];
 	} = {},
 ) => {
@@ -65,12 +77,20 @@ const setup = (
 	const tenantUserRepository = new InMemoryTenantUserRepository();
 	const roleRepository = new InMemoryRoleRepository();
 	const organizationRepository = new InMemoryOrganizationRepository();
+	const tenantUserRoleRepository = new InMemoryTenantUserRoleRepository();
+	const tenantUserOrganizationRepository =
+		new InMemoryTenantUserOrganizationRepository();
 	const sessionRepository = new InMemorySessionRepository();
+	const acceptanceBatches = new AcceptanceBatches();
 	void tenantRepository.save(tenant);
 	void roleRepository.save(ownerRole);
 	void organizationRepository.save(organization);
 	if (options.withExistingUser) {
-		void userRepository.save(existingUser);
+		void userRepository.save(
+			options.existingWithoutPassword
+				? { ...existingUser, passwordHash: null }
+				: existingUser,
+		);
 	}
 	if (options.membership !== undefined) {
 		void tenantUserRepository.save({
@@ -94,12 +114,12 @@ const setup = (
 	void invitationRepository.save(record);
 	const accept = InvitationAcceptanceCreateUseCase({
 		invitationRepository,
+		invitationAcceptanceRepository: acceptanceBatches,
 		tenantRepository,
 		userRepository,
 		tenantUserRepository,
-		tenantUserRoleRepository: new InMemoryTenantUserRoleRepository(),
-		tenantUserOrganizationRepository:
-			new InMemoryTenantUserOrganizationRepository(),
+		tenantUserRoleRepository,
+		tenantUserOrganizationRepository,
 		roleRepository,
 		organizationRepository,
 		sessionRepository,
@@ -112,7 +132,11 @@ const setup = (
 	return {
 		accept,
 		invitationRepository,
+		acceptanceBatches,
 		userRepository,
+		tenantUserRepository,
+		tenantUserRoleRepository,
+		tenantUserOrganizationRepository,
 		tokenInput: {
 			token,
 			name: "New Member",
@@ -145,13 +169,44 @@ describe("InvitationAcceptanceCreateUseCase", () => {
 	});
 
 	it("accepts a valid invitation, creates the member and marks the invitation used", async () => {
-		const { accept, invitationRepository, tokenInput } = setup({
+		const {
+			accept,
+			acceptanceBatches,
+			invitationRepository,
+			userRepository,
+			tenantUserRepository,
+			tenantUserRoleRepository,
+			tenantUserOrganizationRepository,
+			tokenInput,
+		} = setup({
 			organizationIds: ["org-1"],
 		});
+		const saveSpies = [
+			vi.spyOn(invitationRepository, "save"),
+			vi.spyOn(userRepository, "save"),
+			vi.spyOn(tenantUserRepository, "save"),
+			vi.spyOn(tenantUserRoleRepository, "save"),
+			vi.spyOn(tenantUserOrganizationRepository, "save"),
+		];
 		const result = await accept(tokenInput);
 		expect(result.ok).toBe(true);
-		const record = [...invitationRepository.records.values()][0];
-		expect(record?.invitation.usedAt).toBe("2027-01-01T00:00:00.000Z");
+		expect(acceptanceBatches.calls).toHaveLength(1);
+		expect(acceptanceBatches.calls[0]?.usedAt).toBe("2027-01-01T00:00:00.000Z");
+		for (const saveSpy of saveSpies) expect(saveSpy).not.toHaveBeenCalled();
+	});
+
+	it("accepts an existing user without a password using the new password", async () => {
+		const { accept, acceptanceBatches, tokenInput } = setup({
+			withExistingUser: true,
+			existingWithoutPassword: true,
+		});
+		const result = await accept({ ...tokenInput, password: "new-password-1" });
+		expect(result.ok).toBe(true);
+		expect(acceptanceBatches.calls).toHaveLength(1);
+		expect(acceptanceBatches.calls[0]?.passwordUpdate).toMatchObject({
+			userId: existingUser.id,
+			passwordHash: "pw(new-password-1)",
+		});
 	});
 
 	it("refuses a suspended membership in the tenant", async () => {
