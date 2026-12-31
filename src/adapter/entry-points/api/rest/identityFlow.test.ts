@@ -205,7 +205,7 @@ describe("identity flows", () => {
 				body: {
 					kind: "users",
 					roleId: role?.id,
-					csv: "email,name,displayLanguage,organizationName\nimported@example.com,Imported,en,Org A\n",
+					csv: "email,name,organizationName\nimported@example.com,Imported,Org A\n",
 				},
 			},
 		);
