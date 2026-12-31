@@ -115,19 +115,7 @@ const deps = (c: ContentContext) => {
 		styleGuides: new D1StyleGuideRepository(c.env.DB),
 		sourceMedia: new D1SourceMediaRepository(c.env.DB),
 		tenants: {
-			findById: async (id: string) => {
-				try {
-					return await tenantRepository.findById(id);
-				} catch {
-					return {
-						id,
-						name: "Tenant",
-						status: "active" as const,
-						sourceMediaRetentionDays: 30,
-						createdAt: new Date().toISOString(),
-					};
-				}
-			},
+			findById: (id: string) => tenantRepository.findById(id),
 			save: (tenant: Parameters<D1TenantRepository["save"]>[0]) =>
 				tenantRepository.save(tenant),
 		},
