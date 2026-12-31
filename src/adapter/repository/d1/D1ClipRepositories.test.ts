@@ -252,4 +252,40 @@ describe("D1 clip repositories", () => {
 			),
 		).toBeNull();
 	});
+
+	it("deletes an export whose candidates all belong to deleted media", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"job-candidates",
+				"tenant-a",
+				"m-1",
+				null,
+				"csv",
+				JSON.stringify({ kind: "completed" }),
+				"exports/job-candidates.csv",
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_candidates (tenant_id, export_job_id, clip_candidate_id) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-candidates", "c-1")
+			.run();
+
+		const data = new D1SourceMediaDataRepository(local.env.DB);
+		await data.deleteStoredRows("tenant-a", "m-1");
+		expect(
+			await local.env.DB.prepare("SELECT id FROM clip_export_jobs WHERE id=?")
+				.bind("job-candidates")
+				.first(),
+		).toBeNull();
+		expect(
+			await local.env.DB.prepare(
+				"SELECT export_job_id FROM clip_export_job_candidates WHERE export_job_id=?",
+			)
+				.bind("job-candidates")
+				.first(),
+		).toBeNull();
+	});
 });

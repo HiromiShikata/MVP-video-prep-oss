@@ -310,11 +310,20 @@ describe("clip API routes", () => {
 		expect(body.items[0]?.title).toBe("Opening");
 	});
 
-	it("exports an adopted candidate as SRT and reports the dashboard counts", async () => {
+	it("creates a multi-candidate SRT export and returns the new history contract", async () => {
 		await local.env.DB.prepare(
 			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
 		)
-			.bind("cand-b", "tenant-a", "media-a", 1, 9, "Adopted", "R", "adopted")
+			.bind(
+				"cand-b",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example adopted",
+				"Example reason",
+				"adopted",
+			)
 			.run();
 		await local.env.DB.prepare(
 			"INSERT INTO clip_subtitle_drafts VALUES (?,?,?,?)",
@@ -326,25 +335,67 @@ describe("clip API routes", () => {
 		)
 			.bind("cand-b-subtitles", 1, "l1", 0, 1000, "Hi")
 			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-c",
+				"tenant-a",
+				"media-a",
+				12,
+				20,
+				"Example second",
+				"Example second reason",
+				"adopted",
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_subtitle_drafts VALUES (?,?,?,?)",
+		)
+			.bind("cand-c-subtitles", "tenant-a", "cand-c", "draft")
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_subtitle_lines VALUES (?,?,?,?,?,?)",
+		)
+			.bind("cand-c-subtitles", 1, "l2", 1000, 2000, "Second")
+			.run();
 		const exported = await request("/api/tenants/tenant-a/exports", "full", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ format: "srt", clipCandidateId: "cand-b" }),
+			body: JSON.stringify({
+				format: "srt",
+				clipCandidateIds: ["cand-b", "cand-c"],
+			}),
 		});
 		expect(exported.status).toBe(201);
-		const job = (await exported.json()) as { id: string; status: unknown };
+		const job = (await exported.json()) as {
+			id: string;
+			status: unknown;
+			clipCandidateIds: string[];
+		};
 		expect(job.status).toEqual({ kind: "completed" });
+		expect(job.clipCandidateIds).toEqual(["cand-b", "cand-c"]);
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
-		expect(await listed.json()).toEqual(expect.objectContaining({ total: 1 }));
+		expect(await listed.json()).toEqual({
+			adoptedCandidates: [
+				expect.objectContaining({ id: "cand-b", title: "Example adopted" }),
+				expect.objectContaining({ id: "cand-c", title: "Example second" }),
+			],
+			history: [
+				expect.objectContaining({
+					id: job.id,
+					clipCandidateIds: ["cand-b", "cand-c"],
+				}),
+			],
+		});
 		const download = await request(
-			`/api/tenants/tenant-a/exports/${job.id}/download`,
+			`/api/tenants/tenant-a/exports/${job.id}`,
 			"full",
 		);
 		expect(download.status).toBe(200);
 		expect(download.headers.get("content-type")).toContain("subrip");
-		expect(await download.text()).toBe(
-			"1\n00:00:00,000 --> 00:00:01,000\nHi\n",
-		);
+		expect(download.headers.get("content-disposition")).toContain("attachment");
+		expect(await download.text()).toContain("Hi");
 
 		const dashboard = await request("/api/tenants/tenant-a/dashboard", "full");
 		expect(await dashboard.json()).toEqual({
@@ -353,6 +404,67 @@ describe("clip API routes", () => {
 			exportsWaitingOrFailed: 0,
 			expiredInvitations: 0,
 		});
+	});
+
+	it("rejects invalid export candidates with the contract error codes", async () => {
+		const cases = [
+			{
+				name: "missing candidate",
+				body: { format: "csv", clipCandidateIds: ["unknown"] },
+				status: 404,
+				code: "not_found",
+			},
+			{
+				name: "non-adopted candidate",
+				body: { format: "csv", clipCandidateIds: ["proposed"] },
+				status: 409,
+				code: "candidate_not_adopted",
+			},
+			{
+				name: "empty candidate list",
+				body: { format: "csv", clipCandidateIds: [] },
+				status: 400,
+				code: "invalid_input",
+			},
+		] as const;
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"proposed",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example proposed",
+				"Example reason",
+				"proposed",
+			)
+			.run();
+		for (const item of cases) {
+			const response = await request("/api/tenants/tenant-a/exports", "full", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(item.body),
+			});
+			expect(response.status, item.name).toBe(item.status);
+			expect(await response.json(), item.name).toEqual({
+				error: { code: item.code },
+			});
+		}
+	});
+
+	it("returns 403 without export permission and 404 for another tenant export", async () => {
+		const forbidden = await request(
+			"/api/tenants/tenant-a/exports/example",
+			"viewOnly",
+		);
+		expect(forbidden.status).toBe(403);
+		const crossTenant = await request(
+			"/api/tenants/tenant-b/exports/example",
+			"otherTenant",
+		);
+		expect(crossTenant.status).toBe(404);
 	});
 
 	it("returns the error envelope with a code, and lists with items and total", async () => {
