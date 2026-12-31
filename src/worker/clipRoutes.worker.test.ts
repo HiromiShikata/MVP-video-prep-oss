@@ -162,6 +162,7 @@ describe("worker clip route flow", () => {
 			candidatesToConfirm: expect.any(Number),
 			itemsToFix: expect.any(Number),
 			exportsWaitingOrFailed: expect.any(Number),
+			failedExportCount: expect.any(Number),
 			expiredInvitations: expect.any(Number),
 		});
 
