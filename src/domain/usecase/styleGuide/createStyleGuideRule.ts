@@ -1,8 +1,10 @@
 import { succeed, fail } from "../../result";
 import { validateStyleRuleValue } from "../../entity/styleGuideRule";
+import { organizationIdsFor } from "../helpers";
 import { allowed } from "../helpers";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleRuleValue } from "../../entity/styleGuideRule";
 
@@ -23,6 +25,7 @@ export const createStyleGuideRule = async (
 	d: {
 		styleGuides: Pick<StyleGuideRepository, "findById" | "saveRule">;
 		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
 	},
 	i: {
 		actor: PermissionActor;
@@ -34,6 +37,9 @@ export const createStyleGuideRule = async (
 	},
 ) => {
 	const guide = await d.styleGuides.findById(i.tenantId, i.styleGuideId);
+	const organizationIds = await organizationIdsFor(d.tenantUserOrganizations, [
+		guide?.createdByTenantUserId ?? "",
+	]);
 	if (!guide) return fail({ reason: "not_found" as const });
 	if (
 		!(await allowed(
@@ -42,6 +48,7 @@ export const createStyleGuideRule = async (
 			"style_guide",
 			"edit",
 			d.grants,
+			organizationIds.get(guide?.createdByTenantUserId ?? "") ?? [],
 			guide.createdByTenantUserId ?? null,
 		))
 	)

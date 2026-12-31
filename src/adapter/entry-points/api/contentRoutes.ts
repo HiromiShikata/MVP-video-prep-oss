@@ -5,6 +5,7 @@ import type { PermissionActor } from "../../../domain/entity/permissionDecision"
 import { D1StyleGuideRepository } from "../../repository/d1/D1StyleGuideRepository";
 import { D1SourceMediaRepository } from "../../repository/d1/D1SourceMediaRepository";
 import { D1TenantRepository } from "../../repository/d1/D1TenantRepository";
+import { D1TenantUserOrganizationRepository } from "../../repository/d1/D1TenantUserOrganizationRepository";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
 import { createStyleGuide } from "../../../domain/usecase/styleGuide/createStyleGuide";
 import { listStyleGuides } from "../../../domain/usecase/styleGuide/listStyleGuides";
@@ -141,6 +142,7 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 			styleGuides: new D1StyleGuideRepository(c.env.DB),
 			sourceMedia: new D1SourceMediaRepository(c.env.DB),
 			tenants: tenantRepository,
+			tenantUserOrganizations: new D1TenantUserOrganizationRepository(c.env.DB),
 			grants,
 			files: new R2FileStorage(c.env.MEDIA),
 		};

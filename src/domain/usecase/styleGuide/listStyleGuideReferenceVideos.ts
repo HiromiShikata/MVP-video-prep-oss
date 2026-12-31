@@ -1,5 +1,6 @@
 import { fail, succeed } from "../../result";
-import { allowed, isTenantMismatch } from "../helpers";
+import { allowed, isTenantMismatch, organizationIdsFor } from "../helpers";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
@@ -8,6 +9,7 @@ export const listStyleGuideReferenceVideos = async (
 	dependencies: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
 	},
 	input: {
 		actor: PermissionActor;
@@ -21,6 +23,10 @@ export const listStyleGuideReferenceVideos = async (
 	);
 	if (!styleGuide || isTenantMismatch(input.actor, input.tenantId))
 		return fail({ reason: "not_found" as const });
+	const organizationIds = await organizationIdsFor(
+		dependencies.tenantUserOrganizations,
+		[styleGuide.createdByTenantUserId ?? ""],
+	);
 	if (
 		!(await allowed(
 			input.actor,
@@ -28,6 +34,7 @@ export const listStyleGuideReferenceVideos = async (
 			"media",
 			"view",
 			dependencies.grants,
+			organizationIds.get(styleGuide.createdByTenantUserId ?? "") ?? [],
 			styleGuide.createdByTenantUserId ?? null,
 		))
 	)
