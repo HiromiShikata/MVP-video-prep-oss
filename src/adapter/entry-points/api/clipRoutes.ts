@@ -23,6 +23,7 @@ import {
 	updateClipCandidate,
 } from "../../../domain/usecase/clip/clipCandidates";
 import {
+	createClipSubtitleDraft,
 	getClipSubtitles,
 	replaceClipSubtitles,
 } from "../../../domain/usecase/clip/clipSubtitles";
@@ -364,8 +365,19 @@ clipRoutes.patch("/clip-candidates/:clipCandidateId", async (c) => {
 	);
 });
 
-clipRoutes.get("/clip-candidates/:clipCandidateId/subtitles", async (c) => {
-	const result = await getClipSubtitles(createClipDependencies(c.env), {
+clipRoutes.get("/clip-candidates/:clipCandidateId/subtitles", async (c) =>
+	respond(
+		c,
+		await getClipSubtitles(createClipDependencies(c.env), {
+			actor: actorOf(c),
+			tenantId: tenantIdOf(c),
+			clipCandidateId: pathParam(c, "clipCandidateId"),
+		}),
+		200,
+	),
+);
+clipRoutes.post("/clip-candidates/:clipCandidateId/subtitles", async (c) => {
+	const result = await createClipSubtitleDraft(createClipDependencies(c.env), {
 		actor: actorOf(c),
 		tenantId: tenantIdOf(c),
 		clipCandidateId: pathParam(c, "clipCandidateId"),
@@ -373,32 +385,24 @@ clipRoutes.get("/clip-candidates/:clipCandidateId/subtitles", async (c) => {
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json(
-		{ draft: result.value.draft, lines: listOf(result.value.lines) },
-		200,
-	);
+	return c.json(result.value.view, result.value.created ? 201 : 200);
 });
-
 clipRoutes.put("/clip-candidates/:clipCandidateId/subtitles", async (c) => {
 	const lines = parseLines(await readJson(c.req));
 	if (lines === null) {
 		return invalid(c, "lines");
 	}
-	const result = await replaceClipSubtitles(createClipDependencies(c.env), {
-		actor: actorOf(c),
-		tenantId: tenantIdOf(c),
-		clipCandidateId: pathParam(c, "clipCandidateId"),
-		lines,
-	});
-	if (!result.ok) {
-		return respond(c, result, 200);
-	}
-	return c.json(
-		{ draft: result.value.draft, lines: listOf(result.value.lines) },
+	return respond(
+		c,
+		await replaceClipSubtitles(createClipDependencies(c.env), {
+			actor: actorOf(c),
+			tenantId: tenantIdOf(c),
+			clipCandidateId: pathParam(c, "clipCandidateId"),
+			lines,
+		}),
 		200,
 	);
 });
-
 clipRoutes.post("/clip-candidates/:clipCandidateId/checks", async (c) => {
 	const body = await readJson(c.req);
 	if (!isRecord(body) || typeof body.styleGuideId !== "string") {
@@ -415,7 +419,6 @@ clipRoutes.post("/clip-candidates/:clipCandidateId/checks", async (c) => {
 	}
 	return c.json(listOf(result.value), 200);
 });
-
 clipRoutes.get("/clip-candidates/:clipCandidateId/checks", async (c) => {
 	const result = await listClipChecks(createClipDependencies(c.env), {
 		actor: actorOf(c),

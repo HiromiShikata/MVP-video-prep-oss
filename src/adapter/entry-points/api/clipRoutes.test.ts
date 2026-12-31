@@ -6,6 +6,7 @@ import type { WorkerEnv } from "../../../worker/env";
 import type { ClipJobMessage } from "../../../domain/usecase/clip/ClipJobMessage";
 import { D1SourceMediaRepository } from "../../repository/d1/D1SourceMediaRepository";
 import { D1SourceMediaAudioChunkRepository } from "../../repository/d1/D1SourceMediaAudioChunkRepository";
+import { D1TranscriptSegmentRepository } from "../../repository/d1/D1TranscriptSegmentRepository";
 import { openLocalEnv } from "../../repository/d1/testDatabase";
 import { clipRoutes } from "./clipRoutes";
 
@@ -462,6 +463,87 @@ describe("clip API routes", () => {
 		expect(again.status).toBe(409);
 		expect(await again.json()).toEqual({
 			error: { code: "already_in_status" },
+		});
+	});
+});
+
+describe("Part A item 4: clip subtitle draft", () => {
+	const candidatePath =
+		"/api/tenants/tenant-a/clip-candidates/cand-s/subtitles";
+	const seedCandidate = async (status: string) => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind("cand-s", "tenant-a", "media-a", 1, 9, "Opening", "R", status)
+			.run();
+		await new D1TranscriptSegmentRepository(local.env.DB).replaceChunk(
+			"tenant-a",
+			"media-a",
+			0,
+			[
+				{ startMs: 2000, endMs: 4000, text: "hello" },
+				{ startMs: 30000, endMs: 31000, text: "later" },
+			],
+		);
+	};
+
+	it("returns the view with a null draft and no lines before a draft is created", async () => {
+		await seedCandidate("adopted");
+		const response = await request(candidatePath, "full");
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			clipCandidate: expect.objectContaining({ id: "cand-s" }),
+			draft: null,
+			lines: [],
+		});
+	});
+
+	it("refuses a draft for a candidate that is not adopted, with 409", async () => {
+		await seedCandidate("proposed");
+		const response = await request(candidatePath, "full", { method: "POST" });
+		expect(response.status).toBe(409);
+		expect(await response.json()).toEqual({
+			error: { code: "candidate_not_adopted" },
+		});
+	});
+
+	it("creates the draft from the transcript inside the clip with 201, then returns it with 200", async () => {
+		await seedCandidate("adopted");
+		const created = await request(candidatePath, "full", { method: "POST" });
+		expect(created.status).toBe(201);
+		const body = (await created.json()) as {
+			clipCandidate: { id: string };
+			draft: { id: string; clipCandidateId: string };
+			lines: { startMs: number; endMs: number; text: string }[];
+		};
+		expect(body.clipCandidate.id).toBe("cand-s");
+		expect(body.draft).toMatchObject({ clipCandidateId: "cand-s" });
+		expect(body.lines).toEqual([
+			expect.objectContaining({ startMs: 1000, endMs: 3000, text: "hello" }),
+		]);
+
+		const again = await request(candidatePath, "full", { method: "POST" });
+		expect(again.status).toBe(200);
+		expect(await again.json()).toEqual(body);
+	});
+
+	it("saves edited lines and returns the same view with lines as an array", async () => {
+		await seedCandidate("adopted");
+		await request(candidatePath, "full", { method: "POST" });
+		const saved = await request(candidatePath, "full", {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				lines: [{ startMs: 0, endMs: 1000, text: "edited" }],
+			}),
+		});
+		expect(saved.status).toBe(200);
+		expect(await saved.json()).toEqual({
+			clipCandidate: expect.objectContaining({ id: "cand-s" }),
+			draft: expect.objectContaining({ clipCandidateId: "cand-s" }),
+			lines: [
+				expect.objectContaining({ startMs: 0, endMs: 1000, text: "edited" }),
+			],
 		});
 	});
 });
