@@ -22,6 +22,11 @@ import {
 	visibleScopeLabelOf,
 	type RolePermissionDraft,
 } from "../../domain/roleDraft";
+import {
+	showsOrganizationPicker,
+	type OrganizationOption,
+} from "../../domain/roleOrganizationScope";
+import { RoleOrganizationScopePicker } from "./RoleOrganizationScopePicker";
 
 export type RoleEditorView = {
 	listHref: string;
@@ -49,6 +54,10 @@ export type RoleEditorView = {
 	onRequestDelete: () => void;
 	onCancelDelete: () => void;
 	onConfirmDelete: () => void;
+	organizations: ReadonlyArray<OrganizationOption>;
+	selectedOrganizationIds: ReadonlyArray<string>;
+	organizationErrorMessage: string | null;
+	onToggleOrganization: (organizationId: string) => void;
 };
 
 export type RoleDetailViewProps = {
@@ -74,22 +83,33 @@ function PermissionTable({ editor }: { editor: RoleEditorView }) {
 			render: (draft) => (
 				<div className="flex flex-wrap gap-2">
 					{permissionDefinitions[draft.permissionCode].operations.map(
-						(operation) => (
-							<label
-								key={operation}
-								className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-background px-3 text-base text-foreground"
-							>
-								<input
-									type="checkbox"
-									checked={draft.operations.includes(operation)}
-									disabled={!editor.canEdit}
-									onChange={() =>
-										editor.onToggleOperation(draft.permissionCode, operation)
-									}
-								/>
-								{operationLabelOf[operation]}
-							</label>
-						),
+						(operation) =>
+							editor.canEdit ? (
+								<label
+									key={operation}
+									className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-background px-3 text-base text-foreground"
+								>
+									<input
+										type="checkbox"
+										checked={draft.operations.includes(operation)}
+										onChange={() =>
+											editor.onToggleOperation(draft.permissionCode, operation)
+										}
+									/>
+									{operationLabelOf[operation]}
+								</label>
+							) : (
+								<span
+									key={operation}
+									className={`inline-flex min-h-10 items-center rounded-md border border-border bg-background px-3 text-base ${
+										draft.operations.includes(operation)
+											? "font-bold text-foreground"
+											: "text-muted-foreground"
+									}`}
+								>
+									{operationLabelOf[operation]}
+								</span>
+							),
 					)}
 				</div>
 			),
@@ -205,6 +225,14 @@ function RoleEditor({ editor }: { editor: RoleEditorView }) {
 				<h2 className="text-xl font-bold text-foreground">権限</h2>
 				<PermissionTable editor={editor} />
 			</section>
+			{showsOrganizationPicker(editor.canEdit, editor.drafts) ? (
+				<RoleOrganizationScopePicker
+					organizations={editor.organizations}
+					selectedOrganizationIds={editor.selectedOrganizationIds}
+					errorMessage={editor.organizationErrorMessage}
+					onToggleOrganization={editor.onToggleOrganization}
+				/>
+			) : null}
 			<Dialog
 				isOpen={editor.isConfirmingDelete}
 				title="ロールを削除しますか"

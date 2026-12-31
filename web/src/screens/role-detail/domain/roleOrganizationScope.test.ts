@@ -149,7 +149,9 @@ describe("organizationPickerItemsOf", () => {
 			],
 		},
 	])("$name", ({ selected, expected }) => {
-		expect(organizationPickerItemsOf(organizations, selected)).toEqual(expected);
+		expect(organizationPickerItemsOf(organizations, selected)).toEqual(
+			expected,
+		);
 	});
 });
 
