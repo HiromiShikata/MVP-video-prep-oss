@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import worker from "./index";
+import { app } from "./index";
 
 const origin = "https://stylecut.test";
 
@@ -26,7 +26,7 @@ describe("worker API mounting", () => {
 		["DELETE", "/api/tenants/tenant-a/roles/role-a"],
 		["POST", "/api/tenants/tenant-a/user-imports"],
 	] as const)("mounts %s %s", async (method, path) => {
-		const response = await worker.request(`${origin}${path}`, {
+		const response = await app.request(`${origin}${path}`, {
 			method,
 			headers: { origin },
 		});
@@ -37,7 +37,7 @@ describe("worker API mounting", () => {
 	});
 
 	it("returns a non-JSON 404 for an unknown API path", async () => {
-		const response = await worker.request(`${origin}/api/unknown-path`, {
+		const response = await app.request(`${origin}/api/unknown-path`, {
 			headers: { origin },
 		});
 		expect(response.status).toBe(404);
