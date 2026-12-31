@@ -1,8 +1,5 @@
 import { parseCsv } from "../../../../../src/domain/csv";
-import {
-	organizationImportHeader,
-	userImportHeader,
-} from "../../../../../src/domain/entity/userOrganizationImport";
+import { organizationImportHeader } from "../../../../../src/domain/entity/userOrganizationImport";
 import type { StatusTone } from "../../../components/ui/StatusBadge";
 
 export type CsvImportKind = "users" | "organizations";
@@ -16,7 +13,6 @@ export type CsvImportField = {
 const userImportFields: ReadonlyArray<CsvImportField> = [
 	{ column: "email", label: "メールアドレス", required: true },
 	{ column: "name", label: "名前", required: true },
-	{ column: "displayLanguage", label: "表示言語", required: true },
 	{ column: "organizationName", label: "組織", required: false },
 ];
 
@@ -37,7 +33,10 @@ export const csvImportParentLabelOf = (kind: CsvImportKind): string =>
 
 /** A CSV file that holds only the header row, to fill in and import. */
 export const csvTemplateHrefOf = (kind: CsvImportKind): string => {
-	const header = kind === "users" ? userImportHeader : organizationImportHeader;
+	const header =
+		kind === "users"
+			? ["email", "name", "organizationName"]
+			: organizationImportHeader;
 	return `data:text/csv;charset=utf-8,${encodeURIComponent(`${header.join(",")}\n`)}`;
 };
 

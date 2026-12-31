@@ -153,7 +153,8 @@ function RoleEditor({ editor }: { editor: RoleEditorView }) {
 			<div className="flex flex-wrap gap-2">
 				{editor.canDelete ? (
 					<Button
-						className="bg-danger text-background"
+						variant="secondary"
+						className="border-danger text-danger hover:bg-danger"
 						onClick={editor.onRequestDelete}
 					>
 						削除
@@ -214,7 +215,8 @@ function RoleEditor({ editor }: { editor: RoleEditorView }) {
 							戻る
 						</Button>
 						<Button
-							className="bg-danger text-background"
+							variant="secondary"
+							className="border-danger text-danger hover:bg-danger"
 							onClick={editor.onConfirmDelete}
 							disabled={editor.isDeleting}
 						>

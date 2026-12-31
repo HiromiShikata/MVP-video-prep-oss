@@ -36,7 +36,7 @@ export const ChooseRole: Story = {
 		fileName: "members.csv",
 		columnStatuses: csvColumnStatusesOf(
 			"users",
-			"email,name,displayLanguage,organizationName\n",
+			"email,name,organizationName\n",
 		),
 	},
 };
@@ -45,7 +45,7 @@ export const FileChosen: Story = {
 		fileName: "members.csv",
 		columnStatuses: csvColumnStatusesOf(
 			"users",
-			"email,name,displayLanguage,organizationName\n",
+			"email,name,organizationName\n",
 		),
 	},
 };
@@ -67,7 +67,7 @@ export const CheckValid: Story = {
 		fileName: "members.csv",
 		columnStatuses: csvColumnStatusesOf(
 			"users",
-			"email,name,displayLanguage,organizationName\n",
+			"email,name,organizationName\n",
 		),
 		result: { status: "valid", rowCount: 3 },
 	},

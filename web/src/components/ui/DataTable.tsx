@@ -15,11 +15,6 @@ export type DataTableProps<Row> = {
 	emptyState: ReactNode;
 };
 
-/**
- * On a narrow screen each row becomes a card: the first column is the title
- * line and the remaining columns are listed one per line, as the design
- * specifies. The table is shown from the medium breakpoint upward.
- */
 export function DataTable<Row>({
 	caption,
 	columns,
@@ -34,20 +29,31 @@ export function DataTable<Row>({
 			</div>
 		);
 	}
-	const [titleColumn, ...detailColumns] = columns;
+	const visibleColumns = columns.filter((column) =>
+		rows.some((row) => {
+			const value = column.render(row);
+			return (
+				value !== null && value !== undefined && value !== false && value !== ""
+			);
+		}),
+	);
+	const [titleColumn, ...detailColumns] = visibleColumns;
 	return (
 		<div>
 			<table className="hidden w-full border-collapse text-left md:table">
 				<caption className="sr-only">{caption}</caption>
 				<thead>
 					<tr className="border-b border-border">
-						{columns.map((column) => (
+						{visibleColumns.map((column) => (
 							<th
 								key={column.key}
 								scope="col"
 								className={`px-4 py-3 text-sm font-bold text-muted-foreground ${column.align === "end" ? "text-right" : "text-left"}`}
+								aria-label={
+									column.header === "操作" ? column.header : undefined
+								}
 							>
-								{column.header}
+								{column.header === "操作" ? null : column.header}
 							</th>
 						))}
 					</tr>
@@ -55,7 +61,7 @@ export function DataTable<Row>({
 				<tbody>
 					{rows.map((row) => (
 						<tr key={getRowKey(row)} className="border-b border-border">
-							{columns.map((column) => (
+							{visibleColumns.map((column) => (
 								<td
 									key={column.key}
 									className={`px-4 py-3 text-base text-foreground ${column.align === "end" ? "text-right" : "text-left"}`}
@@ -81,9 +87,11 @@ export function DataTable<Row>({
 						<dl className="mt-2 flex flex-col gap-1">
 							{detailColumns.map((column) => (
 								<div key={column.key} className="flex flex-col">
-									<dt className="text-xs text-muted-foreground">
-										{column.header}
-									</dt>
+									{column.header === "操作" ? null : (
+										<dt className="text-xs text-muted-foreground">
+											{column.header}
+										</dt>
+									)}
 									<dd className="text-sm text-foreground">
 										{column.render(row)}
 									</dd>

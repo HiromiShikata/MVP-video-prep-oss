@@ -18,7 +18,7 @@ export type PageHeaderProps = {
 export function PageHeader({ breadcrumbs, title, action }: PageHeaderProps) {
 	return (
 		<header className="flex flex-col gap-2">
-			{breadcrumbs.length === 0 ? null : (
+			{breadcrumbs.length < 2 ? null : (
 				<nav aria-label="パンくず">
 					<ol className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
 						{breadcrumbs.map((crumb, index) => (
