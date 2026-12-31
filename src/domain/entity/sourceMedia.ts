@@ -19,7 +19,10 @@ export type SourceMedia = {
 	registeredByTenantUserId: string;
 	registeredAt: Timestamp;
 	retentionExpiresAt: Timestamp;
+	contentType?: string;
 };
+
+export type VideoContentType = "video/mp4" | "video/webm" | "video/quicktime";
 
 export type SourceMediaRegistrationInput = {
 	id: string;
@@ -32,6 +35,7 @@ export type SourceMediaRegistrationInput = {
 	registeredByTenantUserId: string | null;
 	registeredAt: Timestamp;
 	sourceMediaRetentionDays: number;
+	contentType?: VideoContentType;
 };
 
 export type SourceMediaRegistrationError =
@@ -90,6 +94,7 @@ export const registerSourceMedia = (
 		registeredByTenantUserId: input.registeredByTenantUserId,
 		registeredAt: input.registeredAt,
 		retentionExpiresAt: retentionExpiresAt.value,
+		contentType: input.contentType ?? "video/mp4",
 	});
 };
 

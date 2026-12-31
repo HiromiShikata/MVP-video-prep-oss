@@ -1,19 +1,26 @@
-import { succeed, fail } from "../../result";
-import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
-import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
-import type { TranscriptionService } from "../adapter-interface/external/TranscriptionService";
-import type { ImageReader } from "../adapter-interface/external/ImageReader";
+import { fail, succeed } from "../../result";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { StyleGuideRule } from "../../entity/styleGuideRule";
 import type { TranscriptSegment } from "../../entity/sourceMediaTranscript";
+import type { ImageReader } from "../adapter-interface/external/ImageReader";
+import type { TranscriptionService } from "../adapter-interface/external/TranscriptionService";
+import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
+import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
+import type { FileStorage } from "../adapter-interface/external/FileStorage";
+import { allowed } from "../helpers";
+
 export const createDraftRulesFromReferenceVideo = async (
 	d: {
 		styleGuides: Pick<
 			StyleGuideRepository,
 			"findById" | "findReferenceVideo" | "saveRule"
-		>;
+		> & {
+			findRules?: StyleGuideRepository["findRules"];
+		};
 		grants: PermissionGrantRepository;
 		transcription: TranscriptionService;
 		imageReader: ImageReader;
+		files?: Pick<FileStorage, "head">;
 	},
 	i: {
 		actor: PermissionActor;
@@ -23,54 +30,75 @@ export const createDraftRulesFromReferenceVideo = async (
 		newRuleId: () => string;
 	},
 ) => {
-	const gs = await d.grants.findByTenantUser(
-		i.actor.tenantId,
-		i.actor.tenantUserId,
+	const guide = await d.styleGuides.findById(i.tenantId, i.styleGuideId);
+	const video = await d.styleGuides.findReferenceVideo(
+		i.styleGuideId,
+		i.referenceVideoId,
 	);
+	if (!guide || !video) return fail({ reason: "not_found" as const });
 	if (
-		!gs.some(
-			(x) =>
-				x.permissionCode === "style_guide" && x.operations.includes("edit"),
-		)
+		!(await allowed(
+			i.actor,
+			i.tenantId,
+			"style_guide",
+			"edit",
+			d.grants,
+			guide.createdByTenantUserId ?? null,
+		))
 	)
 		return fail({ reason: "forbidden" as const });
-	const g = await d.styleGuides.findById(i.tenantId, i.styleGuideId),
-		v = await d.styleGuides.findReferenceVideo(
-			i.styleGuideId,
-			i.referenceVideoId,
-		);
-	if (!g || !v) return fail({ reason: "not_found" as const });
-	const t = await d.transcription.transcribe({
-		sourceMediaId: v.id,
-		fileKey: v.fileKey,
+	if (d.files?.head && !(await d.files.head(video.fileKey)))
+		return fail({ reason: "upload_incomplete" as const });
+	const transcription = await d.transcription.transcribe({
+		sourceMediaId: video.id,
+		fileKey: video.fileKey,
 	});
-	if (!t.ok) return fail({ reason: "service_failed" as const });
-	const o = await d.imageReader.readObservation({
-		fileKey: v.fileKey,
+	if (!transcription.ok)
+		return fail({
+			reason: transcription.error.reason as "service_failed" | "limit_reached",
+		});
+	const observation = await d.imageReader.readObservation({
+		fileKey: video.fileKey,
 		atSeconds: 0,
 	});
-	if (!o.ok) return fail({ reason: "service_failed" as const });
-	const longest = t.value.reduce<TranscriptSegment | null>(
-		(a, b) => (!a || b.text.length > a.text.length ? b : a),
+	if (!observation.ok)
+		return fail({
+			reason: observation.error.reason as "service_failed" | "limit_reached",
+		});
+	const longest = transcription.value.reduce<TranscriptSegment | null>(
+		(current, segment) =>
+			!current || segment.text.length > current.text.length ? segment : current,
 		null,
 	);
-	const rules = [
-		{ itemCode: "duration" as const, targetSeconds: o.value.durationSeconds },
+	const values: StyleGuideRule["value"][] = [
+		{ itemCode: "duration", targetSeconds: observation.value.durationSeconds },
 		{
-			itemCode: "subtitle_position" as const,
-			position: o.value.subtitlePosition ?? ("bottom" as const),
+			itemCode: "subtitle_position",
+			position: observation.value.subtitlePosition ?? "bottom",
 		},
 		{
-			itemCode: "subtitle_chars_per_line" as const,
+			itemCode: "subtitle_chars_per_line",
 			maxCharsPerLine:
-				o.value.maxSubtitleCharsPerLine ?? longest?.text.length ?? 1,
+				observation.value.maxSubtitleCharsPerLine ?? longest?.text.length ?? 1,
 		},
-	].map((value) => ({
-		id: i.newRuleId(),
-		styleGuideId: i.styleGuideId,
-		status: "draft" as const,
-		value,
-	}));
-	for (const r of rules) await d.styleGuides.saveRule(r);
-	return succeed(rules);
+	];
+	const existing = d.styleGuides.findRules
+		? await d.styleGuides.findRules(i.styleGuideId)
+		: [];
+	const refreshed: StyleGuideRule[] = [];
+	for (const value of values) {
+		const sameKind = existing.find(
+			(rule) => rule.value.itemCode === value.itemCode,
+		);
+		if (sameKind?.status === "confirmed") continue;
+		const rule: StyleGuideRule = {
+			id: sameKind?.id ?? i.newRuleId(),
+			styleGuideId: i.styleGuideId,
+			status: "draft",
+			value,
+		};
+		await d.styleGuides.saveRule(rule);
+		refreshed.push(rule);
+	}
+	return succeed(refreshed);
 };

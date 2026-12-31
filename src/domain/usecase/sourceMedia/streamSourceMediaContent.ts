@@ -82,6 +82,13 @@ export const streamSourceMediaContent = async (
 		partial ? { offset: start, length: end - start + 1 } : null,
 	);
 	return stream
-		? succeed({ stream, start, end, size, partial })
+		? succeed({
+				stream,
+				start,
+				end,
+				size,
+				partial,
+				contentType: media.contentType ?? "video/mp4",
+			})
 		: fail({ reason: "not_found" as const });
 };

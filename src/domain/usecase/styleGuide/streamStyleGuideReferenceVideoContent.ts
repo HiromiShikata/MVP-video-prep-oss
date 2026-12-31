@@ -100,6 +100,13 @@ export const streamStyleGuideReferenceVideoContent = async (
 		partial ? { offset: start, length: end - start + 1 } : null,
 	);
 	return stream
-		? succeed({ stream, start, end, size: head.size, partial })
+		? succeed({
+				stream,
+				start,
+				end,
+				size: head.size,
+				partial,
+				contentType: video.contentType ?? "video/mp4",
+			})
 		: fail({ reason: "not_found" as const });
 };
