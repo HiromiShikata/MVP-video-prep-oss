@@ -117,7 +117,7 @@ const actor = (
 	options: {
 		tenantId?: string;
 		tenantUserId?: string;
-		visibleScope?: "tenant" | "own";
+		visibleScope?: "tenant" | "own" | "organization";
 		isSuperAdmin?: boolean;
 		tenantUserStatus?: "active" | "suspended";
 	} = {},
@@ -929,6 +929,166 @@ describe("contentRoutes", () => {
 			).toBe("service_failed");
 			expect(aiCalls.transcription).toBe(0);
 			expect(aiCalls.image).toBe(0);
+		} finally {
+			await dispose();
+		}
+	});
+	it("keeps list visibility identical to item visibility for every content list", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const tenantActor = actor([
+				"create",
+				"view",
+				"edit",
+				"register",
+				"delete",
+			]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				tenantActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
+			const ruleResponse = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/rules`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						status: "draft",
+						value: { itemCode: "duration", targetSeconds: 30 },
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				tenantActor,
+				env,
+			);
+			expect(ruleResponse.status).toBe(201);
+			const referenceResponse = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						durationSeconds: 30,
+						contentType: "video/mp4",
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				tenantActor,
+				env,
+			);
+			expect(referenceResponse.status).toBe(201);
+			const sourceMediaResponse = await request(
+				"/api/tenants/tenant-a/source-media",
+				{
+					method: "POST",
+					body: JSON.stringify({
+						name: "Example Recording",
+						durationSeconds: 30,
+						rightsConfirmed: true,
+						contentType: "video/mp4",
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				tenantActor,
+				env,
+			);
+			expect(sourceMediaResponse.status).toBe(201);
+			const sourceMedia = (await sourceMediaResponse.json()) as { id: string };
+
+			const tenantListPaths = [
+				`/api/tenants/tenant-a/style-guides/${guide.id}/rules`,
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+			];
+			for (const path of tenantListPaths) {
+				const response = await request(path, {}, tenantActor, env);
+				expect(response.status).toBe(200);
+				expect((await response.json()) as { total: number }).toMatchObject({
+					total: 1,
+				});
+			}
+			const organizationActor = actor(["view"], {
+				visibleScope: "organization",
+			});
+			organizationActor.grants = organizationActor.grants.map((grant) => ({
+				...grant,
+				roleOrganizationIds: ["organization-a"],
+			}));
+			for (const path of [
+				"/api/tenants/tenant-a/style-guides",
+				"/api/tenants/tenant-a/source-media",
+				`/api/tenants/tenant-a/style-guides/${guide.id}/rules`,
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+			]) {
+				const response = await request(path, {}, organizationActor, env);
+				expect(response.status).toBe(200);
+				expect((await response.json()) as { total: number }).toMatchObject({
+					total: 0,
+				});
+			}
+			for (const path of [
+				`/api/tenants/tenant-a/style-guides/${guide.id}`,
+				`/api/tenants/tenant-a/source-media/${sourceMedia.id}`,
+			]) {
+				expect((await request(path, {}, organizationActor, env)).status).toBe(
+					403,
+				);
+			}
+
+			const ownActor = actor(["view"], {
+				tenantUserId: "user-b",
+				visibleScope: "own",
+			});
+			for (const path of [
+				"/api/tenants/tenant-a/style-guides",
+				"/api/tenants/tenant-a/source-media",
+			]) {
+				const response = await request(path, {}, ownActor, env);
+				expect(response.status).toBe(200);
+				expect((await response.json()) as { total: number }).toMatchObject({
+					total: 0,
+				});
+			}
+			const tenantAndOwnActor = actor(["view"], { visibleScope: "tenant" });
+			tenantAndOwnActor.grants = [
+				...tenantAndOwnActor.grants,
+				{
+					roleKind: "custom",
+					permissionCode: "style_guide",
+					operations: ["view"],
+					visibleScope: "own",
+					roleOrganizationIds: [],
+				},
+			];
+			for (const path of [
+				"/api/tenants/tenant-a/style-guides",
+				"/api/tenants/tenant-a/source-media",
+			]) {
+				const response = await request(path, {}, tenantAndOwnActor, env);
+				expect(response.status).toBe(200);
+				expect((await response.json()) as { total: number }).toMatchObject({
+					total: 1,
+				});
+			}
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/style-guides/${guide.id}`,
+						{},
+						tenantAndOwnActor,
+						env,
+					)
+				).status,
+			).toBe(200);
 		} finally {
 			await dispose();
 		}

@@ -35,7 +35,7 @@ const media = {
 	registeredAt: "2026-01-01T00:00:00Z",
 	retentionExpiresAt: "2026-02-01T00:00:00Z",
 };
-const makeDeps = () => {
+const makeDeps = (currentActor: PermissionActor = actor) => {
 	let session: SourceMediaUploadSession | null = null;
 	const calls: string[] = [];
 	const sourceMedia = {
@@ -75,7 +75,7 @@ const makeDeps = () => {
 	return {
 		sourceMedia: sourceMedia satisfies SourceMediaRepository,
 		files: files satisfies FileStorage,
-		grants: { findByTenantUser: async () => actor.grants },
+		grants: { findByTenantUser: async () => currentActor.grants },
 		calls,
 		getSession: () => session,
 	};
@@ -124,5 +124,108 @@ describe("source media upload lifecycle", () => {
 		expect((await abortSourceMediaUpload(deps, input)).ok).toBe(true);
 		expect(deps.calls).toEqual(["abort", "delete"]);
 		expect(deps.getSession()).toBeNull();
+	});
+	it("requires register permission for start, part, and complete", async () => {
+		const registerActor: PermissionActor = {
+			...actor,
+			grants: [
+				{
+					roleKind: "custom",
+					permissionCode: "media",
+					operations: ["delete", "register"],
+					visibleScope: "tenant",
+					roleOrganizationIds: [],
+				},
+			],
+		};
+		const viewActor: PermissionActor = {
+			...actor,
+			grants: [
+				{
+					roleKind: "custom",
+					permissionCode: "media",
+					operations: ["view"],
+					visibleScope: "tenant",
+					roleOrganizationIds: [],
+				},
+			],
+		};
+		const registerDeps = makeDeps(registerActor);
+		const input = {
+			actor: registerActor,
+			tenantId: "tenant-a",
+			sourceMediaId: "media-a",
+		};
+		expect((await startSourceMediaUpload(registerDeps, input)).ok).toBe(true);
+		expect(
+			(
+				await uploadSourceMediaPart(registerDeps, {
+					...input,
+					partNumber: 1,
+					bytes: new Uint8Array([1]),
+				})
+			).ok,
+		).toBe(true);
+		expect((await completeSourceMediaUpload(registerDeps, input)).ok).toBe(
+			true,
+		);
+
+		const viewDeps = makeDeps(viewActor);
+		const viewInput = { ...input, actor: viewActor };
+		expect(await startSourceMediaUpload(viewDeps, viewInput)).toEqual({
+			ok: false,
+			error: { reason: "forbidden" },
+		});
+		await startSourceMediaUpload(registerDeps, input);
+		expect(
+			await uploadSourceMediaPart(viewDeps, {
+				...viewInput,
+				partNumber: 1,
+				bytes: new Uint8Array([1]),
+			}),
+		).toEqual({ ok: false, error: { reason: "forbidden" } });
+		expect(await completeSourceMediaUpload(viewDeps, viewInput)).toEqual({
+			ok: false,
+			error: { reason: "forbidden" },
+		});
+	});
+	it("requires delete permission to abort an upload", async () => {
+		const registerActor: PermissionActor = {
+			...actor,
+			grants: [
+				{
+					roleKind: "custom",
+					permissionCode: "media",
+					operations: ["delete", "register"],
+					visibleScope: "tenant",
+					roleOrganizationIds: [],
+				},
+			],
+		};
+		const viewActor: PermissionActor = {
+			...actor,
+			grants: [
+				{
+					roleKind: "custom",
+					permissionCode: "media",
+					operations: ["view"],
+					visibleScope: "tenant",
+					roleOrganizationIds: [],
+				},
+			],
+		};
+		const deps = makeDeps(registerActor);
+		const input = {
+			actor: registerActor,
+			tenantId: "tenant-a",
+			sourceMediaId: "media-a",
+		};
+		await startSourceMediaUpload(deps, input);
+		expect(
+			await abortSourceMediaUpload(makeDeps(viewActor), {
+				...input,
+				actor: viewActor,
+			}),
+		).toEqual({ ok: false, error: { reason: "forbidden" } });
 	});
 });
