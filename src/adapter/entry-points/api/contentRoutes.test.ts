@@ -448,7 +448,7 @@ describe("contentRoutes", () => {
 			await dispose();
 		}
 	});
-	it("covers reference video multipart playback, ranges, and own scope", async () => {
+	it("covers reference video multipart upload, playback and ranges", async () => {
 		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
@@ -575,6 +575,34 @@ describe("contentRoutes", () => {
 					)
 				).status,
 			).toBe(404);
+		} finally {
+			await dispose();
+		}
+	});
+
+	it("covers own-scope reads and rejects suspended and unauthorized actors", async () => {
+		const { env: rawEnv, dispose } = await platformEnv();
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor([
+				"create",
+				"view",
+				"edit",
+				"register",
+				"delete",
+			]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
 			const member = actor(["view"], {
 				tenantUserId: "user-b",
 				visibleScope: "own",
