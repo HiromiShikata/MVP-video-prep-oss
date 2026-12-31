@@ -20,6 +20,8 @@ const baseProps: SourceMediaListViewProps = {
 				registeredByTenantUserId: "u1",
 				registeredAt: "2026-12-30T09:00:00Z",
 				retentionExpiresAt: "2027-01-29T09:00:00Z",
+				proposedClipCandidateCount: 2,
+				fixCheckCount: 1,
 			},
 		],
 	},
@@ -38,6 +40,14 @@ describe("SourceMediaListView", () => {
 		expect(markup).toContain("01:02:05");
 		expect(markup).toContain("処理中");
 		expect(markup).toContain("2026-12-30");
+	});
+
+	it("shows the clip candidates waiting for a check and the fixes as columns", () => {
+		const markup = render({});
+		expect(markup).toContain("確認待ち");
+		expect(markup).toContain("直す");
+		expect(markup).toContain(">2<");
+		expect(markup).toContain(">1<");
 	});
 
 	it("shows the empty state with a register action", () => {

@@ -3,9 +3,7 @@ import {
 	exportDownloadPath,
 	exportFailureNotice,
 	exportFailureReason,
-	exportFileName,
 	exportStatusBadge,
-	formatExportCreatedAt,
 	toggleExportCandidate,
 } from "./exportJob";
 
@@ -63,41 +61,6 @@ describe("exportFailureReason", () => {
 		},
 	])("$name", ({ status, reason }) => {
 		expect(exportFailureReason(status)).toBe(reason);
-	});
-});
-
-describe("exportFileName", () => {
-	it.each<{ name: string; fileKey: string | null; expected: string }>([
-		{ name: "no file yet shows a dash", fileKey: null, expected: "—" },
-		{
-			name: "the last part of the key is the name",
-			fileKey: "exports/t1/job1.srt",
-			expected: "job1.srt",
-		},
-		{
-			name: "a key without a slash is the name",
-			fileKey: "job1.csv",
-			expected: "job1.csv",
-		},
-	])("$name", ({ fileKey, expected }) => {
-		expect(exportFileName(fileKey)).toBe(expected);
-	});
-});
-
-describe("formatExportCreatedAt", () => {
-	it.each<{ name: string; createdAt: string; expected: string }>([
-		{
-			name: "shows the UTC date and minute",
-			createdAt: "2026-12-31T04:05:59.000Z",
-			expected: "2026-12-31 04:05",
-		},
-		{
-			name: "pads a single-digit month and day",
-			createdAt: "2027-01-02T23:00:00Z",
-			expected: "2027-01-02 23:00",
-		},
-	])("$name", ({ createdAt, expected }) => {
-		expect(formatExportCreatedAt(createdAt)).toBe(expected);
 	});
 });
 

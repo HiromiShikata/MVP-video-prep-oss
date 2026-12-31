@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { formatUtcDate } from "./date";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { formatLocalDateTime, formatUtcDate } from "./date";
 
 describe("formatUtcDate", () => {
 	it.each([
@@ -8,5 +8,47 @@ describe("formatUtcDate", () => {
 		{ timestamp: "not a date", expected: "—" },
 	])("formats $timestamp as $expected", ({ timestamp, expected }) => {
 		expect(formatUtcDate(timestamp)).toBe(expected);
+	});
+});
+
+describe("formatLocalDateTime", () => {
+	const originalTimeZone = process.env.TZ;
+
+	beforeEach(() => {
+		process.env.TZ = "Asia/Tokyo";
+	});
+
+	afterEach(() => {
+		process.env.TZ = originalTimeZone;
+	});
+
+	it.each([
+		{
+			name: "shows the viewer's time zone, not UTC",
+			timestamp: "2027-01-07T14:28:00Z",
+			timeZone: "Asia/Tokyo",
+			expected: "2027-01-07 23:28",
+		},
+		{
+			name: "moves the date when the local day differs from the UTC day",
+			timestamp: "2026-12-31T20:00:00Z",
+			timeZone: "Asia/Tokyo",
+			expected: "2027-01-01 05:00",
+		},
+		{
+			name: "follows another viewer's time zone",
+			timestamp: "2027-01-07T14:28:00Z",
+			timeZone: "America/New_York",
+			expected: "2027-01-07 09:28",
+		},
+		{
+			name: "an invalid timestamp shows a dash",
+			timestamp: "not a date",
+			timeZone: "Asia/Tokyo",
+			expected: "—",
+		},
+	])("$name", ({ timestamp, timeZone, expected }) => {
+		process.env.TZ = timeZone;
+		expect(formatLocalDateTime(timestamp)).toBe(expected);
 	});
 });
