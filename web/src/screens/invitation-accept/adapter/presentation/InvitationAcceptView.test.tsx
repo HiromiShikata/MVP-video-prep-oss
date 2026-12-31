@@ -85,4 +85,13 @@ describe("InvitationAcceptView", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("places the submit button after the fields", () => {
+		const markup = renderToStaticMarkup(
+			<InvitationAcceptView {...baseProps} />,
+		);
+		expect(
+			markup.indexOf('for="invitation-password-confirmation"'),
+		).toBeLessThan(markup.indexOf(">登録<"));
+	});
 });

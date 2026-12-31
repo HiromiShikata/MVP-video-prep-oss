@@ -12,7 +12,7 @@ describe("csvTemplateHrefOf", () => {
 	it.each([
 		{
 			kind: "users" as const,
-			header: "email,name,displayLanguage,organizationName",
+			header: "email,name,organizationName",
 		},
 		{ kind: "organizations" as const, header: "name" },
 	])("$kind template holds the fixed header row", ({ kind, header }) => {
@@ -32,13 +32,13 @@ describe("csvColumnStatusesOf", () => {
 	it.each([
 		{
 			name: "a header with every required column matches",
-			csv: "email,name,displayLanguage\nx@example.com,Example,ja\n",
-			expected: ["合う", "合う", "合う", "直す"],
+			csv: "email,name,organizationName\nx@example.com,Example,Team\n",
+			expected: ["合う", "合う", "合う"],
 		},
 		{
 			name: "a header missing a column marks that column as to fix",
-			csv: "email,displayLanguage\n",
-			expected: ["合う", "直す", "合う", "直す"],
+			csv: "email\n",
+			expected: ["合う", "直す", "直す"],
 		},
 	])("$name", ({ csv, expected }) => {
 		const statuses = csvColumnStatusesOf("users", csv);
@@ -49,7 +49,6 @@ describe("csvColumnStatusesOf", () => {
 		expect(csvImportFieldsOf("users").map((field) => field.column)).toEqual([
 			"email",
 			"name",
-			"displayLanguage",
 			"organizationName",
 		]);
 	});

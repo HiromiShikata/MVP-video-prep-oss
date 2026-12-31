@@ -40,4 +40,20 @@ describe("DataTable", () => {
 		expect(markup).toContain("まだありません");
 		expect(markup).not.toContain("<table");
 	});
+
+	it("does not show an operation heading when every row has no operation", () => {
+		const markup = renderToStaticMarkup(
+			<DataTable
+				caption="テナント一覧"
+				columns={[
+					...columns,
+					{ key: "action", header: "操作", render: () => null },
+				]}
+				rows={[{ id: "1", name: "Example" }]}
+				getRowKey={(row) => row.id}
+				emptyState={null}
+			/>,
+		);
+		expect(markup).not.toContain(">操作<");
+	});
 });

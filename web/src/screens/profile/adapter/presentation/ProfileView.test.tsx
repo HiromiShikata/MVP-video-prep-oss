@@ -40,13 +40,14 @@ describe("ProfileView", () => {
 				">基本<",
 				">パスワード<",
 				'for="profile-name"',
-				'for="profile-display-language"',
 				'for="profile-current-password"',
+				'for="profile-new-password"',
+				'for="profile-new-password-confirmation"',
 				'autoComplete="new-password"',
 				">保存<",
 				">変更<",
 			],
-			absent: ['role="status"', 'role="alert"'],
+			absent: ['role="status"', 'role="alert"', "表示言語"],
 		},
 		{
 			name: "a saved message is announced as a status",
@@ -69,15 +70,6 @@ describe("ProfileView", () => {
 			contains: ["保存中", "disabled"],
 			absent: [],
 		},
-		{
-			name: "the display language offers Japanese and English",
-			props: {},
-			contains: [
-				'<option value="ja" selected="">日本語</option>',
-				'<option value="en">English</option>',
-			],
-			absent: [],
-		},
 	])("$name", ({ props, contains, absent }) => {
 		const markup = renderToStaticMarkup(
 			<ProfileView {...baseProps} {...props} />,
@@ -88,5 +80,17 @@ describe("ProfileView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+
+	it("uses the complete password labels", () => {
+		const markup = renderToStaticMarkup(<ProfileView {...baseProps} />);
+		expect(markup).toContain(">現在のパスワード<");
+		expect(markup).toContain(">新しいパスワード<");
+		expect(markup).toContain(">新しいパスワード（確認）<");
+	});
+
+	it("has one primary action across the profile screen", () => {
+		const markup = renderToStaticMarkup(<ProfileView {...baseProps} />);
+		expect(markup.match(/bg-primary/g) ?? []).toHaveLength(1);
 	});
 });

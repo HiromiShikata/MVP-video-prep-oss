@@ -57,6 +57,7 @@ describe("InvitationListView", () => {
 			name: "loaded: lists the invitation with its organization, role, status, expiry and cancel action",
 			props: {},
 			contains: [
+				"invitee@example.com",
 				"Example Team",
 				"Editor",
 				"未使用",
