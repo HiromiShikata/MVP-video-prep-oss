@@ -15,9 +15,16 @@ export const OrganizationListUseCase =
 		const rows = await d.organizationRepository.findByTenant(
 			input.actor.tenantId,
 		);
-		const visible = rows.filter(
-			(row) => decision(input.actor, [row.id]).allowed,
-		);
+		const memberCounts =
+			(await d.organizationRepository.findActiveMemberCountsByTenant?.(
+				input.actor.tenantId,
+			)) ?? new Map<string, number>();
+		const visible = rows
+			.filter((row) => decision(input.actor, [row.id]).allowed)
+			.map((row) => ({
+				...row,
+				memberCount: memberCounts.get(row.id) ?? 0,
+			}));
 		// An empty list is the answer for a tenant with no organizations yet, so the
 		// refusal is only for an actor with no view grant at all.
 		const access = decision(input.actor, []);

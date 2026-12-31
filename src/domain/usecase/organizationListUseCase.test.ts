@@ -24,6 +24,7 @@ const organizations: Organization[] = [
 	{ id: "org-b", tenantId: "tenant-a", name: "Org B", status: "active" },
 ];
 class Organizations implements OrganizationRepository {
+	aggregateCountCalls = 0;
 	async findById(tenantId: string, id: string) {
 		return (
 			organizations.find(
@@ -37,17 +38,36 @@ class Organizations implements OrganizationRepository {
 			(organization) => organization.tenantId === tenantId,
 		);
 	}
+	async findActiveMemberCountsByTenant(tenantId: string) {
+		this.aggregateCountCalls += 1;
+		return new Map(
+			organizations
+				.filter((organization) => organization.tenantId === tenantId)
+				.map((organization) => [
+					organization.id,
+					organization.id === "org-a" ? 2 : 0,
+				]),
+		);
+	}
 	async save() {}
 }
 
 describe("OrganizationListUseCase", () => {
 	it("filters organizations by the actor grant", async () => {
+		const organizationsRepository = new Organizations();
 		const result = await OrganizationListUseCase({
-			organizationRepository: new Organizations(),
+			organizationRepository: organizationsRepository,
 		})({ actor });
-		expect(
-			result.ok && result.value.map((organization) => organization.id),
-		).toEqual(["org-a"]);
+		expect(result.ok && result.value).toEqual([
+			{
+				id: "org-a",
+				tenantId: "tenant-a",
+				name: "Org A",
+				status: "active",
+				memberCount: 2,
+			},
+		]);
+		expect(organizationsRepository.aggregateCountCalls).toBe(1);
 	});
 	it("lists no organizations to a tenant-wide actor when the tenant has none", async () => {
 		const result = await OrganizationListUseCase({

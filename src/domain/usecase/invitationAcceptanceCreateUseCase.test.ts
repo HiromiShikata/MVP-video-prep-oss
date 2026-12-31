@@ -141,7 +141,7 @@ const setup = (
 			token,
 			name: "New Member",
 			password: "new-password-1",
-			displayLanguage: "ja" as const,
+			displayLanguage: "en" as const,
 		},
 	};
 };
@@ -190,6 +190,7 @@ describe("InvitationAcceptanceCreateUseCase", () => {
 		];
 		const result = await accept(tokenInput);
 		expect(result.ok).toBe(true);
+		expect(result.ok && result.value.user.displayLanguage).toBe("ja");
 		expect(acceptanceBatches.calls).toHaveLength(1);
 		expect(acceptanceBatches.calls[0]?.usedAt).toBe("2027-01-01T00:00:00.000Z");
 		for (const saveSpy of saveSpies) expect(saveSpy).not.toHaveBeenCalled();

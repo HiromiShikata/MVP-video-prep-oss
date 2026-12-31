@@ -46,6 +46,9 @@ class Roles implements RoleRepository {
 	async findRoleOrganizations() {
 		return [];
 	}
+	async findActiveMemberCountsByTenant() {
+		return new Map([["role-a", 3]]);
+	}
 	async countAssignments(roleId: string) {
 		return roleId === "role-a" ? 3 : 0;
 	}

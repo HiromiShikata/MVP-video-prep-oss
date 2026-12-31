@@ -187,8 +187,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\ninvalid,User,en,Org A\n",
+			csvText: "email,name,organizationName\ninvalid,User,Org A\n",
 		});
 		expect(result).toEqual({
 			ok: false,
@@ -208,30 +207,35 @@ describe("UserImportCreateUseCase", () => {
 			csvText,
 			roleId: null,
 		});
-		expect(
-			result.ok &&
-				"registeredCount" in result.value &&
-				result.value.registeredCount,
-		).toBe(2);
+		expect(result.ok && result.value.registeredCount).toBe(2);
 		expect(imports.calls).toHaveLength(1);
 		expect(
 			imports.calls[0]?.organizations.map((organization) => organization.name),
 		).toEqual(["Org B", "Org C"]);
 	});
-	it("checks a valid file in dry-run mode and registers nothing", async () => {
-		const { create, imports } = setup();
-		const result = await create({
+	it("validates a dry run without registering or issuing invitations", async () => {
+		const setupValue = setup();
+		const result = await setupValue.create({
 			actor,
-			kind: "organizations",
-			csvText: "name\nOrg B\nOrg C\n",
-			roleId: null,
+			kind: "users",
+			roleId: "role-member",
+			csvText: "email,name,organizationName\nnew@example.com,New,Org A\n",
 			dryRun: true,
 		});
-		expect(result).toEqual({
-			ok: true,
-			value: { dryRun: true, rowCount: 2 },
+		expect(result).toEqual({ ok: true, value: { rowCount: 1 } });
+		expect(setupValue.imports.calls).toHaveLength(0);
+	});
+	it("reports rowCount for a registered import", async () => {
+		const setupValue = setup();
+		const result = await setupValue.create({
+			actor,
+			kind: "organizations",
+			roleId: null,
+			csvText: "name\nOrg B\nOrg C\n",
+			dryRun: false,
 		});
-		expect(imports.calls).toHaveLength(0);
+		expect(result.ok && result.value.rowCount).toBe(2);
+		expect(setupValue.imports.calls).toHaveLength(1);
 	});
 	it("reports an already-member row as csv_invalid", async () => {
 		const setupValue = setup();
@@ -253,8 +257,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\nexisting@example.com,User,en,Org A\n",
+			csvText: "email,name,organizationName\nexisting@example.com,User,Org A\n",
 		});
 		expect(result).toEqual({
 			ok: false,
@@ -272,14 +275,20 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+			csvText: "email,name,organizationName\nnew@example.com,New,Org A\n",
 		});
 		expect(result.ok).toBe(true);
 		expect(setupValue.imports.calls).toHaveLength(1);
 		expect(setupValue.imports.calls[0]).toMatchObject({
 			kind: "users",
-			users: [{ email: "new@example.com", passwordHash: null }],
+			users: [
+				{
+					email: "new@example.com",
+					name: "New",
+					displayLanguage: "ja",
+					passwordHash: null,
+				},
+			],
 			invitations: [
 				{
 					invitation: { email: "new@example.com" },
@@ -306,8 +315,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId,
-			csvText:
-				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+			csvText: "email,name,organizationName\nnew@example.com,New,Org A\n",
 		});
 		expect(result).toEqual({ ok: false, error: { reason } });
 		expect(imports.calls).toHaveLength(0);
@@ -326,8 +334,7 @@ describe("UserImportCreateUseCase", () => {
 			actor,
 			kind: "users",
 			roleId: "role-member",
-			csvText:
-				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+			csvText: "email,name,organizationName\nnew@example.com,New,Org A\n",
 		});
 		expect(result).toEqual({
 			ok: false,

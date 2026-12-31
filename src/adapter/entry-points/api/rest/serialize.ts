@@ -12,6 +12,13 @@ export const userView = (user: User) => ({
 	accountKind: user.accountKind,
 });
 
+export const profileUserView = (user: User) => ({
+	id: user.id,
+	email: user.email,
+	name: user.name,
+	accountKind: user.accountKind,
+});
+
 export const tenantView = (tenant: Tenant) => ({
 	id: tenant.id,
 	name: tenant.name,

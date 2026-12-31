@@ -3,13 +3,10 @@ import { setCookie } from "hono/cookie";
 import type { ApiEnvironment } from "../apiEnvironment";
 import { sessionCookieName } from "../apiEnvironment";
 import { buildApiUseCases } from "../apiUseCases";
-import type { DisplayLanguage } from "../../../../domain/entity/user";
 import { sessionLifetimeSeconds } from "../../../../domain/usecase/sessionIssue";
 import { userView } from "./serialize";
 import { errorResponse, failureResponse } from "./errorResponse";
 import { readOptionalString, readRequestBody } from "./requestBody";
-
-const displayLanguages: readonly string[] = ["ja", "en"];
 
 export const invitationRoutes = new Hono<ApiEnvironment>()
 	.post("/invitation-lookups", async (c) => {
@@ -30,26 +27,13 @@ export const invitationRoutes = new Hono<ApiEnvironment>()
 		const name = body === null ? undefined : readOptionalString(body, "name");
 		const password =
 			body === null ? undefined : readOptionalString(body, "password");
-		const displayLanguage =
-			body === null ? undefined : readOptionalString(body, "displayLanguage");
-		if (
-			token === undefined ||
-			name === undefined ||
-			password === undefined ||
-			displayLanguage === undefined
-		) {
+		if (token === undefined || name === undefined || password === undefined) {
 			return errorResponse(c, 400, "invalid_request");
-		}
-		if (!displayLanguages.includes(displayLanguage)) {
-			return errorResponse(c, 422, "validation_failed", {
-				reason: "display_language_invalid",
-			});
 		}
 		const result = await buildApiUseCases(c.env.DB).invitationAcceptanceCreate({
 			token,
 			name,
 			password,
-			displayLanguage: displayLanguage as DisplayLanguage,
 		});
 		if (!result.ok) {
 			return failureResponse(c, result.error.reason);

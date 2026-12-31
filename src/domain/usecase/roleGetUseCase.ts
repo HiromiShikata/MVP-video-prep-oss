@@ -38,6 +38,10 @@ export const RoleGetUseCase =
 			role.kind === "superAdmin"
 		)
 			return fail({ reason: "role_target_not_found" });
+		const memberCounts =
+			(await d.roleRepository.findActiveMemberCountsByTenant?.(
+				input.actor.tenantId,
+			)) ?? new Map<string, number>();
 
 		const permissions = effectivePermissionsOfRole(
 			role,
@@ -49,7 +53,7 @@ export const RoleGetUseCase =
 				id: role.id,
 				name: role.name,
 				kind: role.kind,
-				memberCount: await (d.roleRepository.countAssignments?.(role.id) ?? 0),
+				memberCount: memberCounts.get(role.id) ?? 0,
 			},
 			permissions: permissions.map(
 				({ permissionCode, operations, visibleScope }) => ({

@@ -45,16 +45,16 @@ export const UserImportCreateUseCase =
 		dryRun?: boolean;
 	}): Promise<
 		DomainResult<
-			| {
-					record: UserOrganizationImport;
-					registeredCount: number;
-					invitations: readonly {
-						invitationId: string;
-						email: string;
-						token: string;
-					}[];
-			  }
-			| { dryRun: true; rowCount: number },
+			{
+				rowCount: number;
+				record?: UserOrganizationImport;
+				registeredCount?: number;
+				invitations?: readonly {
+					invitationId: string;
+					email: string;
+					token: string;
+				}[];
+			},
 			{
 				reason: string;
 				rowErrors?: readonly { rowNumber: number; reason: string }[];
@@ -146,8 +146,7 @@ export const UserImportCreateUseCase =
 					});
 			}
 		if (rowErrors.length > 0) return fail({ reason: "csv_invalid", rowErrors });
-		if (input.dryRun === true)
-			return succeed({ dryRun: true, rowCount: parsed.value.length });
+		if (input.dryRun) return succeed({ rowCount: parsed.value.length });
 		const newOrganizations: Organization[] = [];
 		const users: User[] = [];
 		const invitations: InvitationRecord[] = [];
@@ -171,7 +170,7 @@ export const UserImportCreateUseCase =
 					id: d.idGenerator.generate(),
 					email: row.email,
 					name: row.name.trim(),
-					displayLanguage: row.displayLanguage,
+					displayLanguage: "ja",
 					passwordHash: null,
 					accountKind: "member" as const,
 				};
@@ -219,6 +218,7 @@ export const UserImportCreateUseCase =
 			invitations,
 		});
 		return succeed({
+			rowCount: parsed.value.length,
 			record,
 			registeredCount: parsed.value.length,
 			invitations: invitationTokens,
