@@ -88,6 +88,7 @@ const statusOf = (reason: ClipUseCaseError["reason"]): ContentfulStatusCode => {
 		case "audio_incomplete":
 		case "not_processable":
 		case "candidate_not_adopted":
+		case "subtitle_lines_missing":
 		case "already_in_status":
 		case "already_running":
 		case "candidates_exist":
