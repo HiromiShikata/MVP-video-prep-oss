@@ -72,11 +72,17 @@ export const validateOrganizationImportCsv = (
 	text: string,
 ): DomainResult<readonly OrganizationImportRow[], ImportValidationError> => {
 	const records = parseCsv(text);
-	const [header, ...body] = records;
-	if (!header || !sameHeader(header.cells, organizationImportHeader)) {
+	const [headerRecord, ...body] = records;
+	if (
+		headerRecord === undefined ||
+		!sameHeader(headerRecord.cells, organizationImportHeader)
+	) {
 		return fail({
 			rowErrors: [
-				{ lineNumber: header?.lineNumber ?? 1, reason: "header_mismatch" },
+				{
+					lineNumber: headerRecord?.lineNumber ?? 1,
+					reason: "header_mismatch",
+				},
 			],
 		});
 	}
@@ -91,7 +97,8 @@ export const validateOrganizationImportCsv = (
 			});
 			continue;
 		}
-		const name = record.cells[0].trim();
+		const [rawName = ""] = record.cells;
+		const name = rawName.trim();
 		const nameError = validateName(name);
 		if (nameError !== null) {
 			errors.push({ lineNumber: record.lineNumber, reason: nameError });
@@ -112,11 +119,17 @@ export const validateUserImportCsv = (
 	existingOrganizationNames: readonly string[],
 ): DomainResult<readonly UserImportRow[], ImportValidationError> => {
 	const records = parseCsv(text);
-	const [header, ...body] = records;
-	if (!header || !sameHeader(header.cells, userImportHeader)) {
+	const [headerRecord, ...body] = records;
+	if (
+		headerRecord === undefined ||
+		!sameHeader(headerRecord.cells, userImportHeader)
+	) {
 		return fail({
 			rowErrors: [
-				{ lineNumber: header?.lineNumber ?? 1, reason: "header_mismatch" },
+				{
+					lineNumber: headerRecord?.lineNumber ?? 1,
+					reason: "header_mismatch",
+				},
 			],
 		});
 	}
@@ -131,9 +144,12 @@ export const validateUserImportCsv = (
 			});
 			continue;
 		}
-		const [rawEmail, rawName, rawLanguage, rawOrganization] = record.cells.map(
-			(cell) => cell.trim(),
-		);
+		const [
+			rawEmail = "",
+			rawName = "",
+			rawLanguage = "",
+			rawOrganization = "",
+		] = record.cells.map((cell) => cell.trim());
 		const email = rawEmail.toLowerCase();
 		const nameError = validateName(rawName);
 		if (!emailPattern.test(email)) {

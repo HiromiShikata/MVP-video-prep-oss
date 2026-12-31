@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createStyleGuideReferenceVideo, type StyleGuideReferenceVideo } from "./styleGuideReferenceVideo";
+import {
+	createStyleGuideReferenceVideo,
+	type StyleGuideReferenceVideo,
+} from "./styleGuideReferenceVideo";
 
 const base: StyleGuideReferenceVideo = {
 	id: "reference-video-1",
@@ -13,12 +16,18 @@ describe("createStyleGuideReferenceVideo", () => {
 	it("accepts a finished video with a positive duration and rejects zero", () => {
 		const cases = [
 			{ name: "positive duration", input: base, expected: null },
-			{ name: "zero duration", input: { ...base, durationSeconds: 0 }, expected: "duration_not_positive" },
+			{
+				name: "zero duration",
+				input: { ...base, durationSeconds: 0 },
+				expected: "duration_not_positive",
+			},
 		];
 		const results = cases.map((c) => {
 			const result = createStyleGuideReferenceVideo(c.input);
 			return { name: c.name, reason: result.ok ? null : result.error.reason };
 		});
-		expect(results).toEqual(cases.map((c) => ({ name: c.name, reason: c.expected })));
+		expect(results).toEqual(
+			cases.map((c) => ({ name: c.name, reason: c.expected })),
+		);
 	});
 });

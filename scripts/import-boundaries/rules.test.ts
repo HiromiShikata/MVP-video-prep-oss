@@ -36,6 +36,21 @@ describe("extractImportSpecifiers", () => {
 			expected: ["./d"],
 		},
 		{ name: "no import", source: `export const x = 1;`, expected: [] },
+		{
+			name: "string literals in a union type",
+			source: `export type PermissionOperation = "view" | "import" | "invite";`,
+			expected: [],
+		},
+		{
+			name: "string literal text that looks like a statement",
+			source: `const label = "import x from './x'";`,
+			expected: [],
+		},
+		{
+			name: "import type from a type-only position",
+			source: `type Adapter = import("../adapter/d1").D1Adapter;`,
+			expected: ["../adapter/d1"],
+		},
 	])("reads the specifiers of a $name", ({ source, expected }) => {
 		expect(extractImportSpecifiers(source)).toEqual(expected);
 	});
@@ -106,6 +121,22 @@ describe("findBoundaryViolations", () => {
 				source: `import { useState } from "react";\nimport { PRODUCT_NAME } from "../../../../../../src/domain/product";`,
 			},
 			reasons: [],
+		},
+		{
+			name: "domain union type with import and invite literals is not an import",
+			file: {
+				path: "src/domain/entity/permission.ts",
+				source: `export type PermissionOperation = "view" | "import" | "invite";`,
+			},
+			reasons: [],
+		},
+		{
+			name: "domain file imports an adapter through a type-only import",
+			file: {
+				path: "src/domain/entity/permission.ts",
+				source: `import type { D1Row } from "../../adapter/d1/row";`,
+			},
+			reasons: ["domain file imports outside src/domain"],
 		},
 		{
 			name: "container file may import a hook",
