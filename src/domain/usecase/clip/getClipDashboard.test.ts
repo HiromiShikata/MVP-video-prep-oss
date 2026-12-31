@@ -59,6 +59,7 @@ const setup = () => {
 		format: "csv",
 		status: { kind: "failed", reason: "stored failed" },
 		fileKey: null,
+		fileName: "failed.srt",
 	});
 	return fakes;
 };
@@ -85,6 +86,7 @@ describe("getClipDashboard", () => {
 				candidatesToConfirm: 1,
 				itemsToFix: 1,
 				exportsWaitingOrFailed: 1,
+				failedExportCount: 1,
 				expiredInvitations: 2,
 			},
 		});
@@ -107,9 +109,42 @@ describe("getClipDashboard", () => {
 				candidatesToConfirm: 1,
 				itemsToFix: 1,
 				exportsWaitingOrFailed: 0,
+				failedExportCount: 0,
 				expiredInvitations: 0,
 			},
 		});
 		expect(invitations.asked).toBe(0);
+	});
+
+	it("counts only visible failed exports separately from waiting or completed exports", async () => {
+		const fakes = setup();
+		const failedJob = fakes.state.exportJobs.get("job-a");
+		if (!failedJob)
+			throw new Error("Expected the dashboard fixture to include a failed job");
+		fakes.state.exportJobs.set("job-processing", {
+			...failedJob,
+			id: "job-processing",
+			status: { kind: "processing" },
+			fileName: "processing.srt",
+		});
+		fakes.state.exportJobs.set("job-completed", {
+			...failedJob,
+			id: "job-completed",
+			status: { kind: "completed" },
+			fileName: "completed.srt",
+		});
+		const result = await getClipDashboard(
+			{ ...fakes, invitations: invitationsWith(0).repository },
+			{
+				actor: actorWith([
+					grantFor("media", ["view"]),
+					grantFor("export", ["view"]),
+				]),
+				tenantId,
+				now: "2026-06-01T00:00:00.000Z",
+			},
+		);
+		expect(result.ok && result.value.failedExportCount).toBe(1);
+		expect(result.ok && result.value.exportsWaitingOrFailed).toBe(2);
 	});
 });

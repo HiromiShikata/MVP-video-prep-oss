@@ -62,6 +62,7 @@ describe("uploadReferenceVideoAudioChunk", () => {
 		const result = await uploadReferenceVideoAudioChunk(
 			{
 				styleGuides,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				files: fakes.files,
 				audioChunks: fakes.audioChunks,
 			},
@@ -89,6 +90,7 @@ describe("uploadReferenceVideoAudioChunk", () => {
 		const result = await uploadReferenceVideoAudioChunk(
 			{
 				styleGuides,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				files: fakes.files,
 				audioChunks: fakes.audioChunks,
 			},
@@ -112,6 +114,7 @@ describe("uploadReferenceVideoAudioChunk", () => {
 		const result = await uploadReferenceVideoAudioChunk(
 			{
 				styleGuides,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				files: fakes.files,
 				audioChunks: fakes.audioChunks,
 			},
@@ -135,6 +138,7 @@ describe("uploadReferenceVideoAudioChunk", () => {
 		const result = await uploadReferenceVideoAudioChunk(
 			{
 				styleGuides,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				files: fakes.files,
 				audioChunks: fakes.audioChunks,
 			},
@@ -159,6 +163,7 @@ describe("uploadReferenceVideoFrame", () => {
 		const result = await uploadReferenceVideoFrame(
 			{
 				styleGuides,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				files: fakes.files,
 				frames: fakes.frames,
 			},
@@ -184,6 +189,7 @@ describe("uploadReferenceVideoFrame", () => {
 		const result = await uploadReferenceVideoFrame(
 			{
 				styleGuides,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				files: fakes.files,
 				frames: fakes.frames,
 			},
@@ -197,5 +203,100 @@ describe("uploadReferenceVideoFrame", () => {
 			},
 		);
 		expect(result).toEqual({ ok: false, error: { reason: "forbidden" } });
+	});
+});
+
+describe("reference video uploads follow the organizations of the guide's registrant", () => {
+	const organizationActor = (tenantUserId: string) =>
+		actorWith(
+			[
+				{
+					...grantFor("style_guide", ["view", "edit"], "organization"),
+					roleOrganizationIds: ["org-a"],
+				},
+			],
+			tenantUserId,
+		);
+	const setupWithRegistrantOrganization = (organizationId: string) => {
+		const { fakes, styleGuides } = setup();
+		fakes.state.tenantUserOrganizations.push({
+			id: "membership-a",
+			tenantId,
+			tenantUserId: "user-a",
+			organizationId,
+		});
+		return { fakes, styleGuides };
+	};
+
+	it.each([
+		{
+			name: "allows an actor whose role holds the registrant's organization",
+			registrantOrganizationId: "org-a",
+			allowed: true,
+		},
+		{
+			name: "refuses a guide whose registrant belongs to another organization",
+			registrantOrganizationId: "org-b",
+			allowed: false,
+		},
+	])("chunk upload: $name", async ({ registrantOrganizationId, allowed }) => {
+		const { fakes, styleGuides } = setupWithRegistrantOrganization(
+			registrantOrganizationId,
+		);
+		const result = await uploadReferenceVideoAudioChunk(
+			{
+				styleGuides,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
+				files: fakes.files,
+				audioChunks: fakes.audioChunks,
+			},
+			{
+				actor: organizationActor("user-b"),
+				tenantId,
+				styleGuideId: guide.id,
+				referenceVideoId: video.id,
+				chunkIndex: 0,
+				startMs: 0,
+				durationMs: 60_000,
+				bytes: wavBytes(),
+			},
+		);
+		expect(result.ok).toBe(allowed);
+		expect(fakes.state.files.size > 0).toBe(allowed);
+	});
+
+	it.each([
+		{
+			name: "allows an actor whose role holds the registrant's organization",
+			registrantOrganizationId: "org-a",
+			allowed: true,
+		},
+		{
+			name: "refuses a guide whose registrant belongs to another organization",
+			registrantOrganizationId: "org-b",
+			allowed: false,
+		},
+	])("frame upload: $name", async ({ registrantOrganizationId, allowed }) => {
+		const { fakes, styleGuides } = setupWithRegistrantOrganization(
+			registrantOrganizationId,
+		);
+		const result = await uploadReferenceVideoFrame(
+			{
+				styleGuides,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
+				files: fakes.files,
+				frames: fakes.frames,
+			},
+			{
+				actor: organizationActor("user-b"),
+				tenantId,
+				styleGuideId: guide.id,
+				referenceVideoId: video.id,
+				atSeconds: 3,
+				bytes: pngBytes(),
+			},
+		);
+		expect(result.ok).toBe(allowed);
+		expect(fakes.state.files.size > 0).toBe(allowed);
 	});
 });

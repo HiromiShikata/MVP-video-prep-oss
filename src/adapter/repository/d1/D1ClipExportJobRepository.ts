@@ -16,7 +16,7 @@ type ExportJobRow = {
 	file_key: string | null;
 };
 
-const toJob = (row: ExportJobRow): ClipExportJob => ({
+const toJob = (row: ExportJobRow, fileName: string): ClipExportJob => ({
 	id: row.id,
 	tenantId: row.tenant_id,
 	sourceMediaId: row.source_media_id,
@@ -25,6 +25,7 @@ const toJob = (row: ExportJobRow): ClipExportJob => ({
 	format: row.format,
 	status: JSON.parse(row.status_json) as ProcessingState,
 	fileKey: row.file_key,
+	fileName,
 });
 
 export class D1ClipExportJobRepository implements ClipExportJobRepository {
@@ -44,6 +45,12 @@ export class D1ClipExportJobRepository implements ClipExportJobRepository {
 				JSON.stringify(job.status),
 				job.fileKey,
 			)
+			.run();
+		await this.db
+			.prepare(
+				"INSERT OR IGNORE INTO clip_export_job_names (tenant_id, export_job_id, file_name) VALUES (?,?,?)",
+			)
+			.bind(job.tenantId, job.id, job.fileName ?? "")
 			.run();
 		if (createdAt !== undefined) {
 			await this.db
@@ -94,8 +101,14 @@ export class D1ClipExportJobRepository implements ClipExportJobRepository {
 			)
 			.bind(tenantId, id)
 			.all<{ clip_candidate_id: string }>();
+		const name = await this.db
+			.prepare(
+				"SELECT file_name FROM clip_export_job_names WHERE tenant_id=? AND export_job_id=?",
+			)
+			.bind(tenantId, id)
+			.first<{ file_name: string }>();
 		return {
-			...toJob(row),
+			...toJob(row, name?.file_name ?? ""),
 			clipCandidateIds: candidates.results.map(
 				(candidate) => candidate.clip_candidate_id,
 			),
@@ -111,7 +124,13 @@ export class D1ClipExportJobRepository implements ClipExportJobRepository {
 			.all<ExportJobRow>();
 		return Promise.all(
 			result.results.map(async (row) => {
-				const job = toJob(row);
+				const name = await this.db
+					.prepare(
+						"SELECT file_name FROM clip_export_job_names WHERE tenant_id=? AND export_job_id=?",
+					)
+					.bind(tenantId, row.id)
+					.first<{ file_name: string }>();
+				const job = toJob(row, name?.file_name ?? "");
 				const candidates = await this.db
 					.prepare(
 						"SELECT clip_candidate_id FROM clip_export_job_candidates WHERE tenant_id=? AND export_job_id=? ORDER BY rowid",

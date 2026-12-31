@@ -1,5 +1,6 @@
 import type { ClipExportJob } from "../../entity/clipExportJob";
 import {
+	buildExportFileName,
 	buildClipTableCsv,
 	buildSubtitleSrt,
 } from "../../entity/clipExportJob";
@@ -42,7 +43,7 @@ export type ExportClipFileDependencies = {
 
 export type ExportClipFileInput = {
 	format: "srt" | "csv";
-	clipCandidateIds?: readonly string[];
+	clipCandidateIds: readonly string[];
 };
 
 export type ExportedFile = {
@@ -270,42 +271,11 @@ export const requestExport = async (
 	deps: ExportClipFileDependencies,
 	input: ExportContext & {
 		exportJobId: string;
-		request: ExportClipFileInput & Record<string, unknown>;
+		request: ExportClipFileInput;
 		createdAt?: string;
 	},
 ): Promise<DomainResult<ClipExportJob, ClipUseCaseError>> => {
-	const legacyCandidateId = Reflect.get(input.request, "clipCandidateId");
-	const legacySourceMediaId = Reflect.get(input.request, "sourceMediaId");
-	if (typeof legacySourceMediaId === "string") {
-		const legacyMedia = await deps.sourceMedia.findById(
-			input.tenantId,
-			legacySourceMediaId,
-		);
-		if (!legacyMedia) return fail({ reason: "not_found" });
-		if (
-			!mediaAllowed(
-				input,
-				legacyMedia,
-				"execute",
-				await organizationIdsOfMedia(deps, legacyMedia),
-			)
-		)
-			return fail({ reason: "forbidden" });
-	}
-	const ids =
-		input.request.clipCandidateIds ??
-		(typeof legacyCandidateId === "string"
-			? [legacyCandidateId]
-			: typeof legacySourceMediaId === "string"
-				? (
-						await deps.clipCandidates.findBySourceMedia(
-							input.tenantId,
-							legacySourceMediaId,
-						)
-					)
-						.filter((candidate) => candidate.status === "adopted")
-						.map((candidate) => candidate.id)
-				: []);
+	const ids = input.request.clipCandidateIds;
 	const resolved = await candidatesFor(deps, input.tenantId, ids, input.actor);
 	if (!resolved.ok) return resolved;
 	const firstMedia = resolved.value.media[0];
@@ -319,6 +289,11 @@ export const requestExport = async (
 		format: input.request.format,
 		status: { kind: "processing" },
 		fileKey: null,
+		fileName: buildExportFileName({
+			firstTitle: resolved.value.candidates[0]?.title ?? "",
+			additionalCount: ids.length - 1,
+			format: input.request.format,
+		}),
 	};
 	const createdAt = input.createdAt ?? deps.clock?.now();
 	const content = await contentFor(deps, job, resolved.value.candidates);
@@ -383,7 +358,11 @@ export const listExports = async (
 			visible.push({ ...job, createdAt });
 		}
 	}
-	return succeed(visible);
+	return succeed(
+		visible.sort((left, right) =>
+			right.createdAt.localeCompare(left.createdAt),
+		),
+	);
 };
 
 export const getExport = async (
@@ -417,7 +396,7 @@ export const downloadExport = async (
 	const bytes = await deps.files.get(job.value.fileKey);
 	if (!bytes) return fail({ reason: "not_found" });
 	return succeed({
-		fileName: `${job.value.id}.${job.value.format}`,
+		fileName: job.value.fileName ?? "",
 		contentType: contentTypeOf(job.value.format),
 		body: bytes,
 	});
