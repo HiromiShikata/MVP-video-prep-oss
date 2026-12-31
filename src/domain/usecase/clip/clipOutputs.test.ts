@@ -323,6 +323,24 @@ describe("exports", () => {
 		);
 	});
 
+	it("refuses an SRT export of an adopted candidate that has no subtitle lines", async () => {
+		const fakes = setup();
+		fakes.state.candidates.set("candidate-a", {
+			...candidateFixture({ status: "adopted" }),
+			tenantId,
+		});
+		const result = await requestExport(exportDeps(fakes), {
+			actor: fullClipActor(),
+			tenantId,
+			exportJobId: "job-3",
+			request: { format: "srt", clipCandidateId: "candidate-a" },
+		});
+		expect(result).toEqual({
+			ok: false,
+			error: { reason: "subtitle_lines_missing" },
+		});
+	});
+
 	it.each([
 		{ title: '=HYPERLINK("x")', expected: '\'=HYPERLINK("x")' },
 		{ title: "+1 plus", expected: "'+1 plus" },
