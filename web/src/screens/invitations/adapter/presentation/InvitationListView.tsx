@@ -77,7 +77,6 @@ const columns = (
 	canCancel: boolean,
 	onCancelInvitation: (invitationId: string) => void,
 ): ReadonlyArray<DataTableColumn<InvitationRowView>> => [
-	{ key: "email", header: "メールアドレス", render: (row) => row.email },
 	{
 		key: "organizations",
 		header: "組織",

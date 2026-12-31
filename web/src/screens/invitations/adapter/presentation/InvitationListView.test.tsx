@@ -57,7 +57,6 @@ describe("InvitationListView", () => {
 			name: "loaded: lists the invitation with its organization, role, status, expiry and cancel action",
 			props: {},
 			contains: [
-				"invitee@example.com",
 				"Example Team",
 				"Editor",
 				"未使用",
@@ -86,13 +85,13 @@ describe("InvitationListView", () => {
 					],
 				},
 			},
-			contains: ["used@example.com", "使用済み"],
+			contains: ["使用済み", "Editor"],
 			absent: [">取り消し<"],
 		},
 		{
 			name: "without permission the create and cancel actions are absent",
 			props: { canInvite: false },
-			contains: ["invitee@example.com"],
+			contains: ["Example Team"],
 			absent: ["招待を作成", ">取り消し<"],
 		},
 		{
@@ -167,7 +166,7 @@ describe("InvitationListView", () => {
 			name: "loading: shows the loading status",
 			props: { state: { status: "loading" } },
 			contains: ['role="status"'],
-			absent: ["invitee@example.com"],
+			absent: ["<table"],
 		},
 	])("$name", ({ props, contains, absent }) => {
 		const markup = renderToStaticMarkup(
