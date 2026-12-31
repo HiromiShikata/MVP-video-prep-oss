@@ -49,7 +49,7 @@ export const RoleGetUseCase =
 				id: role.id,
 				name: role.name,
 				kind: role.kind,
-				memberCount: await (d.roleRepository.countAssignments?.(role.id) ?? 0),
+				memberCount: await d.roleRepository.countAssignments(role.id),
 			},
 			permissions: permissions.map(
 				({ permissionCode, operations, visibleScope }) => ({

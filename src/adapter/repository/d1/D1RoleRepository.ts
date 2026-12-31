@@ -115,7 +115,12 @@ export class D1RoleRepository implements RoleRepository {
 	async countAssignments(roleId: string): Promise<number> {
 		const row = await this.db
 			.prepare(
-				"SELECT COUNT(*) AS count FROM tenant_user_roles WHERE role_id = ?",
+				`SELECT COUNT(*) AS count FROM tenant_user_roles
+				 JOIN tenant_users
+				   ON tenant_users.id = tenant_user_roles.tenant_user_id
+				  AND tenant_users.tenant_id = tenant_user_roles.tenant_id
+				 WHERE tenant_user_roles.role_id = ?
+				   AND tenant_users.status = 'active'`,
 			)
 			.bind(roleId)
 			.first<{ count: number }>();

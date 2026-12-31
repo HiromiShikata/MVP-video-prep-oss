@@ -12,7 +12,7 @@ export interface RoleRepository {
 	): Promise<ReadonlyMap<string, number>>;
 	findPermissions?(roleId: string): Promise<readonly RolePermission[]>;
 	findRoleOrganizations?(roleId: string): Promise<readonly RoleOrganization[]>;
-	countAssignments?(roleId: string): Promise<number>;
+	countAssignments(roleId: string): Promise<number>;
 	saveDefinition?(
 		role: Role,
 		permissions: readonly RolePermission[],

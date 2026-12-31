@@ -64,6 +64,10 @@ class Tokens implements TokenGenerator {
 	}
 }
 class Roles implements RoleRepository {
+	async countAssignments(_roleId: string): Promise<number> {
+		return 0;
+	}
+
 	async findActiveMemberCountsByTenant(
 		_tenantId: string,
 	): Promise<ReadonlyMap<string, number>> {
