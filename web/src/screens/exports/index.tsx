@@ -1,14 +1,15 @@
 import { useState } from "react";
+import { ApiError } from "../../api/apiClient";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import type { ClipExportFormat } from "../../../../src/domain/entity/clipExportJob";
 import { ExportsView } from "./adapter/presentation/ExportsView";
+import { useExportChanges, useExports } from "./adapter/repository/useExports";
+import type { ExportCreateRequest, ExportHistoryItem } from "./domain/api";
 import {
 	exportDownloadPath,
-	useExportChanges,
-	useExports,
-} from "./adapter/repository/useExports";
-import type { ExportCreateRequest, ExportHistoryItem } from "./domain/api";
-import { toggleExportCandidate } from "./domain/exportJob";
+	exportFailureNotice,
+	toggleExportCandidate,
+} from "./domain/exportJob";
 
 export type ExportsScreenProps = {
 	tenantId: string;
@@ -33,7 +34,12 @@ export function ExportsScreen({ tenantId }: ExportsScreenProps) {
 			},
 			(error: unknown) => {
 				setIsBusy(false);
-				setNotice(mutationFailureMessage(error, failure));
+				setNotice(
+					exportFailureNotice(
+						error instanceof ApiError ? error.code : undefined,
+						mutationFailureMessage(error, failure),
+					),
+				);
 			},
 		);
 	};

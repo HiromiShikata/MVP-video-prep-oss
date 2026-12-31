@@ -16,6 +16,9 @@ export type ClipCheckRow = {
 /** `GET /api/tenants/{tenantId}/clip-candidates/{id}/checks`. */
 export type ClipChecksResponse = ApiListResponse<ClipCheckRow> & {
 	clipCandidate: ClipCandidate;
-	/** The style guide the checks ran against; the screen shows its name. */
-	styleGuide: { id: string; name: string };
+	/**
+	 * The style guide the checks ran against, or null when the tenant has none
+	 * visible to the user; the screen then leads the user to register one.
+	 */
+	styleGuide: { id: string; name: string } | null;
 };

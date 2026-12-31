@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	isProcessingActive,
 	type ProcessingEvent,
 	type ProcessingState,
 	transitionProcessingState,
@@ -96,5 +97,19 @@ describe("transitionProcessingState", () => {
 				result: describeResult(c.state, c.event),
 			})),
 		).toEqual(cases.map((c) => ({ name: c.name, result: c.expected })));
+	});
+});
+
+describe("isProcessingActive", () => {
+	it.each([
+		{ state: { kind: "waiting" } as ProcessingState, expected: true },
+		{ state: { kind: "processing" } as ProcessingState, expected: true },
+		{ state: { kind: "completed" } as ProcessingState, expected: false },
+		{
+			state: { kind: "failed", reason: "service_failed" } as ProcessingState,
+			expected: false,
+		},
+	])("$state.kind is active: $expected", ({ state, expected }) => {
+		expect(isProcessingActive(state)).toBe(expected);
 	});
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	exportDownloadPath,
+	exportFailureNotice,
 	exportFailureReason,
 	exportFileName,
 	exportStatusBadge,
@@ -120,5 +122,27 @@ describe("toggleExportCandidate", () => {
 		},
 	])("$name", ({ selected, id, expected }) => {
 		expect(toggleExportCandidate(selected, id)).toEqual(expected);
+	});
+});
+
+describe("exportDownloadPath", () => {
+	it("points at the download of one export of the tenant", () => {
+		expect(exportDownloadPath("tenant-a", "export-1")).toBe(
+			"/api/tenants/tenant-a/exports/export-1/download",
+		);
+	});
+});
+
+describe("exportFailureNotice", () => {
+	it.each([
+		{
+			code: "subtitle_lines_missing",
+			expected:
+				"字幕の行がありません。先に字幕を作成してから、もう一度書き出してください。",
+		},
+		{ code: "service_failed", expected: "Example fallback" },
+		{ code: undefined, expected: "Example fallback" },
+	])("names the missing step for $code", ({ code, expected }) => {
+		expect(exportFailureNotice(code, "Example fallback")).toBe(expected);
 	});
 });

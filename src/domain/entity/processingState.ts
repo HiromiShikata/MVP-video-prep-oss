@@ -8,6 +8,10 @@ export type ProcessingState =
 	| { kind: "completed" }
 	| { kind: "failed"; reason: string; stage?: ProcessingStage };
 
+/** True while the queue still works on the state, so a screen showing it reads it again. */
+export const isProcessingActive = (state: ProcessingState): boolean =>
+	state.kind === "waiting" || state.kind === "processing";
+
 export type ProcessingEvent =
 	| { type: "start" }
 	| { type: "complete" }
