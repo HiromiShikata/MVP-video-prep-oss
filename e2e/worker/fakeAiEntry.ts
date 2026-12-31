@@ -25,6 +25,18 @@ const fakeAi = {
 							title: "Example clip",
 							reason: "Example reason",
 						},
+						{
+							startSeconds: 4,
+							endSeconds: 14,
+							title: "Example clip two",
+							reason: "Example reason two",
+						},
+						{
+							startSeconds: 6,
+							endSeconds: 16,
+							title: "Example clip three",
+							reason: "Example reason three",
+						},
 					],
 				},
 			};
