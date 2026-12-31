@@ -138,11 +138,7 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 		return {
 			styleGuides: new D1StyleGuideRepository(c.env.DB),
 			sourceMedia: new D1SourceMediaRepository(c.env.DB),
-			tenants: {
-				findById: (id: string) => tenantRepository.findById(id),
-				save: (tenant: Parameters<D1TenantRepository["save"]>[0]) =>
-					tenantRepository.save(tenant),
-			},
+			tenants: tenantRepository,
 			grants,
 			files: new R2FileStorage(c.env.MEDIA),
 		};
