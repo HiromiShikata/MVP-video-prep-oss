@@ -1,0 +1,150 @@
+import { useEffect, type ReactNode } from "react";
+import { PRODUCT_NAME } from "../../src/domain/product";
+import { AppShellScreen } from "./screens/app-shell";
+import { DashboardScreen } from "./screens/dashboard";
+import { InvitationAcceptScreen } from "./screens/invitation-accept";
+import { LoginScreen } from "./screens/login";
+import { ProfileScreen } from "./screens/profile";
+import { TenantCreateScreen } from "./screens/tenant-create";
+import { TenantsScreen } from "./screens/tenants";
+import { homePath, decideRouteDecision } from "./routing/redirect";
+import {
+	internalLinkPath,
+	navigateTo,
+	useLocation,
+} from "./routing/useLocation";
+import { parseRoute, routePaths } from "./routing/routes";
+import { buildNavigationItems } from "./routing/navigation";
+import { ErrorState, LoadingState } from "./components/ui/StateViews";
+import { useSession } from "./session/useSession";
+import type { SessionState } from "./session/session";
+import type { SessionLoadState } from "./session/sessionLoadState";
+
+const userMenuItems = [
+	{ key: "profile", label: "プロフィール", href: routePaths.profile() },
+	{ key: "logout", label: "ログアウト", href: routePaths.logout() },
+];
+
+const handleLinkClick = (event: globalThis.MouseEvent) => {
+	if (
+		event.defaultPrevented ||
+		event.button !== 0 ||
+		event.metaKey ||
+		event.ctrlKey ||
+		event.shiftKey ||
+		event.altKey
+	) {
+		return;
+	}
+	const target =
+		event.target instanceof Element ? event.target.closest("a") : null;
+	if (target === null) {
+		return;
+	}
+	const path = internalLinkPath(target);
+	if (path !== null) {
+		event.preventDefault();
+		navigateTo(path);
+	}
+};
+
+const withShell = (
+	session: SessionState,
+	pathname: string,
+	children: ReactNode,
+): ReactNode => (
+	<AppShellScreen
+		productName={PRODUCT_NAME}
+		navigationItems={buildNavigationItems(session, pathname)}
+		userName={session.user.name}
+		userMenuItems={userMenuItems}
+	>
+		{children}
+	</AppShellScreen>
+);
+
+const renderSignedIn = (
+	state: Extract<SessionLoadState, { status: "signedIn" }>,
+	route: ReturnType<typeof parseRoute>,
+	pathname: string,
+	onRefresh: () => void,
+): ReactNode => {
+	const { session } = state;
+	switch (route.kind) {
+		case "tenants":
+			return withShell(session, pathname, <TenantsScreen />);
+		case "tenantCreate":
+			return withShell(session, pathname, <TenantCreateScreen />);
+		case "tenantDashboard":
+			return withShell(session, pathname, <DashboardScreen />);
+		case "profile":
+			return withShell(
+				session,
+				pathname,
+				<ProfileScreen session={session} onSaved={onRefresh} />,
+			);
+		default:
+			return withShell(
+				session,
+				pathname,
+				<p className="text-base">ページが見つかりません。</p>,
+			);
+	}
+};
+
+export function App() {
+	const location = useLocation();
+	const sessionController = useSession();
+	const { state, refresh, setSession, signOut } = sessionController;
+	const route = parseRoute(location.pathname, location.search);
+	const decision = decideRouteDecision(route, state);
+	const redirectPath = decision.kind === "redirect" ? decision.path : null;
+	const isLogout = route.kind === "logout";
+
+	useEffect(() => {
+		if (redirectPath !== null) {
+			navigateTo(redirectPath, "replace");
+		}
+	}, [redirectPath]);
+
+	useEffect(() => {
+		document.addEventListener("click", handleLinkClick);
+		return () => document.removeEventListener("click", handleLinkClick);
+	}, []);
+
+	useEffect(() => {
+		if (!isLogout) {
+			return;
+		}
+		signOut().finally(() => navigateTo(routePaths.login(), "replace"));
+	}, [isLogout, signOut]);
+
+	const content = (() => {
+		if (redirectPath !== null || isLogout) {
+			return <LoadingState />;
+		}
+		if (state.status === "failed") {
+			return <ErrorState message={state.message} onRetry={refresh} />;
+		}
+		if (route.kind === "login") {
+			return <LoginScreen onSignedIn={setSession} />;
+		}
+		if (route.kind === "invitationAccept") {
+			return (
+				<InvitationAcceptScreen
+					token={route.token}
+					onAccepted={(session) => {
+						setSession(session);
+						navigateTo(homePath({ status: "signedIn", session }));
+					}}
+				/>
+			);
+		}
+		if (state.status === "loading" || state.status === "signedOut") {
+			return <LoadingState />;
+		}
+		return renderSignedIn(state, route, location.pathname, refresh);
+	})();
+
+	return <>{content}</>;
+}
