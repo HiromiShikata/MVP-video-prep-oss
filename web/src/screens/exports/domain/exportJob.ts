@@ -1,6 +1,5 @@
 import type { ClipExportFormat } from "../../../../../src/domain/entity/clipExportJob";
 import type { ProcessingState } from "../../../../../src/domain/entity/processingState";
-import type { Timestamp } from "../../../../../src/domain/entity/timestamp";
 
 /**
  * The notice for a failed export start. A subtitle export with no subtitle lines names
@@ -57,16 +56,6 @@ export const exportFailureReason = (status: ProcessingState): string | null =>
 	status.kind === "failed" ? status.reason : null;
 
 /** The last part of the stored file key, or a dash while there is no file. */
-export const exportFileName = (fileKey: string | null): string =>
-	fileKey === null ? "—" : (fileKey.split("/").pop() ?? fileKey);
-
-/** A time in UTC as `YYYY-MM-DD HH:mm`. */
-export const formatExportCreatedAt = (createdAt: Timestamp): string => {
-	const date = new Date(createdAt);
-	const pad = (value: number): string => String(value).padStart(2, "0");
-	return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
-};
-
 /** Adds or removes one candidate from the selection, keeping the order it was picked. */
 export const toggleExportCandidate = (
 	selectedIds: ReadonlyArray<string>,

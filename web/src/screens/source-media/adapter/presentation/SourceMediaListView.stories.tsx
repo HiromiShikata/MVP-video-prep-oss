@@ -13,6 +13,8 @@ const rows = [
 		registeredByTenantUserId: "u1",
 		registeredAt: "2026-12-30T09:00:00Z",
 		retentionExpiresAt: "2027-01-29T09:00:00Z",
+		proposedClipCandidateCount: 2,
+		fixCheckCount: 0,
 	},
 	{
 		id: "m2",
@@ -28,6 +30,8 @@ const rows = [
 		registeredByTenantUserId: "u1",
 		registeredAt: "2026-12-31T01:00:00Z",
 		retentionExpiresAt: "2027-01-30T01:00:00Z",
+		proposedClipCandidateCount: 0,
+		fixCheckCount: 1,
 	},
 ];
 

@@ -10,7 +10,7 @@ const movie = new File(["x"], "reference.mp4", { type: "video/mp4" });
 
 const validForm: ReferenceVideoForm = {
 	file: movie,
-	durationText: "00:09:00",
+	durationSeconds: 540,
 	kind: "finished",
 };
 
@@ -27,19 +27,19 @@ describe("validateReferenceVideoForm", () => {
 			hasError: true,
 		},
 		{
-			name: "a blank duration",
-			form: { ...validForm, durationText: "" },
+			name: "a length not read from the file yet",
+			form: { ...validForm, durationSeconds: null },
 			hasError: true,
 		},
 		{
-			name: "a zero duration",
-			form: { ...validForm, durationText: "00:00:00" },
+			name: "a zero length read from the file",
+			form: { ...validForm, durationSeconds: 0 },
 			hasError: true,
 		},
 		{
-			name: "a duration without the colon form",
-			form: { ...validForm, durationText: "540" },
-			hasError: true,
+			name: "a length of one second",
+			form: { ...validForm, durationSeconds: 1 },
+			hasError: false,
 		},
 	])("reports an error for $name: $hasError", ({ form, hasError }) => {
 		expect(hasReferenceVideoFormErrors(validateReferenceVideoForm(form))).toBe(
@@ -50,6 +50,15 @@ describe("validateReferenceVideoForm", () => {
 	it("names the file error when no file is chosen", () => {
 		expect(validateReferenceVideoForm(initialReferenceVideoForm).file).toBe(
 			"動画のファイルを選んでください。",
+		);
+	});
+
+	it("names the length error when the length could not be read", () => {
+		expect(
+			validateReferenceVideoForm({ ...validForm, durationSeconds: null })
+				.duration,
+		).toBe(
+			"動画の尺を読み取れませんでした。1 秒以上の動画を選び直してください。",
 		);
 	});
 });

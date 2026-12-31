@@ -108,7 +108,7 @@ export function SubtitleEditorView({
 					{notice}
 				</p>
 			)}
-			<div className="grid gap-6 md:grid-cols-2">
+			<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 				<div className="sticky top-0 z-10 flex flex-col gap-3 bg-background md:static">
 					<SourceVideoPlayer
 						src={sourceMediaUrl}
@@ -125,31 +125,36 @@ export function SubtitleEditorView({
 								key={line.key}
 								className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3"
 							>
-								<div className="flex flex-wrap items-center gap-2">
-									<span className="w-8 tabular-nums text-muted-foreground">
+								<div className="flex items-center gap-2">
+									<span className="w-8 shrink-0 tabular-nums text-muted-foreground">
 										{index + 1}
 									</span>
 									<input
 										aria-label={`${index + 1}行目の開始`}
-										className={`${inputClassName} w-40`}
+										className={`${inputClassName} min-w-0 flex-1 md:w-40 md:flex-none`}
 										value={line.startText}
 										disabled={isBusy}
 										onChange={(event) =>
 											onLineChange(index, "startText", event.target.value)
 										}
 									/>
-									<span aria-hidden="true" className="text-muted-foreground">
+									<span
+										aria-hidden="true"
+										className="shrink-0 text-muted-foreground"
+									>
 										〜
 									</span>
 									<input
 										aria-label={`${index + 1}行目の終了`}
-										className={`${inputClassName} w-40`}
+										className={`${inputClassName} min-w-0 flex-1 md:w-40 md:flex-none`}
 										value={line.endText}
 										disabled={isBusy}
 										onChange={(event) =>
 											onLineChange(index, "endText", event.target.value)
 										}
 									/>
+								</div>
+								<div className="flex items-center gap-2">
 									<Button
 										variant="secondary"
 										disabled={isBusy}

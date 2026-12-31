@@ -14,11 +14,13 @@ import {
 } from "../../../../components/ui/StateViews";
 import { formatTimecode } from "../../../../format/timecode";
 import { formatUtcDate } from "../../../../format/date";
-import type { SourceMedia } from "../../../../../../src/domain/entity/sourceMedia";
-import { processingStateView } from "../../domain/sourceMediaListRow";
+import {
+	type SourceMediaListItem,
+	processingStateView,
+} from "../../domain/sourceMediaListRow";
 
 export type SourceMediaListViewProps = {
-	state: ResourceState<ReadonlyArray<SourceMedia>>;
+	state: ResourceState<ReadonlyArray<SourceMediaListItem>>;
 	onRetry: () => void;
 	onRegister: () => void;
 	onOpen: (sourceMediaId: string) => void;
@@ -26,7 +28,7 @@ export type SourceMediaListViewProps = {
 
 const columns = (
 	onOpen: (sourceMediaId: string) => void,
-): ReadonlyArray<DataTableColumn<SourceMedia>> => [
+): ReadonlyArray<DataTableColumn<SourceMediaListItem>> => [
 	{ key: "name", header: "名前", render: (row) => row.name },
 	{
 		key: "duration",
@@ -40,6 +42,18 @@ const columns = (
 			const view = processingStateView(row.processingState);
 			return <StatusBadge tone={view.tone} label={view.label} />;
 		},
+	},
+	{
+		key: "proposedClipCandidateCount",
+		header: "確認待ち",
+		render: (row) => (
+			<span className="tabular-nums">{row.proposedClipCandidateCount}</span>
+		),
+	},
+	{
+		key: "fixCheckCount",
+		header: "直す",
+		render: (row) => <span className="tabular-nums">{row.fixCheckCount}</span>,
 	},
 	{
 		key: "registeredAt",
@@ -71,7 +85,7 @@ export function SourceMediaListView({
 		</Button>
 	);
 	return (
-		<div className="flex flex-col gap-6 p-6">
+		<div className="flex flex-col gap-6">
 			<PageHeader breadcrumbs={[]} title="素材" action={registerButton} />
 			{state.status === "loading" ? <LoadingState /> : null}
 			{state.status === "failed" ? (

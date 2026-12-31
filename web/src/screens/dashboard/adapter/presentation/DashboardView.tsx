@@ -1,9 +1,9 @@
 import {
-	CircleAlert,
-	Calendar,
 	ChevronRight,
+	CircleAlert,
 	Download,
 	Scissors,
+	XCircle,
 } from "lucide-react";
 import type { ResourceState } from "../../../../api/resourceState";
 import { PageHeader } from "../../../../components/ui/PageHeader";
@@ -23,8 +23,8 @@ export type DashboardViewProps = {
 const cardIcon: Record<DashboardCardKey, typeof Scissors> = {
 	clipCandidates: Scissors,
 	fixChecks: CircleAlert,
-	exports: Download,
-	invitations: Calendar,
+	failedSourceMedia: XCircle,
+	failedExports: Download,
 };
 
 export function DashboardView({ state, onRetry }: DashboardViewProps) {
@@ -63,7 +63,7 @@ export function DashboardView({ state, onRetry }: DashboardViewProps) {
 										<Icon aria-hidden="true" size={16} />
 										{card.title}
 									</span>
-									<span className="text-2xl font-bold text-foreground">
+									<span className="text-4xl font-bold tabular-nums text-foreground">
 										{card.count}
 									</span>
 									<span className="mt-auto flex items-center justify-between text-sm text-muted-foreground">

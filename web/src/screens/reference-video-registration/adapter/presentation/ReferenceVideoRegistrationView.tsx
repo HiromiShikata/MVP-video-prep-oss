@@ -5,7 +5,7 @@ import {
 	type Breadcrumb,
 } from "../../../../components/ui/PageHeader";
 import { SelectField } from "../../../../components/ui/SelectField";
-import { TextField } from "../../../../components/ui/TextField";
+import { formatTimecode } from "../../../../format/timecode";
 import { videoFileInputAccept } from "../../../../format/videoFile";
 import type {
 	ReferenceVideoForm,
@@ -19,12 +19,25 @@ export type ReferenceVideoRegistrationViewProps = {
 	isSaving: boolean;
 	failureMessage: string | null;
 	onSelectFile: (file: File | null) => void;
-	onChangeDuration: (durationText: string) => void;
 	onSubmit: () => void;
 	onCancel: () => void;
 };
 
 const kindOptions = [{ value: "finished", label: "完成版" }];
+
+/** The length read from the chosen file, shown instead of typed. */
+const durationText = (
+	form: ReferenceVideoForm,
+	errors: ReferenceVideoFormErrors,
+): string => {
+	if (form.durationSeconds !== null) {
+		return formatTimecode(form.durationSeconds);
+	}
+	if (form.file === null || errors.duration !== null) {
+		return "—";
+	}
+	return "読み取り中";
+};
 
 export function ReferenceVideoRegistrationView({
 	breadcrumbs,
@@ -33,12 +46,11 @@ export function ReferenceVideoRegistrationView({
 	isSaving,
 	failureMessage,
 	onSelectFile,
-	onChangeDuration,
 	onSubmit,
 	onCancel,
 }: ReferenceVideoRegistrationViewProps) {
 	return (
-		<div className="flex flex-col gap-6 p-6">
+		<div className="flex flex-col gap-6">
 			<PageHeader
 				breadcrumbs={breadcrumbs}
 				title="参考動画の登録"
@@ -98,15 +110,15 @@ export function ReferenceVideoRegistrationView({
 						onChange={() => {}}
 						disabled={isSaving}
 					/>
-					<TextField
-						id="reference-video-duration"
-						label="尺（00:00:00 の形）"
-						value={form.durationText}
-						onChange={onChangeDuration}
-						required
-						disabled={isSaving}
-						error={errors.duration}
-					/>
+					<div className="flex flex-col gap-1">
+						<span className="text-sm font-bold text-foreground">尺</span>
+						<p className="text-base tabular-nums text-foreground">
+							{durationText(form, errors)}
+						</p>
+						{errors.duration === null ? null : (
+							<p className="text-sm text-danger">{errors.duration}</p>
+						)}
+					</div>
 				</div>
 			</section>
 			{isSaving ? (

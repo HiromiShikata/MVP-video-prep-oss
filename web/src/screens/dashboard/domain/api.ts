@@ -7,8 +7,8 @@ export type DashboardResponse = {
 	proposedClipCandidateCount: number;
 	/** Checks whose verdict is `fix`. */
 	fixCheckCount: number;
-	/** Export jobs whose status is `waiting`, `processing` or `failed`. */
-	waitingExportCount: number;
-	/** Invitations that have passed their expiry and were neither used nor cancelled. */
-	expiredInvitationCount: number;
+	/** Source media whose processing failed. */
+	failedSourceMediaCount: number;
+	/** Export jobs whose status is `failed`. */
+	failedExportCount: number;
 };

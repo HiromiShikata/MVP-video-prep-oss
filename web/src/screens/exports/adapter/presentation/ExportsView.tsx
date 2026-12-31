@@ -14,6 +14,7 @@ import {
 	LoadingState,
 } from "../../../../components/ui/StateViews";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import { formatLocalDateTime } from "../../../../format/date";
 import { formatClipTime } from "../../../../format/timecode";
 import type { ClipExportFormat } from "../../../../../../src/domain/entity/clipExportJob";
 import type {
@@ -23,11 +24,9 @@ import type {
 } from "../../domain/api";
 import {
 	exportFailureReason,
-	exportFileName,
 	exportFormatItems,
 	exportFormatLabel,
 	exportStatusBadge,
-	formatExportCreatedAt,
 } from "../../domain/exportJob";
 
 export type ExportsViewProps = {
@@ -135,7 +134,7 @@ function HistoryTable({
 		{
 			key: "name",
 			header: "名前",
-			render: (job) => exportFileName(job.fileKey),
+			render: (job) => job.fileName,
 		},
 		{
 			key: "format",
@@ -160,10 +159,10 @@ function HistoryTable({
 		},
 		{
 			key: "createdAt",
-			header: "作成日時（UTC）",
+			header: "作成日時",
 			render: (job) => (
 				<span className="tabular-nums">
-					{formatExportCreatedAt(job.createdAt)}
+					{formatLocalDateTime(job.createdAt)}
 				</span>
 			),
 		},
@@ -267,7 +266,7 @@ export function ExportsView({
 					{notice}
 				</p>
 			)}
-			<div className="grid gap-6 md:grid-cols-2">
+			<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 				<Card title="採用候補">
 					<CandidateSelection
 						candidates={state.data.adoptedCandidates}

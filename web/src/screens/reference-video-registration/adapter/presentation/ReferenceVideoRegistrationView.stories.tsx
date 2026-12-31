@@ -12,12 +12,11 @@ const meta = {
 			{ label: "制作基準の詳細", href: "/tenants/t1/style-guides/g1" },
 			{ label: "参考動画の登録" },
 		],
-		form: { file: null, durationText: "", kind: "finished" },
+		form: { file: null, durationSeconds: null, kind: "finished" },
 		errors: noErrors,
 		isSaving: false,
 		failureMessage: null,
 		onSelectFile: () => {},
-		onChangeDuration: () => {},
 		onSubmit: () => {},
 		onCancel: () => {},
 	},
@@ -33,7 +32,7 @@ export const Filled: Story = {
 			file: new File(["example"], "reference-example.mp4", {
 				type: "video/mp4",
 			}),
-			durationText: "00:09:00",
+			durationSeconds: 540,
 			kind: "finished",
 		},
 	},
@@ -42,7 +41,8 @@ export const ValidationErrors: Story = {
 	args: {
 		errors: {
 			file: "動画のファイルを選んでください。",
-			duration: "00:00:00 の形で、1 秒以上を入力してください。",
+			duration:
+				"動画の尺を読み取れませんでした。1 秒以上の動画を選び直してください。",
 		},
 	},
 };

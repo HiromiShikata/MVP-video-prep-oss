@@ -6,8 +6,8 @@ import { DashboardView, type DashboardViewProps } from "./DashboardView";
 const cards = dashboardCards({
 	proposedClipCandidateCount: 3,
 	fixCheckCount: 0,
-	waitingExportCount: 1,
-	expiredInvitationCount: 0,
+	failedSourceMediaCount: 1,
+	failedExportCount: 0,
 }).map((card) => ({ ...card, href: `/tenants/t1/${card.section}` }));
 
 const baseProps: DashboardViewProps = {
@@ -29,9 +29,9 @@ describe("DashboardView", () => {
 				"ダッシュボード",
 				"今すぐ対応",
 				"確認待ちの候補",
-				"照合で直す項目",
-				"書き出しの待ち",
-				"期限切れの招待",
+				"直す項目",
+				"失敗した素材",
+				"失敗した書き出し",
 				'href="/tenants/t1/source-media"',
 				'href="/tenants/t1/exports"',
 			],
