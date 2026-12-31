@@ -1,4 +1,4 @@
-import type { ProcessingState } from "../../../domain/entity/processingState";
+import { decodeProcessingState } from "../../../domain/entity/processingState";
 import type {
 	SourceMediaAudioChunk,
 	SourceMediaAudioChunkRepository,
@@ -43,7 +43,7 @@ export class D1SourceMediaAudioChunkRepository
 			fileKey: String(row.file_key),
 			startMs: Number(row.start_ms),
 			durationMs: Number(row.duration_ms),
-			status: JSON.parse(String(row.status_json)) as ProcessingState,
+			status: decodeProcessingState(JSON.parse(String(row.status_json))),
 		}));
 	}
 }

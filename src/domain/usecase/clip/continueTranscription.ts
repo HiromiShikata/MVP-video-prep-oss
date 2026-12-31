@@ -1,6 +1,7 @@
 import type { ClipCandidate } from "../../entity/clipCandidate";
 import { createClipCandidate } from "../../entity/clipCandidate";
 import type { SourceMedia } from "../../entity/sourceMedia";
+import type { ProcessingFailureCode } from "../../entity/processingState";
 import { transitionProcessingState } from "../../entity/processingState";
 import type { TranscriptSegment } from "../../entity/sourceMediaTranscript";
 import { type DomainResult, fail, succeed } from "../../result";
@@ -21,6 +22,7 @@ import {
 } from "./clipConstants";
 import {
 	externalFailureReason,
+	externalFailureCode,
 	failedProcessingState,
 } from "./transcriptionFailure";
 import { nowIso, queuedProcessingState, stageOf } from "./staleProcessing";
@@ -113,11 +115,12 @@ const failMedia = async (
 	deps: ContinueTranscriptionDependencies,
 	media: SourceMedia,
 	reason: string,
+	code: ProcessingFailureCode = "job_failed",
 ): Promise<ContinueTranscriptionOutcome> => {
 	await saveMediaState(
 		deps,
 		media,
-		failedProcessingState(media.processingState, reason),
+		failedProcessingState(media.processingState, reason, code),
 	);
 	return "failed";
 };
@@ -143,9 +146,13 @@ const failChunk = async (
 	media: SourceMedia,
 	chunk: SourceMediaAudioChunk,
 	reason: string,
+	code: ProcessingFailureCode,
 ): Promise<ContinueTranscriptionOutcome> => {
-	await deps.audioChunks.save({ ...chunk, status: { kind: "failed", reason } });
-	return failMedia(deps, media, reason);
+	await deps.audioChunks.save({
+		...chunk,
+		status: { kind: "failed", reason, reasonCode: code },
+	});
+	return failMedia(deps, media, reason, code);
 };
 
 const transcribePendingChunk = async (
@@ -158,7 +165,13 @@ const transcribePendingChunk = async (
 		fileKey: chunk.fileKey,
 	});
 	if (!result.ok) {
-		return failChunk(deps, media, chunk, externalFailureReason(result.error));
+		return failChunk(
+			deps,
+			media,
+			chunk,
+			externalFailureReason(result.error),
+			externalFailureCode(result.error),
+		);
 	}
 	const normalized = normalizeChunkSegments(result.value, chunk.durationMs);
 	if (!normalized.ok) {
@@ -167,6 +180,7 @@ const transcribePendingChunk = async (
 			media,
 			chunk,
 			"AI returned an invalid transcription. Run it again.",
+			"invalid_transcription",
 		);
 	}
 	await deps.transcriptSegments.replaceChunk(
@@ -216,7 +230,12 @@ const generateNextWindow = async (
 		sourceDurationSeconds: media.durationSeconds,
 	});
 	if (!generated.ok) {
-		return failMedia(deps, media, externalFailureReason(generated.error));
+		return failMedia(
+			deps,
+			media,
+			externalFailureReason(generated.error),
+			externalFailureCode(generated.error),
+		);
 	}
 	const candidates = normalizeProposalCandidates({
 		sourceMediaId: media.id,
@@ -255,7 +274,12 @@ export const continueTranscription = async (
 		chunks.every((chunk, index) => chunk.chunkIndex === index);
 	if (!complete) {
 		return succeed(
-			await failMedia(deps, media, "Audio chunks are incomplete."),
+			await failMedia(
+				deps,
+				media,
+				"Audio chunks are incomplete.",
+				"audio_incomplete",
+			),
 		);
 	}
 	const pending = chunks.find((chunk) => chunk.status.kind !== "completed");

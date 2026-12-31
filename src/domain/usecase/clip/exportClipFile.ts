@@ -196,6 +196,7 @@ const storeExport = async (
 			status: {
 				kind: "failed" as const,
 				reason: "Export file could not be stored. Run the export again.",
+				reasonCode: "export_storage_failed" as const,
 			},
 			fileKey: null,
 		};

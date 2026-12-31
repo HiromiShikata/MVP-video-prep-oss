@@ -48,6 +48,7 @@ export const expireStaleMedia = (
 				processingState: {
 					kind: "failed",
 					reason: CLIP_STALE_REASON,
+					reasonCode: "stale",
 					...(stageOf(media.processingState) === undefined
 						? {}
 						: { stage: stageOf(media.processingState) }),

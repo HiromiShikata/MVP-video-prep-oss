@@ -19,6 +19,7 @@ export const failClipJob = async (
 	const failed = transitionProcessingState(media.processingState, {
 		type: "fail",
 		reason: input.reason ?? CLIP_JOB_FAILED_REASON,
+		reasonCode: "job_failed",
 	});
 	if (!failed.ok) {
 		return media;

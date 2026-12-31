@@ -2,7 +2,10 @@ import type {
 	ClipExportFormat,
 	ClipExportJob,
 } from "../../../domain/entity/clipExportJob";
-import type { ProcessingState } from "../../../domain/entity/processingState";
+import {
+	decodeProcessingState,
+	type ProcessingState,
+} from "../../../domain/entity/processingState";
 import type { Timestamp } from "../../../domain/entity/timestamp";
 import type { ClipExportJobRepository } from "../../../domain/usecase/adapter-interface/repository/ClipExportJobRepository";
 
@@ -23,7 +26,7 @@ const toJob = (row: ExportJobRow, fileName: string): ClipExportJob => ({
 	clipCandidateId: row.clip_candidate_id,
 	clipCandidateIds: [],
 	format: row.format,
-	status: JSON.parse(row.status_json) as ProcessingState,
+	status: decodeProcessingState(JSON.parse(row.status_json)) as ProcessingState,
 	fileKey: row.file_key,
 	fileName,
 });
