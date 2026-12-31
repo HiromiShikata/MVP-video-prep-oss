@@ -162,15 +162,32 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 		if (!result.ok) return failureResponse(c, result.error.reason);
 		return c.body(null, 204);
 	})
+	.post("/:tenantId/invitations/:invitationId/cancel", async (c) => {
+		const result = await buildApiUseCases(c.env.DB).invitationCancel({
+			actor: c.get("actor"),
+			invitationId: c.req.param("invitationId"),
+		});
+		if (!result.ok) return failureResponse(c, result.error.reason);
+		return c.json({
+			invitation: {
+				...result.value.invitation,
+				state: "cancelled",
+				roleId: result.value.assignment.roleId,
+				organizationIds: result.value.assignment.organizationIds,
+			},
+		});
+	})
 	.post("/:tenantId/user-imports", async (c) => {
 		const body = await readRequestBody(c.req.raw);
 		const kind = body?.kind;
 		const csv = body ? readOptionalString(body, "csv") : undefined;
+		const roleId = body ? (readOptionalString(body, "roleId") ?? null) : null;
 		if ((kind !== "users" && kind !== "organizations") || csv === undefined)
 			return errorResponse(c, 400, "invalid_request");
 		const result = await buildApiUseCases(c.env.DB).userImportCreate({
 			actor: c.get("actor"),
 			kind,
+			roleId,
 			csvText: csv,
 		});
 		if (!result.ok)
@@ -186,6 +203,11 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 					...result.value.record,
 					registeredCount: result.value.registeredCount,
 				},
+				invitations: result.value.invitations.map((invitation) => ({
+					id: invitation.invitationId,
+					email: invitation.email,
+					acceptUrl: `${new URL(c.req.url).origin}/invitations/accept?token=${encodeURIComponent(invitation.token)}`,
+				})),
 			},
 			201,
 		);

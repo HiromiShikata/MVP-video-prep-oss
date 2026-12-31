@@ -7,6 +7,7 @@ export type ApiBindings = Pick<Env, "DB">;
 export type ApiVariables = {
 	user: User;
 	sessionToken: string;
+	sessionId: string;
 	actor: PermissionActor;
 };
 

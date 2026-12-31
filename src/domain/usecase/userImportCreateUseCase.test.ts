@@ -4,6 +4,10 @@ import type { Organization } from "../entity/organization";
 import type { TenantUser } from "../entity/tenantUser";
 import type { TenantUserOrganization } from "../entity/tenantUserOrganization";
 import type { User } from "../entity/user";
+import type { Role } from "../entity/role";
+import type { RolePermission } from "../entity/rolePermission";
+import type { RoleRepository } from "./adapter-interface/repository/RoleRepository";
+import type { TokenGenerator } from "./adapter-interface/external/TokenGenerator";
 import type { OrganizationRepository } from "./adapter-interface/repository/OrganizationRepository";
 import type { TenantUserRepository } from "./adapter-interface/repository/TenantUserRepository";
 import type { TenantUserOrganizationRepository } from "./adapter-interface/repository/TenantUserOrganizationRepository";
@@ -27,6 +31,13 @@ const actor: PermissionActor = {
 			visibleScope: "tenant",
 			roleOrganizationIds: [],
 		},
+		{
+			roleKind: "owner",
+			permissionCode: "user_invitation",
+			operations: ["invite"],
+			visibleScope: "tenant",
+			roleOrganizationIds: [],
+		},
 	],
 };
 class Ids implements IdGenerator {
@@ -44,6 +55,29 @@ class Hash implements TokenHasher {
 class Time implements Clock {
 	now() {
 		return "2026-12-31T00:00:00.000Z";
+	}
+}
+class Tokens implements TokenGenerator {
+	private next = 1;
+	generate() {
+		return `invite-token-${this.next++}`;
+	}
+}
+class Roles implements RoleRepository {
+	readonly role: Role = {
+		id: "role-member",
+		tenantId: "tenant-a",
+		name: "Member",
+		kind: "custom",
+	};
+	readonly permissionRows: RolePermission[] = [];
+	async findById(roleId: string) {
+		return roleId === this.role.id ? this.role : null;
+	}
+	async save() {}
+	async delete() {}
+	async findPermissions(): Promise<readonly RolePermission[]> {
+		return this.permissionRows;
 	}
 }
 class Organizations implements OrganizationRepository {
@@ -130,17 +164,20 @@ const setup = () => {
 	const tenantUsers = new TenantUsers();
 	const tenantUserOrganizations = new TenantUserOrganizations();
 	const imports = new Imports();
+	const roles = new Roles();
 	const create = UserImportCreateUseCase({
 		tenantUserRepository: tenantUsers,
 		userRepository: users,
 		organizationRepository: organizations,
 		tenantUserOrganizationRepository: tenantUserOrganizations,
 		userOrganizationImportRepository: imports,
+		roleRepository: roles,
+		tokenGenerator: new Tokens(),
 		idGenerator: new Ids(),
 		tokenHasher: new Hash(),
 		clock: new Time(),
 	});
-	return { create, imports, users, tenantUsers };
+	return { create, imports, users, tenantUsers, roles };
 };
 
 describe("UserImportCreateUseCase", () => {
@@ -149,6 +186,7 @@ describe("UserImportCreateUseCase", () => {
 		const result = await create({
 			actor,
 			kind: "users",
+			roleId: "role-member",
 			csvText:
 				"email,name,displayLanguage,organizationName\ninvalid,User,en,Org A\n",
 		});
@@ -164,7 +202,12 @@ describe("UserImportCreateUseCase", () => {
 	it("registers every valid organization row in exactly one batch", async () => {
 		const { create, imports } = setup();
 		const csvText = "name\nOrg B\nOrg C\n";
-		const result = await create({ actor, kind: "organizations", csvText });
+		const result = await create({
+			actor,
+			kind: "organizations",
+			csvText,
+			roleId: null,
+		});
 		expect(result.ok && result.value.registeredCount).toBe(2);
 		expect(imports.calls).toHaveLength(1);
 		expect(
@@ -190,6 +233,7 @@ describe("UserImportCreateUseCase", () => {
 		const result = await setupValue.create({
 			actor,
 			kind: "users",
+			roleId: "role-member",
 			csvText:
 				"email,name,displayLanguage,organizationName\nexisting@example.com,User,en,Org A\n",
 		});
@@ -199,6 +243,76 @@ describe("UserImportCreateUseCase", () => {
 				reason: "csv_invalid",
 				rowErrors: [{ lineNumber: 2, reason: "already_member" }],
 			},
+		});
+		expect(setupValue.imports.calls).toHaveLength(0);
+	});
+
+	it("registers users and invitations in one batch without memberships", async () => {
+		const setupValue = setup();
+		const result = await setupValue.create({
+			actor,
+			kind: "users",
+			roleId: "role-member",
+			csvText:
+				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+		});
+		expect(result.ok).toBe(true);
+		expect(setupValue.imports.calls).toHaveLength(1);
+		expect(setupValue.imports.calls[0]).toMatchObject({
+			kind: "users",
+			users: [{ email: "new@example.com", passwordHash: null }],
+			invitations: [
+				{
+					invitation: { email: "new@example.com" },
+					assignment: { roleId: "role-member", organizationIds: ["org-a"] },
+				},
+			],
+		});
+		expect(setupValue.imports.calls[0]).not.toHaveProperty("tenantUsers");
+		expect(setupValue.imports.calls[0]).not.toHaveProperty(
+			"tenantUserOrganizations",
+		);
+	});
+
+	it.each([
+		{ name: "a missing role", roleId: null, reason: "role_required" },
+		{
+			name: "an unknown role",
+			roleId: "role-unknown",
+			reason: "role_not_found",
+		},
+	])("refuses $name", async ({ roleId, reason }) => {
+		const { create, imports } = setup();
+		const result = await create({
+			actor,
+			kind: "users",
+			roleId,
+			csvText:
+				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+		});
+		expect(result).toEqual({ ok: false, error: { reason } });
+		expect(imports.calls).toHaveLength(0);
+	});
+
+	it("refuses a role wider than the actor", async () => {
+		const setupValue = setup();
+		setupValue.roles.permissionRows.push({
+			id: "permission-row",
+			roleId: "role-member",
+			permissionCode: "role_permission",
+			operations: ["delete"],
+			visibleScope: "tenant",
+		});
+		const result = await setupValue.create({
+			actor,
+			kind: "users",
+			roleId: "role-member",
+			csvText:
+				"email,name,displayLanguage,organizationName\nnew@example.com,New,en,Org A\n",
+		});
+		expect(result).toEqual({
+			ok: false,
+			error: { reason: "wider_than_own_permission" },
 		});
 		expect(setupValue.imports.calls).toHaveLength(0);
 	});

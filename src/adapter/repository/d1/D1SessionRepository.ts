@@ -53,4 +53,16 @@ export class D1SessionRepository implements SessionRepository {
 			.bind(sessionId)
 			.run();
 	}
+
+	async deleteByUserExcept(
+		userId: string,
+		keepSessionId: string | null,
+	): Promise<void> {
+		await this.db
+			.prepare(
+				"DELETE FROM sessions WHERE user_id = ? AND (? IS NULL OR id <> ?)",
+			)
+			.bind(userId, keepSessionId, keepSessionId)
+			.run();
+	}
 }

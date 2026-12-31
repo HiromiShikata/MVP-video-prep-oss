@@ -12,6 +12,10 @@ export type InvitationRecord = {
 
 export interface InvitationRepository {
 	findByTokenHash(tokenHash: string): Promise<InvitationRecord | null>;
+	findById?(
+		tenantId: string,
+		invitationId: string,
+	): Promise<InvitationRecord | null>;
 	findByTenant(tenantId: string): Promise<readonly InvitationRecord[]>;
 	save(record: InvitationRecord): Promise<void>;
 }

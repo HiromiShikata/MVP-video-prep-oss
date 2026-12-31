@@ -3,14 +3,13 @@ import type { IdGenerator } from "./adapter-interface/external/IdGenerator";
 import type { PasswordHasher } from "./adapter-interface/external/PasswordHasher";
 import type { TokenGenerator } from "./adapter-interface/external/TokenGenerator";
 import type { TokenHasher } from "./adapter-interface/external/TokenHasher";
+import type { InvitationAcceptanceRepository } from "./adapter-interface/repository/InvitationAcceptanceRepository";
 import type { InvitationRepository } from "./adapter-interface/repository/InvitationRepository";
 import type { OrganizationRepository } from "./adapter-interface/repository/OrganizationRepository";
 import type { RoleRepository } from "./adapter-interface/repository/RoleRepository";
 import type { SessionRepository } from "./adapter-interface/repository/SessionRepository";
 import type { TenantRepository } from "./adapter-interface/repository/TenantRepository";
-import type { TenantUserOrganizationRepository } from "./adapter-interface/repository/TenantUserOrganizationRepository";
 import type { TenantUserRepository } from "./adapter-interface/repository/TenantUserRepository";
-import type { TenantUserRoleRepository } from "./adapter-interface/repository/TenantUserRoleRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
 import {
 	assignTenantUserOrganization,
@@ -26,12 +25,8 @@ import {
 } from "../entity/invitation";
 import type { TenantUser } from "../entity/tenantUser";
 import type { DisplayLanguage, User } from "../entity/user";
+import { addSecondsToTimestamp } from "../entity/timestamp";
 import { type DomainResult, fail, succeed } from "../result";
-import {
-	issueSession,
-	type IssuedSession,
-	type SessionIssueDependencies,
-} from "./sessionIssue";
 import {
 	judgeUserPassword,
 	type UserPasswordPolicyError,
@@ -39,11 +34,12 @@ import {
 
 export type InvitationAcceptanceCreateUseCaseDependencies = {
 	invitationRepository: InvitationRepository;
+	invitationAcceptanceRepository: InvitationAcceptanceRepository;
 	tenantRepository: TenantRepository;
 	userRepository: UserRepository;
 	tenantUserRepository: TenantUserRepository;
-	tenantUserRoleRepository: TenantUserRoleRepository;
-	tenantUserOrganizationRepository: TenantUserOrganizationRepository;
+	tenantUserRoleRepository?: unknown;
+	tenantUserOrganizationRepository?: unknown;
 	roleRepository: RoleRepository;
 	organizationRepository: OrganizationRepository;
 	sessionRepository: SessionRepository;
@@ -53,21 +49,30 @@ export type InvitationAcceptanceCreateUseCaseDependencies = {
 	idGenerator: IdGenerator;
 	clock: Clock;
 };
-
 export type InvitationAcceptanceCreateInput = {
 	token: string;
 	name: string;
 	password: string;
 	displayLanguage: DisplayLanguage;
 };
-
-export type InvitationAcceptanceCreateOutput = IssuedSession & { user: User };
-
+export type InvitationAcceptanceCreateOutput = {
+	session: {
+		id: string;
+		userId: string;
+		tokenHash: string;
+		expiresAt: string;
+		createdAt: string;
+	};
+	token: string;
+	user: User;
+};
 export type InvitationAcceptanceCreateError =
 	| InvitationAcceptanceError
-	| { reason: "invitation_not_found" | "tenant_not_found" | "tenant_suspended" }
 	| {
 			reason:
+				| "invitation_not_found"
+				| "tenant_not_found"
+				| "tenant_suspended"
 				| "name_empty"
 				| "password_mismatch"
 				| "already_member"
@@ -79,7 +84,7 @@ export type InvitationAcceptanceCreateError =
 	| TenantUserOrganizationError;
 
 export const InvitationAcceptanceCreateUseCase =
-	(dependencies: InvitationAcceptanceCreateUseCaseDependencies) =>
+	(d: InvitationAcceptanceCreateUseCaseDependencies) =>
 	async (
 		input: InvitationAcceptanceCreateInput,
 	): Promise<
@@ -88,150 +93,124 @@ export const InvitationAcceptanceCreateUseCase =
 			InvitationAcceptanceCreateError
 		>
 	> => {
-		const record = await dependencies.invitationRepository.findByTokenHash(
-			await dependencies.tokenHasher.hash(input.token),
+		const record = await d.invitationRepository.findByTokenHash(
+			await d.tokenHasher.hash(input.token),
 		);
-		if (record === null) {
-			return fail({ reason: "invitation_not_found" });
-		}
-		const now = dependencies.clock.now();
+		if (record === null) return fail({ reason: "invitation_not_found" });
+		const now = d.clock.now();
 		const judged = judgeInvitationAcceptance(record.invitation, now);
-		if (!judged.ok) {
-			return fail(judged.error);
-		}
+		if (!judged.ok) return fail(judged.error);
 		const { invitation, assignment } = record;
-		const tenant = await dependencies.tenantRepository.findById(
-			invitation.tenantId,
-		);
-		if (tenant === null) {
-			return fail({ reason: "tenant_not_found" });
-		}
-		if (tenant.status === "suspended") {
+		const tenant = await d.tenantRepository.findById(invitation.tenantId);
+		if (tenant === null) return fail({ reason: "tenant_not_found" });
+		if (tenant.status === "suspended")
 			return fail({ reason: "tenant_suspended" });
-		}
-		const role = await dependencies.roleRepository.findById(assignment.roleId);
-		if (role === null || role.tenantId !== tenant.id) {
+		const role = await d.roleRepository.findById(assignment.roleId);
+		if (role === null || role.tenantId !== tenant.id)
 			return fail({ reason: "role_not_found" });
-		}
+		const organizations = [];
 		for (const organizationId of assignment.organizationIds) {
-			const organization = await dependencies.organizationRepository.findById(
+			const organization = await d.organizationRepository.findById(
 				tenant.id,
 				organizationId,
 			);
-			if (organization === null) {
+			if (organization === null)
 				return fail({ reason: "organization_not_found" });
+			organizations.push(organization);
+		}
+		const existing = await d.userRepository.findByEmail(invitation.email);
+		let user: User;
+		let newUser: User | null = null;
+		let passwordUpdate: { userId: string; passwordHash: string } | null = null;
+		if (existing !== null) {
+			if (existing.passwordHash === null) {
+				const password = judgeUserPassword(input.password);
+				if (!password.ok) return fail(password.error);
+				const passwordHash = await d.passwordHasher.hash(password.value);
+				user = { ...existing, passwordHash };
+				passwordUpdate = { userId: existing.id, passwordHash };
+			} else {
+				if (
+					!(await d.passwordHasher.verify(
+						input.password,
+						existing.passwordHash,
+					))
+				)
+					return fail({ reason: "password_mismatch" });
+				user = existing;
 			}
+		} else {
+			const name = input.name.trim();
+			if (name === "") return fail({ reason: "name_empty" });
+			const password = judgeUserPassword(input.password);
+			if (!password.ok) return fail(password.error);
+			const passwordHash = await d.passwordHasher.hash(password.value);
+			user = {
+				id: d.idGenerator.generate(),
+				email: invitation.email,
+				name,
+				displayLanguage: input.displayLanguage,
+				passwordHash,
+				accountKind: "member",
+			};
+			newUser = user;
 		}
-
-		const user = await resolveAcceptingUser(
-			dependencies,
-			input,
-			invitation.email,
-		);
-		if (!user.ok) {
-			return fail(user.error);
-		}
-		const membership = await dependencies.tenantUserRepository.findByUser(
+		const membership = await d.tenantUserRepository.findByUser(
 			tenant.id,
-			user.value.id,
+			user.id,
 		);
-		if (membership !== null && membership.status === "suspended") {
+		if (membership?.status === "suspended")
 			return fail({ reason: "suspended_user" });
-		}
-		if (membership !== null) {
-			return fail({ reason: "already_member" });
-		}
+		if (membership !== null) return fail({ reason: "already_member" });
 		const tenantUser: TenantUser = {
-			id: dependencies.idGenerator.generate(),
+			id: d.idGenerator.generate(),
 			tenantId: tenant.id,
-			userId: user.value.id,
+			userId: user.id,
 			status: "active",
 		};
-		await dependencies.tenantUserRepository.save(tenantUser);
-
 		const tenantUserRole = assignTenantUserRole(
-			dependencies.idGenerator.generate(),
+			d.idGenerator.generate(),
 			tenantUser,
 			role,
 		);
-		if (!tenantUserRole.ok) {
-			return fail(tenantUserRole.error);
-		}
-		await dependencies.tenantUserRoleRepository.save(tenantUserRole.value);
-
-		for (const organizationId of assignment.organizationIds) {
-			const organization = await dependencies.organizationRepository.findById(
-				tenant.id,
-				organizationId,
-			);
-			if (organization === null) {
-				return fail({ reason: "organization_not_found" });
-			}
-			const membershipOrganization = assignTenantUserOrganization(
-				dependencies.idGenerator.generate(),
+		if (!tenantUserRole.ok) return fail(tenantUserRole.error);
+		const tenantUserOrganizations = [];
+		for (const organization of organizations) {
+			const assigned = assignTenantUserOrganization(
+				d.idGenerator.generate(),
 				tenantUser,
 				organization,
 			);
-			if (!membershipOrganization.ok) {
-				return fail(membershipOrganization.error);
-			}
-			await dependencies.tenantUserOrganizationRepository.save(
-				membershipOrganization.value,
-			);
+			if (!assigned.ok) return fail(assigned.error);
+			tenantUserOrganizations.push(assigned.value);
 		}
-
-		await dependencies.invitationRepository.save({
-			invitation: { ...invitation, usedAt: now },
-			assignment,
+		const token = d.tokenGenerator.generate();
+		const expiresAt = addSecondsToTimestamp(now, 60 * 60 * 24 * 30);
+		if (!expiresAt.ok) throw new Error(expiresAt.error.reason);
+		const session = {
+			id: d.idGenerator.generate(),
+			userId: user.id,
+			tokenHash: await d.tokenHasher.hash(token),
+			expiresAt: expiresAt.value,
+			createdAt: now,
+		};
+		const accepted = await d.invitationAcceptanceRepository.acceptBatch({
+			invitationId: invitation.id,
+			usedAt: now,
+			newUser,
+			passwordUpdate,
+			tenantUser,
+			tenantUserRoles: [tenantUserRole.value],
+			tenantUserOrganizations,
+			session,
 		});
-		const issued = await issueSession(
-			sessionDependencies(dependencies),
-			user.value.id,
-		);
-		return succeed({ ...issued, user: user.value });
+		if (accepted === "not_accepted") {
+			const current = await d.invitationRepository.findByTokenHash(
+				await d.tokenHasher.hash(input.token),
+			);
+			return fail({
+				reason: current?.invitation.cancelledAt !== null ? "cancelled" : "used",
+			});
+		}
+		return succeed({ session, token, user });
 	};
-
-const sessionDependencies = (
-	dependencies: InvitationAcceptanceCreateUseCaseDependencies,
-): SessionIssueDependencies => ({
-	sessionRepository: dependencies.sessionRepository,
-	tokenGenerator: dependencies.tokenGenerator,
-	tokenHasher: dependencies.tokenHasher,
-	idGenerator: dependencies.idGenerator,
-	clock: dependencies.clock,
-});
-
-const resolveAcceptingUser = async (
-	dependencies: InvitationAcceptanceCreateUseCaseDependencies,
-	input: InvitationAcceptanceCreateInput,
-	email: string,
-): Promise<DomainResult<User, InvitationAcceptanceCreateError>> => {
-	const existing = await dependencies.userRepository.findByEmail(email);
-	if (existing !== null) {
-		const matches =
-			existing.passwordHash !== null &&
-			(await dependencies.passwordHasher.verify(
-				input.password,
-				existing.passwordHash,
-			));
-		return matches ? succeed(existing) : fail({ reason: "password_mismatch" });
-	}
-	const name = input.name.trim();
-	if (name === "") {
-		return fail({ reason: "name_empty" });
-	}
-	const password = judgeUserPassword(input.password);
-	if (!password.ok) {
-		return fail(password.error);
-	}
-	const created: User = {
-		id: dependencies.idGenerator.generate(),
-		email,
-		name,
-		displayLanguage: input.displayLanguage,
-		passwordHash: await dependencies.passwordHasher.hash(password.value),
-		accountKind: "member",
-	};
-	await dependencies.userRepository.save(created);
-	return succeed(created);
-};
