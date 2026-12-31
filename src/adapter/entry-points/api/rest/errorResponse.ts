@@ -45,6 +45,19 @@ export const failureStatus: Readonly<
 	},
 	tenant_mismatch: { status: 422, code: "validation_failed" },
 	already_suspended: { status: 409, code: "already_suspended" },
+	tenant_user_not_found: { status: 404, code: "not_found" },
+	organization_target_not_found: { status: 404, code: "not_found" },
+	role_target_not_found: { status: 404, code: "not_found" },
+	wider_than_own_permission: { status: 403, code: "permission_denied" },
+	last_owner: { status: 409, code: "last_owner" },
+	fixed_role: { status: 409, code: "fixed_role" },
+	role_in_use: { status: 409, code: "role_in_use" },
+	name_duplicated: { status: 409, code: "name_duplicated" },
+	already_active: { status: 409, code: "already_active" },
+	name_too_long: { status: 422, code: "validation_failed" },
+	invalid_role_permission: { status: 422, code: "validation_failed" },
+	organization_scope_empty: { status: 422, code: "validation_failed" },
+	csv_invalid: { status: 422, code: "validation_failed" },
 };
 
 export const failureResponse = (c: Context, reason: string) => {
@@ -52,5 +65,10 @@ export const failureResponse = (c: Context, reason: string) => {
 		status: 500,
 		code: "internal_error",
 	};
-	return errorResponse(c, mapped.status, mapped.code, { reason });
+	return errorResponse(
+		c,
+		mapped.status,
+		mapped.code,
+		mapped.code === "validation_failed" ? { reason } : {},
+	);
 };
