@@ -5,6 +5,11 @@ export type TenantStatus = "active" | "suspended";
 
 export const maximumSourceMediaRetentionDays = 3650;
 
+export const isValidSourceMediaRetentionDays = (days: number): boolean =>
+	Number.isInteger(days) &&
+	days >= 1 &&
+	days <= maximumSourceMediaRetentionDays;
+
 export type Tenant = {
 	id: string;
 	name: string;
@@ -27,13 +32,13 @@ export const createTenant = (
 	if (input.name.trim() === "") {
 		return fail({ reason: "name_empty" });
 	}
-	if (
-		!Number.isInteger(input.sourceMediaRetentionDays) ||
-		input.sourceMediaRetentionDays < 1
-	) {
+	if (!Number.isInteger(input.sourceMediaRetentionDays)) {
 		return fail({ reason: "retention_days_not_positive_integer" });
 	}
-	if (input.sourceMediaRetentionDays > maximumSourceMediaRetentionDays) {
+	if (input.sourceMediaRetentionDays < 1) {
+		return fail({ reason: "retention_days_not_positive_integer" });
+	}
+	if (!isValidSourceMediaRetentionDays(input.sourceMediaRetentionDays)) {
 		return fail({ reason: "retention_days_too_large" });
 	}
 	if (!parseUtcTimestamp(input.createdAt).ok) {

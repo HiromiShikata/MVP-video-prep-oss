@@ -29,6 +29,16 @@ const cases: readonly {
 		expected: ["1:end_not_after_start"],
 	},
 	{
+		name: "start is NaN",
+		lines: [line(Number.NaN, 1000)],
+		expected: ["1:not_finite"],
+	},
+	{
+		name: "end is Infinity",
+		lines: [line(0, Number.POSITIVE_INFINITY)],
+		expected: ["1:not_finite"],
+	},
+	{
 		name: "blank text",
 		lines: [line(0, 1000, "  ")],
 		expected: ["1:text_empty"],

@@ -48,6 +48,16 @@ const rangeCases: readonly {
 		range: { startSeconds: 10, endSeconds: 3601 },
 		expected: "end_beyond_source",
 	},
+	{
+		name: "start is NaN",
+		range: { startSeconds: Number.NaN, endSeconds: 70 },
+		expected: "not_finite",
+	},
+	{
+		name: "end is Infinity",
+		range: { startSeconds: 10, endSeconds: Number.POSITIVE_INFINITY },
+		expected: "not_finite",
+	},
 ];
 
 describe("validateClipRange", () => {

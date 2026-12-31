@@ -6,6 +6,7 @@ import {
 	type TimestampError,
 } from "./timestamp";
 import type { ProcessingState } from "./processingState";
+import { isValidSourceMediaRetentionDays } from "./tenant";
 
 export type SourceMedia = {
 	id: string;
@@ -39,6 +40,7 @@ export type SourceMediaRegistrationError =
 	| { reason: "registrant_missing" }
 	| { reason: "name_empty" }
 	| { reason: "duration_not_positive" }
+	| { reason: "retention_days_out_of_range" }
 	| TimestampError;
 
 export const registerSourceMedia = (
@@ -66,6 +68,9 @@ export const registerSourceMedia = (
 	const rightsConfirmedAt = parseUtcTimestamp(input.rightsConfirmedAt);
 	if (!rightsConfirmedAt.ok) {
 		return fail(rightsConfirmedAt.error);
+	}
+	if (!isValidSourceMediaRetentionDays(input.sourceMediaRetentionDays)) {
+		return fail({ reason: "retention_days_out_of_range" });
 	}
 	const retentionExpiresAt = calculateRetentionExpiry(
 		input.registeredAt,
