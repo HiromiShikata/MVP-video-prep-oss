@@ -127,11 +127,14 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 	})
 	.post("/:tenantId/roles", async (c) => {
 		const body = await readRequestBody(c.req.raw);
-		const name = body && readOptionalString(body, "name");
+		const name = body ? readOptionalString(body, "name") : undefined;
 		const organizationIds =
-			body && readOptionalStringArray(body, "organizationIds");
-		const rolePermissions = body && permissions(body.permissions);
-		if (!name || !organizationIds || !rolePermissions)
+			body?.organizationIds === undefined
+				? []
+				: readOptionalStringArray(body, "organizationIds");
+		const rolePermissions =
+			body?.permissions === undefined ? [] : permissions(body.permissions);
+		if (name === undefined || !organizationIds || !rolePermissions)
 			return errorResponse(c, 400, "invalid_request");
 		const result = await buildApiUseCases(c.env.DB).roleCreate({
 			actor: c.get("actor"),
