@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { registerSourceMedia } from "./registerSourceMedia";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
+import type { TenantRepository } from "../adapter-interface/repository/TenantRepository";
+import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
 const actor: PermissionActor = {
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
@@ -22,7 +25,13 @@ const tenant = {
 	sourceMediaRetentionDays: 30,
 	createdAt: "2026-01-01T00:00:00Z",
 };
-const deps = (saved: unknown[]) => ({
+const deps = (
+	saved: unknown[],
+): {
+	sourceMedia: SourceMediaRepository;
+	tenants: TenantRepository;
+	grants: PermissionGrantRepository;
+} => ({
 	sourceMedia: {
 		findById: async () => null,
 		findExpired: async () => [],
@@ -30,8 +39,15 @@ const deps = (saved: unknown[]) => ({
 			saved.push(value);
 		},
 		delete: async () => undefined,
+		findAll: async () => [],
+		findUploadSession: async () => null,
+		saveUploadSession: async () => undefined,
+		deleteUploadSession: async () => undefined,
 	},
-	tenants: { findById: async () => tenant },
+	tenants: {
+		findById: async () => tenant,
+		save: async () => undefined,
+	},
 	grants: { findByTenantUser: async () => actor.grants },
 });
 describe("registerSourceMedia", () => {

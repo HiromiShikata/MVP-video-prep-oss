@@ -9,6 +9,19 @@ import type { PermissionActor } from "../../../domain/entity/permissionDecision"
 
 vi.setConfig({ testTimeout: 30_000 });
 
+const isD1Database = (value: unknown): value is D1Database =>
+	typeof value === "object" && value !== null;
+const isR2Bucket = (value: unknown): value is R2Bucket =>
+	typeof value === "object" && value !== null;
+const isAi = (value: unknown): value is Ai =>
+	typeof value === "object" && value !== null;
+const toEnv = (env: Record<string, unknown>): Env => {
+	if (!isD1Database(env.DB)) throw new Error("Missing DB binding");
+	if (!isR2Bucket(env.MEDIA)) throw new Error("Missing MEDIA binding");
+	if (!isAi(env.AI)) throw new Error("Missing AI binding");
+	return { DB: env.DB, MEDIA: env.MEDIA, AI: env.AI };
+};
+
 const applyDatabaseSetup = async (db: D1Database) => {
 	const migration = readFileSync(
 		new URL(
@@ -123,10 +136,11 @@ describe("contentRoutes", () => {
 		expect(results).toEqual(paths.map(() => 401));
 	});
 	it("creates and reads a style guide and rule", async () => {
-		const { env, dispose } = await getPlatformProxy({
+		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
 			remoteBindings: false,
 		});
+		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
 			const createResponse = await request(
@@ -170,10 +184,11 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("maps forbidden, cross-tenant, and missing rights to the specified responses", async () => {
-		const { env, dispose } = await getPlatformProxy({
+		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
 			remoteBindings: false,
 		});
+		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
 			expect(
@@ -216,10 +231,11 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("registers multipart media, reads it from storage, and aborts it", async () => {
-		const { env, dispose } = await getPlatformProxy({
+		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
 			remoteBindings: false,
 		});
+		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["view", "register", "delete"]);
@@ -273,13 +289,10 @@ describe("contentRoutes", () => {
 					)
 				).status,
 			).toBe(200);
+			const storedMedia = await env.MEDIA.get(media.fileKey);
 			expect(
 				Array.from(
-					(await env.MEDIA.get(media.fileKey))?.arrayBuffer
-						? new Uint8Array(
-								await (await env.MEDIA.get(media.fileKey))?.arrayBuffer(),
-							)
-						: [],
+					storedMedia ? new Uint8Array(await storedMedia.arrayBuffer()) : [],
 				),
 			).toEqual([1, 2]);
 			const aborted = await request(
@@ -304,10 +317,11 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("registers and lists a reference video with exact stored bytes", async () => {
-		const { env, dispose } = await getPlatformProxy({
+		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
 			remoteBindings: false,
 		});
+		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["create", "view", "edit", "register"]);
@@ -362,10 +376,11 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("rejects reference video access and registration by tenant and permission", async () => {
-		const { env, dispose } = await getPlatformProxy({
+		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
 			remoteBindings: false,
 		});
+		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["create", "view", "edit", "register"]);

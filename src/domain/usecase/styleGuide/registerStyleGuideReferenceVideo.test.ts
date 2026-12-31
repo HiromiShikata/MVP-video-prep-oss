@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { registerStyleGuideReferenceVideo } from "./registerStyleGuideReferenceVideo";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { StyleGuideReferenceVideo } from "../../entity/styleGuideReferenceVideo";
+import type { FileStorage } from "../adapter-interface/external/FileStorage";
 const actor: PermissionActor = {
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
@@ -27,15 +29,22 @@ describe("registerStyleGuideReferenceVideo", () => {
 						name: "Example Guide",
 						updatedAt: "2026-01-01T00:00:00Z",
 					}),
-					saveReferenceVideo: async (value: unknown) => stored.push(value),
+					saveReferenceVideo: async (value: StyleGuideReferenceVideo) => {
+						stored.push(value);
+					},
 				},
 				grants: { findByTenantUser: async () => actor.grants },
 				files: {
-					put: async (key: string, bytes: Uint8Array) =>
-						stored.push([key, bytes]),
+					put: async (key: string, bytes: Uint8Array) => {
+						stored.push([key, bytes]);
+					},
 					get: async () => null,
 					delete: async () => undefined,
-				},
+					createMultipartUpload: async () => "upload-a",
+					uploadPart: async () => "etag-a",
+					completeMultipartUpload: async () => undefined,
+					abortMultipartUpload: async () => undefined,
+				} satisfies FileStorage,
 			},
 			{
 				actor,
