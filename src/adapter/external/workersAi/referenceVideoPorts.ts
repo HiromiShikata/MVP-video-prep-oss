@@ -1,3 +1,4 @@
+import type { SubtitlePosition } from "../../../domain/entity/styleGuideRule";
 import type { ClipObservation } from "../../../domain/entity/clipCandidateCheck";
 import type { TranscriptSegment } from "../../../domain/entity/sourceMediaTranscript";
 import { fail, succeed, type DomainResult } from "../../../domain/result";
@@ -83,6 +84,12 @@ export class ReferenceVideoImageReader implements ImageReader {
 		private readonly files: FileStorage,
 		private readonly subtitles: SubtitlePositionReader,
 	) {}
+
+	readSubtitlePosition(input: {
+		fileKey: string;
+	}): Promise<DomainResult<SubtitlePosition | null, ExternalServiceError>> {
+		return this.subtitles.readSubtitlePosition(input);
+	}
 
 	async readObservation(input: {
 		fileKey: string;
