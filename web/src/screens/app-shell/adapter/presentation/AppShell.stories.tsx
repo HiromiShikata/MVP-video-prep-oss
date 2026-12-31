@@ -27,6 +27,9 @@ const meta = {
 			},
 			{ key: "exports", label: "書き出し", href: "#exports", isCurrent: false },
 		],
+		tenantName: "Example Tenant",
+		tenantsHref: "#tenants",
+		isSuperAdmin: false,
 		userName: "表示名",
 		userMenuItems: [
 			{ key: "profile", label: "プロフィール", href: "#profile" },

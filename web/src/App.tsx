@@ -34,11 +34,15 @@ import { parseRoute, routePaths } from "./routing/routes";
 import { buildNavigationItems } from "./routing/navigation";
 import { ErrorState, LoadingState } from "./components/ui/StateViews";
 import { useSession } from "./session/useSession";
-import type { SessionState } from "./session/session";
+import { isSuperAdmin, type SessionState } from "./session/session";
 import type { SessionLoadState } from "./session/sessionLoadState";
 
-const userMenuItems = [
+/** The user menu; a SuperAdmin also reaches the tenant list from it. */
+const userMenuItemsFor = (session: SessionState) => [
 	{ key: "profile", label: "プロフィール", href: routePaths.profile() },
+	...(isSuperAdmin(session)
+		? [{ key: "tenants", label: "テナント一覧", href: routePaths.tenants() }]
+		: []),
 	{ key: "logout", label: "ログアウト", href: routePaths.logout() },
 ];
 
@@ -83,8 +87,11 @@ const withShell = (
 			pathname,
 			tenantIdOfPath(pathname),
 		)}
+		tenantName={session.tenant?.name ?? null}
+		tenantsHref={isSuperAdmin(session) ? routePaths.tenants() : null}
+		isSuperAdmin={isSuperAdmin(session)}
 		userName={session.user.name}
-		userMenuItems={userMenuItems}
+		userMenuItems={userMenuItemsFor(session)}
 	>
 		{children}
 	</AppShellScreen>

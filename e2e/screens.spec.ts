@@ -84,7 +84,11 @@ test("tenants: the SuperAdmin sees the tenant list and the create action", async
 	await expect(list).toBeVisible();
 	await expect(list.getByText("Example Tenant B")).toBeVisible();
 	await expect(
-		page.getByRole("link", { name: "テナント", includeHidden: true }),
+		page.getByRole("link", {
+			name: "テナント",
+			exact: true,
+			includeHidden: true,
+		}),
 	).toHaveAttribute("aria-current", "page");
 	await expect(
 		page.getByRole("button", { name: "テナントを作成" }),

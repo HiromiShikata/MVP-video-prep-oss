@@ -8,6 +8,9 @@ import {
 export type AppShellScreenProps = {
 	productName: string;
 	navigationItems: ReadonlyArray<AppShellNavigationItem>;
+	tenantName: string | null;
+	tenantsHref: string | null;
+	isSuperAdmin: boolean;
 	userName: string;
 	userMenuItems: ReadonlyArray<AppShellUserMenuItem>;
 	children: ReactNode;
@@ -16,6 +19,9 @@ export type AppShellScreenProps = {
 export function AppShellScreen({
 	productName,
 	navigationItems,
+	tenantName,
+	tenantsHref,
+	isSuperAdmin,
 	userName,
 	userMenuItems,
 	children,
@@ -26,6 +32,9 @@ export function AppShellScreen({
 		<AppShell
 			productName={productName}
 			navigationItems={navigationItems}
+			tenantName={tenantName}
+			tenantsHref={tenantsHref}
+			isSuperAdmin={isSuperAdmin}
 			userName={userName}
 			userMenuItems={userMenuItems}
 			isSidebarOpen={isSidebarOpen}
