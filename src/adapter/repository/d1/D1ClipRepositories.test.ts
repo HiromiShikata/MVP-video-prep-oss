@@ -402,5 +402,72 @@ describe("D1 clip repositories", () => {
 				.bind("retained-primary-job")
 				.first(),
 		).toBeNull();
+	it("counts proposed candidates and fix items per source media in one tenant", async () => {
+		const candidates = new D1ClipCandidateRepository(local.env.DB);
+		const checks = new D1ClipCandidateCheckRepository(local.env.DB);
+		await candidates.insertIfAbsent(
+			"tenant-a",
+			candidate("cnt-p1", "m-count", 1),
+		);
+		await candidates.insertIfAbsent(
+			"tenant-a",
+			candidate("cnt-p2", "m-count", 20),
+		);
+		await candidates.save("tenant-a", {
+			...candidate("cnt-p2", "m-count", 20),
+			status: "adopted",
+		});
+		await candidates.insertIfAbsent(
+			"tenant-a",
+			candidate("cnt-p3", "m-count-2", 1),
+		);
+		const row = (
+			id: string,
+			clipCandidateId: string,
+			verdict: "match" | "fix",
+		) => ({
+			check: {
+				id,
+				clipCandidateId,
+				styleGuideId: "g-1",
+				itemCode: "duration" as const,
+				verdict,
+			},
+			rule: { itemCode: "duration" as const, targetSeconds: 10 },
+			observation: {
+				durationSeconds: 12,
+				subtitlePosition: null,
+				maxSubtitleCharsPerLine: null,
+			},
+		});
+		await checks.replaceForClipCandidate("tenant-a", "cnt-p1", {
+			styleGuide: { id: "g-1", name: "Guide" },
+			items: [
+				row("cnt-k1", "cnt-p1", "fix"),
+				row("cnt-k2", "cnt-p1", "fix"),
+				row("cnt-k3", "cnt-p1", "match"),
+			],
+		});
+		await checks.replaceForClipCandidate("tenant-a", "cnt-p2", {
+			styleGuide: { id: "g-1", name: "Guide" },
+			items: [row("cnt-k4", "cnt-p2", "fix")],
+		});
+		await checks.replaceForClipCandidate("tenant-a", "cnt-p3", {
+			styleGuide: { id: "g-1", name: "Guide" },
+			items: [row("cnt-k5", "cnt-p3", "fix")],
+		});
+
+		const proposed = await candidates.countProposedBySourceMedia("tenant-a");
+		expect(proposed.get("m-count")).toBe(1);
+		expect(proposed.get("m-count-2")).toBe(1);
+		const fixes = await checks.countFixItemsBySourceMedia("tenant-a");
+		expect(fixes.get("m-count")).toBe(3);
+		expect(fixes.get("m-count-2")).toBe(1);
+		expect(
+			(await candidates.countProposedBySourceMedia("tenant-b")).get("m-count"),
+		).toBeUndefined();
+		expect(
+			(await checks.countFixItemsBySourceMedia("tenant-b")).get("m-count"),
+		).toBeUndefined();
 	});
 });

@@ -1,4 +1,3 @@
-import { D1InvitationCountRepository } from "../adapter/repository/d1/D1InvitationCountRepository";
 import { D1ClipCandidateCheckRepository } from "../adapter/repository/d1/D1ClipCandidateCheckRepository";
 import { D1ClipCandidateRepository } from "../adapter/repository/d1/D1ClipCandidateRepository";
 import { D1ClipExportJobRepository } from "../adapter/repository/d1/D1ClipExportJobRepository";
@@ -45,7 +44,6 @@ export const createClipDependencies = (env: WorkerEnv) => {
 		checks: new D1ClipCandidateCheckRepository(env.DB),
 		exportJobs: new D1ClipExportJobRepository(env.DB),
 		mediaData: new D1SourceMediaDataRepository(env.DB),
-		invitations: new D1InvitationCountRepository(env.DB),
 		stale: new D1StaleProcessingRepository(env.DB),
 		styleGuides: new D1StyleGuideReader(env.DB),
 		styleGuideRecords: new D1StyleGuideRepository(env.DB),

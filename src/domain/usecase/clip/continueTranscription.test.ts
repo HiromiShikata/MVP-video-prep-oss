@@ -251,6 +251,47 @@ describe("continueTranscription", () => {
 		).toEqual(["Kept"]);
 	});
 
+	it("fails the media with a reason when every AI proposal is invalid, and can be run again", async () => {
+		const fakes = setup({ durationSeconds: 60 });
+		const transcription = new FakeTranscription(() =>
+			okSegments([0, 1000, "hello"]),
+		);
+		const generator = new FakeCandidateGenerator(() =>
+			succeed([
+				{
+					startSeconds: 30,
+					endSeconds: 10,
+					title: "Reversed",
+					reason: "start after end",
+				},
+				{ startSeconds: 1, endSeconds: 2, title: "   ", reason: "empty title" },
+			]),
+		);
+
+		const outcomes = await runUntil(fakes, transcription, generator);
+
+		expect(outcomes).toEqual(["chunk_transcribed", "failed"]);
+		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
+			kind: "failed",
+			reason: "AI returned no valid clip candidates. Run it again.",
+		});
+		expect(fakes.state.candidates.size).toBe(0);
+
+		const restarted = await startTranscription(
+			{
+				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
+				audioChunks: fakes.audioChunks,
+				queue: fakes.queue,
+			},
+			{ actor: fullClipActor(), tenantId, sourceMediaId: "media-a" },
+		);
+		expect(restarted.ok).toBe(true);
+		expect(fakes.state.media.get("media-a")?.processingState.kind).toBe(
+			"processing",
+		);
+	});
+
 	it("does not duplicate candidates when a window is generated again", async () => {
 		const fakes = setup({ durationSeconds: 60 });
 		const transcription = new FakeTranscription(() =>

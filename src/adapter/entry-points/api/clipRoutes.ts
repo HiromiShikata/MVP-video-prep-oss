@@ -221,7 +221,6 @@ clipRoutes.get("/dashboard", async (c) =>
 		await getClipDashboard(createClipDependencies(c.env), {
 			actor: actorOf(c),
 			tenantId: tenantIdOf(c),
-			now: new Date().toISOString(),
 		}),
 		200,
 	),
@@ -266,6 +265,7 @@ clipRoutes.post(
 		const result = await uploadReferenceVideoAudioChunk(
 			{
 				styleGuides: deps.styleGuideRecords,
+				tenantUserOrganizations: deps.tenantUserOrganizations,
 				files: deps.files,
 				audioChunks: deps.audioChunks,
 			},
@@ -291,6 +291,7 @@ clipRoutes.post(
 		const result = await uploadReferenceVideoFrame(
 			{
 				styleGuides: deps.styleGuideRecords,
+				tenantUserOrganizations: deps.tenantUserOrganizations,
 				files: deps.files,
 				frames: deps.frames,
 			},
