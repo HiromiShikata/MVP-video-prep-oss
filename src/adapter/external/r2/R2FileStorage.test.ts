@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { R2FileStorage } from "./R2FileStorage";
+
+vi.setConfig({ testTimeout: 120_000 });
 
 describe("R2FileStorage", () => {
 	it("uploads three multipart parts and reads the exact bytes", async () => {
@@ -13,9 +15,9 @@ describe("R2FileStorage", () => {
 			const key = "tenants/tenant-a/source-media/media-a";
 			const uploadId = await storage.createMultipartUpload(key);
 			const parts = [
-				new Uint8Array([1, 2]),
+				new Uint8Array(5 * 1024 * 1024).fill(1),
+				new Uint8Array(5 * 1024 * 1024).fill(2),
 				new Uint8Array([3, 4]),
-				new Uint8Array([5, 6]),
 			];
 			const uploadedParts = [];
 			for (const [index, bytes] of parts.entries())
@@ -24,9 +26,11 @@ describe("R2FileStorage", () => {
 					etag: await storage.uploadPart(key, uploadId, index + 1, bytes),
 				});
 			await storage.completeMultipartUpload(key, uploadId, uploadedParts);
-			expect(Array.from((await storage.get(key)) ?? [])).toEqual([
-				1, 2, 3, 4, 5, 6,
-			]);
+			const stored = await storage.get(key);
+			expect(stored).not.toBeNull();
+			expect(Array.from(stored ?? [])).toEqual(
+				Array.from(parts.flatMap((part) => Array.from(part))),
+			);
 		} finally {
 			await dispose();
 		}
