@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ClipCandidate } from "../../entity/clipCandidate";
 import type { ClipExportJob } from "../../entity/clipExportJob";
 import {
 	downloadExport,
@@ -50,7 +51,7 @@ const candidate = {
 const dependencies = (
 	shouldFail = false,
 	options: {
-		candidates?: (typeof candidate)[];
+		candidates?: ClipCandidate[];
 		medias?: (typeof media)[];
 		createdAt?: string | Record<string, string>;
 		subtitleLines?: Record<
@@ -83,6 +84,19 @@ const dependencies = (
 				findById: async (_tenantId: string, id: string) =>
 					candidates.find((item) => item.id === id) ?? null,
 				findBySourceMedia: async () => candidates,
+				countProposedBySourceMedia: async () =>
+					new Map(
+						candidates
+							.filter((item) => item.status === "proposed")
+							.reduce(
+								(counts, item) =>
+									counts.set(
+										item.sourceMediaId,
+										(counts.get(item.sourceMediaId) ?? 0) + 1,
+									),
+								new Map<string, number>(),
+							),
+					),
 				insertIfAbsent: async () => true,
 				save: async () => undefined,
 			},
