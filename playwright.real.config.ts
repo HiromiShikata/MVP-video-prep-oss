@@ -26,7 +26,7 @@ export default defineConfig({
 	webServer: {
 		command: "bash e2e/real/serve.sh",
 		url: `http://127.0.0.1:${port}/api/health`,
-		reuseExistingServer: false,
+		reuseExistingServer: process.env.REAL_SERVER_REUSE === "1",
 		stdout: "pipe",
 		stderr: "pipe",
 		timeout: 600_000,
