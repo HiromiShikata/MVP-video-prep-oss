@@ -1,0 +1,29 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Miniflare } from "miniflare";
+
+export type TestD1Database = {
+	db: D1Database;
+	dispose: () => Promise<void>;
+};
+
+const migrationsDirectory = join(process.cwd(), "migrations");
+
+// Creates a local D1 database in Miniflare and applies every migration in order.
+export const createTestD1Database = async (): Promise<TestD1Database> => {
+	const miniflare = new Miniflare({
+		modules: true,
+		script: "export default {}",
+		d1Databases: ["DB"],
+	});
+	const db = await miniflare.getD1Database("DB");
+	const migrationFiles = ["0001_identity.sql"];
+	for (const file of migrationFiles) {
+		const statements = readFileSync(join(migrationsDirectory, file), "utf8")
+			.split(";\n")
+			.map((statement) => statement.trim())
+			.filter((statement) => statement !== "");
+		await db.batch(statements.map((statement) => db.prepare(statement)));
+	}
+	return { db, dispose: () => miniflare.dispose() };
+};
