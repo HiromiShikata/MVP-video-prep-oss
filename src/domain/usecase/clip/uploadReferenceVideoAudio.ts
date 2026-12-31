@@ -12,6 +12,8 @@ import {
 	storeFrame,
 } from "./uploadSourceMediaAudio";
 import { permitMediaAccess } from "./permitMediaAccess";
+import { resolveOrganizationIdsByTenantUser } from "../organizationScope";
+import type { MediaOrganizationDependencies } from "./mediaOrganizations";
 
 export const referenceVideoDerivedPrefix = (
 	video: Pick<StyleGuideReferenceVideo, "fileKey">,
@@ -28,7 +30,7 @@ export const referenceVideoOwner = (
 });
 
 const loadEditableReferenceVideo = async (
-	deps: {
+	deps: MediaOrganizationDependencies & {
 		styleGuides: Pick<StyleGuideRepository, "findById" | "findReferenceVideo">;
 	},
 	input: {
@@ -52,19 +54,29 @@ const loadEditableReferenceVideo = async (
 	if (!video) {
 		return fail({ reason: "not_found" });
 	}
+	const registrantId = guide.createdByTenantUserId ?? null;
+	const organizationIds =
+		registrantId === null
+			? []
+			: ((
+					await resolveOrganizationIdsByTenantUser(
+						{ tenantUserOrganizations: deps.tenantUserOrganizations },
+						{ tenantUserIds: [registrantId] },
+					)
+				).get(registrantId) ?? []);
 	const allowed = permitMediaAccess({
 		actor: input.actor,
 		tenantId: input.tenantId,
 		permissionCode: "style_guide",
 		operation: "edit",
-		createdByTenantUserId: guide.createdByTenantUserId ?? null,
-		organizationIds: [],
+		createdByTenantUserId: registrantId,
+		organizationIds,
 	});
 	return allowed ? succeed(video) : fail({ reason: "forbidden" });
 };
 
 export const uploadReferenceVideoAudioChunk = async (
-	deps: {
+	deps: MediaOrganizationDependencies & {
 		styleGuides: Pick<StyleGuideRepository, "findById" | "findReferenceVideo">;
 		files: FileStorage;
 		audioChunks: SourceMediaAudioChunkRepository;
@@ -92,7 +104,7 @@ export const uploadReferenceVideoAudioChunk = async (
 };
 
 export const uploadReferenceVideoFrame = async (
-	deps: {
+	deps: MediaOrganizationDependencies & {
 		styleGuides: Pick<StyleGuideRepository, "findById" | "findReferenceVideo">;
 		files: FileStorage;
 		frames: SourceMediaFrameRepository;
