@@ -1,7 +1,6 @@
 import { Button } from "../../../../components/ui/Button";
 import { Card } from "../../../../components/ui/Card";
 import { PageHeader } from "../../../../components/ui/PageHeader";
-import { SelectField } from "../../../../components/ui/SelectField";
 import { TextField } from "../../../../components/ui/TextField";
 import type {
 	PasswordChangeErrors,
@@ -29,11 +28,6 @@ export type ProfileViewProps = {
 	passwordMessage: string | null;
 };
 
-const languageOptions = [
-	{ value: "ja", label: "日本語" },
-	{ value: "en", label: "English" },
-];
-
 export function ProfileView(props: ProfileViewProps) {
 	const { values, passwordInput, passwordErrors } = props;
 	return (
@@ -57,7 +51,7 @@ export function ProfileView(props: ProfileViewProps) {
 					</div>
 				}
 			>
-				<div className="grid gap-4 md:grid-cols-2">
+				<div>
 					<TextField
 						id="profile-name"
 						label="名前"
@@ -66,15 +60,6 @@ export function ProfileView(props: ProfileViewProps) {
 						onChange={props.onChangeName}
 						required
 						error={props.nameError}
-					/>
-					<SelectField
-						id="profile-display-language"
-						label="表示言語"
-						value={values.displayLanguage}
-						options={languageOptions}
-						onChange={(value) =>
-							props.onChangeDisplayLanguage(value === "en" ? "en" : "ja")
-						}
 					/>
 				</div>
 			</Card>
@@ -88,6 +73,7 @@ export function ProfileView(props: ProfileViewProps) {
 							</p>
 						)}
 						<Button
+							variant="secondary"
 							onClick={props.onChangePasswordSubmit}
 							disabled={props.isChangingPassword}
 						>
@@ -98,7 +84,7 @@ export function ProfileView(props: ProfileViewProps) {
 			>
 				<TextField
 					id="profile-current-password"
-					label="現在"
+					label="現在のパスワード"
 					type="password"
 					autoComplete="current-password"
 					value={passwordInput.currentPassword}
@@ -107,7 +93,7 @@ export function ProfileView(props: ProfileViewProps) {
 				/>
 				<TextField
 					id="profile-new-password"
-					label="新しい"
+					label="新しいパスワード"
 					type="password"
 					autoComplete="new-password"
 					value={passwordInput.newPassword}
@@ -116,7 +102,7 @@ export function ProfileView(props: ProfileViewProps) {
 				/>
 				<TextField
 					id="profile-new-password-confirmation"
-					label="新しい（確認）"
+					label="新しいパスワード（確認）"
 					type="password"
 					autoComplete="new-password"
 					value={passwordInput.newPasswordConfirmation}

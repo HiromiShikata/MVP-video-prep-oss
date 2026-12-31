@@ -77,6 +77,7 @@ const columns = (
 	canCancel: boolean,
 	onCancelInvitation: (invitationId: string) => void,
 ): ReadonlyArray<DataTableColumn<InvitationRowView>> => [
+	{ key: "email", header: "メールアドレス", render: (row) => row.email },
 	{
 		key: "organizations",
 		header: "組織",
@@ -203,7 +204,7 @@ export function InvitationListView({
 			]}
 			title="招待"
 			action={
-				canInvite ? (
+				canInvite && !create.isOpen ? (
 					<Button onClick={onOpenCreate}>招待を作成</Button>
 				) : undefined
 			}

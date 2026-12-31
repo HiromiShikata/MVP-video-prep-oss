@@ -57,6 +57,7 @@ describe("InvitationListView", () => {
 			name: "loaded: lists the invitation with its organization, role, status, expiry and cancel action",
 			props: {},
 			contains: [
+				"invitee@example.com",
 				"Example Team",
 				"Editor",
 				"未使用",
@@ -178,5 +179,15 @@ describe("InvitationListView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+
+	it("keeps one primary action while the create dialog is open", () => {
+		const markup = renderToStaticMarkup(
+			<InvitationListView
+				{...baseProps}
+				create={{ ...baseProps.create, isOpen: true }}
+			/>,
+		);
+		expect(markup.match(/bg-primary/g) ?? []).toHaveLength(1);
 	});
 });

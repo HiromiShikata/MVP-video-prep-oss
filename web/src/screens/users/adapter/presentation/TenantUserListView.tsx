@@ -111,7 +111,11 @@ export function TenantUserListView({
 			align: "end",
 			render: (user) =>
 				canSuspend && canSuspendTenantUser(user) ? (
-					<Button variant="secondary" onClick={() => onRequestSuspend(user)}>
+					<Button
+						variant="secondary"
+						className="border-danger text-danger hover:bg-danger"
+						onClick={() => onRequestSuspend(user)}
+					>
 						停止
 					</Button>
 				) : null,
@@ -147,7 +151,8 @@ export function TenantUserListView({
 							戻る
 						</Button>
 						<Button
-							className="bg-danger text-background"
+							variant="secondary"
+							className="border-danger text-danger hover:bg-danger"
 							onClick={onConfirmSuspend}
 							disabled={isSuspending}
 						>

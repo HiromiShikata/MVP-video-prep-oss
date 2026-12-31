@@ -34,7 +34,7 @@ describe("OrganizationListView", () => {
 				"CSV をインポート",
 				"組織の一覧",
 			],
-			absent: ["組織はまだありません", 'role="alert"'],
+			absent: ["組織はまだありません", 'role="alert"', 'aria-label="パンくず"'],
 		},
 		{
 			name: "a suspended organization shows the suspended status",

@@ -73,7 +73,7 @@ export function RoleListView({
 			breadcrumbs={[{ label: "ロールと権限" }]}
 			title="ロールと権限"
 			action={
-				canCreate ? (
+				canCreate && !create.isOpen ? (
 					<Button onClick={onOpenCreate}>+ ロールを作成</Button>
 				) : undefined
 			}

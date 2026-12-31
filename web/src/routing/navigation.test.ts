@@ -112,4 +112,36 @@ describe("buildNavigationItems", () => {
 			"/tenants/t1/source-media",
 		]);
 	});
+
+	it.each([
+		"/tenants/t1/users/imports/new",
+		"/tenants/t1/organizations",
+		"/tenants/t1/organizations/imports/new",
+		"/tenants/t1/invitations",
+	])("selects the users and organizations parent below %s", (currentPath) => {
+		const items = buildNavigationItems(
+			memberSession(["user_invitation"]),
+			currentPath,
+		);
+		expect(items.find((item) => item.key === "users")?.isCurrent).toBe(true);
+	});
+
+	it("shows the tenant sidebar on the profile screen", () => {
+		const items = buildNavigationItems(
+			memberSession(["user_invitation"]),
+			"/profile",
+			null,
+		);
+		expect(items.map((item) => item.key)).toContain("users");
+	});
+
+	it("selects the tenant parent when creating a tenant", () => {
+		const session: SessionState = {
+			...memberSession([]),
+			tenant: null,
+			user: { ...memberSession([]).user, accountKind: "superAdmin" },
+		};
+		const items = buildNavigationItems(session, "/tenants/new", null);
+		expect(items.find((item) => item.key === "tenants")?.isCurrent).toBe(true);
+	});
 });

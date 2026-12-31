@@ -82,6 +82,13 @@ const isCurrentPath = (
 	currentPath === href ||
 	(definition.matchesPathBelow && currentPath.startsWith(`${href}/`));
 
+const isUsersCurrentPath = (href: string, currentPath: string): boolean =>
+	currentPath === href ||
+	currentPath.startsWith(`${href}/`) ||
+	currentPath.endsWith("/organizations") ||
+	currentPath.includes("/organizations/") ||
+	currentPath.endsWith("/invitations");
+
 /**
  * Lists the navigation items the signed-in user may open. An item appears only
  * when the user holds the view permission of the section it leads to. The
@@ -100,14 +107,17 @@ export const buildNavigationItems = (
 			key: superAdminDefinition.key,
 			label: superAdminDefinition.label,
 			href,
-			isCurrent: currentPath === href,
+			isCurrent: currentPath === href || currentPath === `${href}/new`,
 		});
 	}
 	const isSectionTenant =
 		routeTenantId !== null &&
 		(isSuperAdmin(session) || session.tenant?.id === routeTenantId);
-	if (routeTenantId !== null && isSectionTenant) {
-		const tenantId = routeTenantId;
+	const profileTenantId =
+		currentPath === "/profile" ? (session.tenant?.id ?? null) : null;
+	if ((routeTenantId !== null && isSectionTenant) || profileTenantId !== null) {
+		const tenantId = routeTenantId ?? profileTenantId;
+		if (tenantId === null) return items;
 		for (const definition of tenantSectionDefinitions) {
 			if (!definition.isVisible(session)) {
 				continue;
@@ -117,7 +127,12 @@ export const buildNavigationItems = (
 				key: definition.key,
 				label: definition.label,
 				href,
-				isCurrent: isCurrentPath(definition, href, currentPath),
+				isCurrent:
+					definition.key === "users"
+						? isUsersCurrentPath(href, currentPath)
+						: currentPath === "/profile"
+							? false
+							: isCurrentPath(definition, href, currentPath),
 			});
 		}
 	}

@@ -134,4 +134,16 @@ describe("CsvImportView", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("places the primary import action above the two secondary actions on a phone", () => {
+		const markup = renderToStaticMarkup(
+			<CsvImportView
+				{...baseProps}
+				fileName="members.csv"
+				result={{ status: "valid", rowCount: 2 }}
+			/>,
+		);
+		expect(markup).toContain("grid grid-cols-2");
+		expect(markup).toMatch(/col-span-2[^>]*>取り込む</);
+	});
 });

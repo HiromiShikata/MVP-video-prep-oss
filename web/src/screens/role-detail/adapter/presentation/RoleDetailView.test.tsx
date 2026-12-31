@@ -185,4 +185,18 @@ describe("RoleDetailView", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("has one primary action and an outlined red delete action", () => {
+		const markup = renderToStaticMarkup(<RoleDetailView {...baseProps} />);
+		expect(markup.match(/bg-primary/g) ?? []).toHaveLength(1);
+		expect(markup).toContain("border-danger");
+		expect(markup).toContain("text-danger");
+		expect(markup).not.toContain("bg-danger text-background");
+	});
+
+	it("checks saved operations and keeps the saved visible scope", () => {
+		const markup = renderToStaticMarkup(<RoleDetailView {...baseProps} />);
+		expect(markup.match(/checked=""/g) ?? []).toContain('checked=""');
+		expect(markup).toContain("指定組織");
+	});
 });

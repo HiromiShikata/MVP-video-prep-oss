@@ -157,7 +157,7 @@ export function CsvImportView({
 				]}
 				title={title}
 				action={
-					<div className="flex flex-wrap gap-2">
+					<div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
 						<a
 							href={templateHref}
 							download={`${kind}-import.csv`}
@@ -178,6 +178,7 @@ export function CsvImportView({
 						</Button>
 						{canImport ? (
 							<Button
+								className="col-span-2 order-first md:order-none md:col-span-1"
 								onClick={onRegister}
 								disabled={!canRegisterCsvImport(result) || isBusy}
 							>

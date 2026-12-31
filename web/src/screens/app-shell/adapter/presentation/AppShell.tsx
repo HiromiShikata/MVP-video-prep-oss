@@ -151,7 +151,9 @@ export function AppShell({
 					))}
 				</nav>
 				{/* On a phone the page action bar is fixed to the bottom; the space keeps the last content above it. */}
-				<main className="min-w-0 flex-1 p-6 pb-24 md:pb-6">{children}</main>
+				<main className="min-w-0 flex-1 px-4 py-6 pb-24 md:pb-6">
+					{children}
+				</main>
 			</div>
 		</div>
 	);
