@@ -17,6 +17,7 @@ export type ClipDashboard = {
 	candidatesToConfirm: number;
 	itemsToFix: number;
 	exportsWaitingOrFailed: number;
+	failedExportCount: number;
 	expiredInvitations: number;
 };
 
@@ -35,6 +36,7 @@ export const getClipDashboard = async (
 		candidatesToConfirm: 0,
 		itemsToFix: 0,
 		exportsWaitingOrFailed: 0,
+		failedExportCount: 0,
 		expiredInvitations: 0,
 	};
 	const allMedia = await deps.sourceMedia.findAll(input.tenantId);
@@ -92,6 +94,7 @@ export const getClipDashboard = async (
 			})
 		) {
 			dashboard.exportsWaitingOrFailed += 1;
+			if (job.status.kind === "failed") dashboard.failedExportCount += 1;
 		}
 	}
 	if (
