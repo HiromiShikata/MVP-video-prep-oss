@@ -64,6 +64,25 @@ test("Owner makes a clip candidate, writes its subtitles, checks it against a st
 			intervals: [10_000],
 		})
 		.toBeGreaterThan(1);
+	// A time beyond the media is refused at its field; a valid time is saved.
+	const startField = owner.getByLabel("開始").first();
+	const endField = owner.getByLabel("終了").first();
+	await endField.fill("00:01:00");
+	await endField.press("Enter");
+	await expect(
+		owner
+			.getByRole("alert")
+			.filter({ hasText: "終了は素材の長さ以内にします。" }),
+	).toBeVisible();
+	await startField.fill("00:00:00");
+	await endField.fill("00:00:10");
+	await endField.press("Enter");
+	await expect(endField).toHaveValue("00:00:10");
+	await expect(
+		owner
+			.getByRole("alert")
+			.filter({ hasText: "終了は素材の長さ以内にします。" }),
+	).toHaveCount(0);
 	await owner
 		.getByRole("button", { name: "採用", exact: true })
 		.first()
