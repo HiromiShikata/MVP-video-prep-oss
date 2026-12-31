@@ -27,11 +27,14 @@ const applyMigration = async (db: D1Database) => {
 		),
 		"utf8",
 	);
-	for (const statement of migration
-		.split(";")
-		.map((value) => value.trim())
-		.filter(Boolean))
-		await db.prepare(statement).run();
+	// One batch: each D1 round trip is slow on a loaded host.
+	await db.batch(
+		migration
+			.split(";")
+			.map((value) => value.trim())
+			.filter(Boolean)
+			.map((statement) => db.prepare(statement)),
+	);
 };
 
 describe("D1StyleGuideRepository", () => {
