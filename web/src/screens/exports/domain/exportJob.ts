@@ -2,6 +2,25 @@ import type { ClipExportFormat } from "../../../../../src/domain/entity/clipExpo
 import type { ProcessingState } from "../../../../../src/domain/entity/processingState";
 import type { Timestamp } from "../../../../../src/domain/entity/timestamp";
 
+/**
+ * The notice for a failed export start. A subtitle export with no subtitle lines names
+ * the step to do first; any other failure keeps the screen's own message.
+ */
+export const exportFailureNotice = (
+	errorCode: string | undefined,
+	fallback: string,
+): string =>
+	errorCode === "subtitle_lines_missing"
+		? "字幕の行がありません。先に字幕を作成してから、もう一度書き出してください。"
+		: fallback;
+
+/** The path a completed export file is downloaded from: `GET .../exports/{id}/download`. */
+export const exportDownloadPath = (
+	tenantId: string,
+	exportId: string,
+): string =>
+	`/api/tenants/${encodeURIComponent(tenantId)}/exports/${encodeURIComponent(exportId)}/download`;
+
 export const exportFormatItems: ReadonlyArray<{
 	key: ClipExportFormat;
 	label: string;

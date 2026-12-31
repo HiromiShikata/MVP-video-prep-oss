@@ -1,5 +1,6 @@
 import type { ApiListResponse } from "../../../api/apiClient";
 import type { ClipCandidate } from "../../../../../src/domain/entity/clipCandidate";
+import type { ProcessingState } from "../../../../../src/domain/entity/processingState";
 import type { TranscriptSegment } from "../../../../../src/domain/entity/sourceMediaTranscript";
 
 export type SourceMediaSummary = {
@@ -18,6 +19,8 @@ export type ClipCandidatesResponse = ApiListResponse<ClipCandidate> & {
  * list, so the server wraps them in the list shape `{ items, total }`.
  */
 export type SourceMediaTranscriptResponse = {
+	/** The media's processing state: transcription, then the candidates. */
+	processingState: ProcessingState;
 	segments: ApiListResponse<TranscriptSegment>;
 };
 

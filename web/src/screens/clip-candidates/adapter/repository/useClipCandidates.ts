@@ -1,6 +1,7 @@
 import { browserApiClient } from "../../../../api/browserApiClient";
 import { useApiResource } from "../../../../api/useApiResource";
 import type { ClipCandidate } from "../../../../../../src/domain/entity/clipCandidate";
+import { isProcessingActive } from "../../../../../../src/domain/entity/processingState";
 import {
 	decisionBody,
 	rangeBody,
@@ -11,14 +12,26 @@ import {
 const sourceMediaPath = (tenantId: string, sourceMediaId: string): string =>
 	`/api/tenants/${encodeURIComponent(tenantId)}/source-media/${encodeURIComponent(sourceMediaId)}`;
 
-/** Loads the candidates of one source media, with the media's name and length. */
-export const useClipCandidates = (tenantId: string, sourceMediaId: string) =>
+/**
+ * Loads the candidates of one source media, with the media's name and length.
+ * While `isProcessing` holds, the candidates are read again every five seconds.
+ */
+export const useClipCandidates = (
+	tenantId: string,
+	sourceMediaId: string,
+	isProcessing: boolean,
+) =>
 	useApiResource<ClipCandidatesResponse>(
 		`${sourceMediaPath(tenantId, sourceMediaId)}/clip-candidates`,
 		"切り抜き候補を読み込めませんでした。",
+		{ pollWhile: () => isProcessing },
 	);
 
-/** Loads the transcript of one source media. */
+/**
+ * Loads the transcript of one source media with its processing state (the
+ * transcription status). While the state is waiting or processing, it is read
+ * again every five seconds.
+ */
 export const useSourceMediaTranscript = (
 	tenantId: string,
 	sourceMediaId: string,
@@ -26,6 +39,7 @@ export const useSourceMediaTranscript = (
 	useApiResource<SourceMediaTranscriptResponse>(
 		`${sourceMediaPath(tenantId, sourceMediaId)}/transcript`,
 		"文字起こしを読み込めませんでした。",
+		{ pollWhile: (data) => isProcessingActive(data.processingState) },
 	);
 
 const clipCandidatePath = (tenantId: string, clipCandidateId: string): string =>

@@ -25,9 +25,3 @@ export const useExportChanges = (tenantId: string) => ({
 			body: request,
 		}),
 });
-
-/** The path a completed export file is downloaded from. */
-export const exportDownloadPath = (
-	tenantId: string,
-	exportId: string,
-): string => `${exportsPath(tenantId)}/${encodeURIComponent(exportId)}`;

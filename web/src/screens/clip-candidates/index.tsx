@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ClipCandidate } from "../../../../src/domain/entity/clipCandidate";
+import { isProcessingActive } from "../../../../src/domain/entity/processingState";
 import type { PlaybackRequest } from "../../components/media/playback";
 import { sourceMediaContentPath } from "../../api/sourceMediaContent";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
@@ -23,15 +24,29 @@ export function ClipCandidatesScreen({
 	tenantId,
 	sourceMediaId,
 }: ClipCandidatesScreenProps) {
-	const candidates = useClipCandidates(tenantId, sourceMediaId);
 	const transcript = useSourceMediaTranscript(tenantId, sourceMediaId);
+	// The transcription and the candidate step share the media's processing state.
+	const isProcessing =
+		transcript.state.status === "loaded" &&
+		isProcessingActive(transcript.state.data.processingState);
+	const candidates = useClipCandidates(tenantId, sourceMediaId, isProcessing);
 	const changes = useClipCandidateChanges(tenantId, sourceMediaId);
 	const [tab, setTab] = useState<ClipCandidateStatus>("proposed");
 	const [notice, setNotice] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 	const [playback, setPlayback] = useState<PlaybackRequest | null>(null);
+	const wasProcessing = useRef(false);
 
-	/** Sends one change, then reloads the list so it shows the saved state. */
+	// The last read during processing may predate its end, so the list is read once more when it ends.
+	const reloadCandidates = candidates.reload;
+	useEffect(() => {
+		if (wasProcessing.current && !isProcessing) {
+			reloadCandidates();
+		}
+		wasProcessing.current = isProcessing;
+	}, [isProcessing, reloadCandidates]);
+
+	/** Sends one change, then reloads the list and the processing state so they show the saved state. */
 	const runChange = (change: () => Promise<unknown>, failure: string) => {
 		setIsBusy(true);
 		setNotice(null);
@@ -39,6 +54,7 @@ export function ClipCandidatesScreen({
 			() => {
 				setIsBusy(false);
 				candidates.reload();
+				transcript.reload();
 			},
 			(error: unknown) => {
 				setIsBusy(false);

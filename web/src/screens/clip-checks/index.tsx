@@ -50,6 +50,8 @@ export function ClipChecksScreen({
 
 	const clipCandidate =
 		checks.state.status === "loaded" ? checks.state.data.clipCandidate : null;
+	const noStyleGuide =
+		checks.state.status === "loaded" && checks.state.data.styleGuide === null;
 	const playback = useMemo<PlaybackRequest | null>(
 		() =>
 			clipCandidate === null
@@ -108,10 +110,10 @@ export function ClipChecksScreen({
 			onRetry={checks.reload}
 			styleGuideName={
 				checks.state.status === "loaded"
-					? checks.state.data.styleGuide.name
+					? (checks.state.data.styleGuide?.name ?? null)
 					: null
 			}
-			styleGuideMissing={styleGuideMissing}
+			styleGuideMissing={styleGuideMissing || noStyleGuide}
 			styleGuidesHref={routePaths.tenantSection(tenantId, "style-guides")}
 			onRunChecks={runChecks}
 			onFilterChange={setFilter}

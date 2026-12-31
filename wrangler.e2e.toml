@@ -9,6 +9,9 @@ compatibility_flags = ["nodejs_compat"]
 directory = "./dist/web"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+# API paths always reach the worker, so a download opened by a browser navigation
+# is served by the API and not by the single-page fallback.
+run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"
