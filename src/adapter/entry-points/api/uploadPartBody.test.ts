@@ -6,15 +6,18 @@ const chunked = (
 	pulled: { count: number },
 ): ReadableStream<Uint8Array> => {
 	let index = 0;
-	return new ReadableStream<Uint8Array>({
-		pull(controller) {
-			pulled.count += 1;
-			const chunk = chunks[index];
-			index += 1;
-			if (chunk === undefined) controller.close();
-			else controller.enqueue(chunk);
+	return new ReadableStream<Uint8Array>(
+		{
+			pull(controller) {
+				pulled.count += 1;
+				const chunk = chunks[index];
+				index += 1;
+				if (chunk === undefined) controller.close();
+				else controller.enqueue(chunk);
+			},
 		},
-	}, { highWaterMark: 0 });
+		{ highWaterMark: 0 },
+	);
 };
 
 describe("readUploadPartBody", () => {
