@@ -106,7 +106,8 @@ describe("TenantUserListView change dialog", () => {
 			props: {
 				changeDialog: {
 					...changeDialog,
-					errorMessage: "変更できませんでした。時間をおいて再度お試しください。",
+					errorMessage:
+						"変更できませんでした。時間をおいて再度お試しください。",
 				},
 			},
 			contains: [

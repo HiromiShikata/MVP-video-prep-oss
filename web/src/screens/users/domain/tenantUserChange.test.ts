@@ -110,7 +110,10 @@ describe("tenantUserChangeBodyOf", () => {
 	it.each<{
 		name: string;
 		draft: TenantUserChangeDraft;
-		expected: { organizationIds: ReadonlyArray<string>; roleIds: ReadonlyArray<string> };
+		expected: {
+			organizationIds: ReadonlyArray<string>;
+			roleIds: ReadonlyArray<string>;
+		};
 	}>([
 		{
 			name: "sends the chosen organizations and roles for the PATCH",
