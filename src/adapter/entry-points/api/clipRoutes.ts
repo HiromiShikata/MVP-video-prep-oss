@@ -129,7 +129,7 @@ const respond = <Value>(
 	return c.json(errorBody(error.reason, error.detail), statusOf(error.reason));
 };
 
-const invalid = (c: RouteContext, detail: string): Response =>
+const invalid = (c: RouteContext, detail?: string): Response =>
 	c.json(errorBody("invalid_input", detail), 400);
 
 const actorOf = (c: {
@@ -513,7 +513,7 @@ clipRoutes.get("/exports", async (c) => {
 clipRoutes.post("/exports", async (c) => {
 	const request = parseExportRequest(await readJson(c.req));
 	if (request === null) {
-		return invalid(c, "export");
+		return invalid(c);
 	}
 	return respond(
 		c,
