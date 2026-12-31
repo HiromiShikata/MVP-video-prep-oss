@@ -34,6 +34,8 @@ const editable: RoleEditorView = {
 	onChangeName: noop,
 	onToggleOperation: noop,
 	onChangeScope: noop,
+	onToggleOrganization: noop,
+	organizationPicker: null,
 	onSave: noop,
 	onRequestDelete: noop,
 	onCancelDelete: noop,

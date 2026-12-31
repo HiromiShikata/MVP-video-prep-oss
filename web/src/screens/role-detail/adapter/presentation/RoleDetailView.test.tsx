@@ -34,6 +34,8 @@ const editable: RoleEditorView = {
 	onChangeName: noop,
 	onToggleOperation: noop,
 	onChangeScope: noop,
+	onToggleOrganization: noop,
+	organizationPicker: null,
 	onSave: noop,
 	onRequestDelete: noop,
 	onCancelDelete: noop,
@@ -184,5 +186,82 @@ describe("RoleDetailView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+});
+
+describe("RoleDetailView organization range and delete", () => {
+	const editor: RoleEditorView = {
+		listHref: "/tenants/t1/roles",
+		roleName: "Editor",
+		memberCount: null,
+		isFixed: false,
+		canEdit: true,
+		canDelete: true,
+		name: "Editor",
+		nameError: null,
+		drafts: roleDraftsOf([
+			{
+				permissionCode: "style_guide",
+				operations: ["view"],
+				visibleScope: "organization",
+			},
+		]),
+		organizationPicker: {
+			organizations: [{ id: "o1", name: "Example Team A" }],
+			selectedIds: ["o1"],
+		},
+		onToggleOrganization: noop,
+		permissionErrors: {},
+		isSaving: false,
+		saveErrorMessage: null,
+		isConfirmingDelete: false,
+		isDeleting: false,
+		deleteErrorMessage: null,
+		onChangeName: noop,
+		onToggleOperation: noop,
+		onChangeScope: noop,
+		onSave: noop,
+		onRequestDelete: noop,
+		onCancelDelete: noop,
+		onConfirmDelete: noop,
+	};
+
+	it("shows the organization checkboxes when a row has the organization range", () => {
+		const markup = renderToStaticMarkup(
+			<RoleDetailView
+				listHref="/tenants/t1/roles"
+				state={{ status: "loaded", data: editor }}
+				onRetry={noop}
+			/>,
+		);
+		expect(markup).toContain("見られる組織");
+		expect(markup).toContain("Example Team A");
+		expect(markup).toContain('checked=""');
+	});
+
+	it("hides the organization checkboxes when no row has the organization range", () => {
+		const markup = renderToStaticMarkup(
+			<RoleDetailView
+				listHref="/tenants/t1/roles"
+				state={{
+					status: "loaded",
+					data: { ...editor, organizationPicker: null },
+				}}
+				onRetry={noop}
+			/>,
+		);
+		expect(markup).not.toContain("見られる組織");
+	});
+
+	it("the member count is shown as a dash when the members cannot be read", () => {
+		const markup = renderToStaticMarkup(
+			<RoleDetailView
+				listHref="/tenants/t1/roles"
+				state={{ status: "loaded", data: editor }}
+				onRetry={noop}
+			/>,
+		);
+		expect(markup).toContain("—");
+		expect(markup).toContain("bg-danger");
 	});
 });

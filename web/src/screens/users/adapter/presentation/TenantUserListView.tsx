@@ -5,6 +5,10 @@ import {
 	type DataTableColumn,
 } from "../../../../components/ui/DataTable";
 import { Dialog } from "../../../../components/ui/Dialog";
+import {
+	OptionCheckboxes,
+	type OptionCheckboxItem,
+} from "../../../../components/ui/OptionCheckboxes";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import {
 	EmptyState,
@@ -16,36 +20,119 @@ import { listCellText } from "../../../../format/listCell";
 import {
 	canSuspendTenantUser,
 	membershipStatusBadge,
+	type TenantUserEditDraft,
 	type TenantUserListItem,
 } from "../../domain/tenantUserListItem";
+
+export type TenantUserEditView = {
+	target: TenantUserListItem;
+	draft: TenantUserEditDraft;
+	organizationOptions: ReadonlyArray<OptionCheckboxItem>;
+	roleOptions: ReadonlyArray<OptionCheckboxItem>;
+	isSaving: boolean;
+	errorMessage: string | null;
+};
 
 export type TenantUserListViewProps = {
 	state: ResourceState<ReadonlyArray<TenantUserListItem>>;
 	canImport: boolean;
 	canInvite: boolean;
+	canEdit: boolean;
 	canSuspend: boolean;
 	suspendTarget: TenantUserListItem | null;
 	isSuspending: boolean;
 	actionErrorMessage: string | null;
+	edit: TenantUserEditView | null;
 	onRetry: () => void;
 	onImport: () => void;
 	onInvite: () => void;
+	onRequestEdit: (user: TenantUserListItem) => void;
+	onCancelEdit: () => void;
+	onToggleEditOrganization: (id: string) => void;
+	onToggleEditRole: (id: string) => void;
+	onConfirmEdit: () => void;
 	onRequestSuspend: (user: TenantUserListItem) => void;
 	onCancelSuspend: () => void;
 	onConfirmSuspend: () => void;
 };
 
+function EditDialog({
+	edit,
+	onCancel,
+	onToggleOrganization,
+	onToggleRole,
+	onConfirm,
+}: {
+	edit: TenantUserEditView;
+	onCancel: () => void;
+	onToggleOrganization: (id: string) => void;
+	onToggleRole: (id: string) => void;
+	onConfirm: () => void;
+}) {
+	return (
+		<Dialog
+			isOpen
+			title="組織とロールを変更"
+			onClose={onCancel}
+			footer={
+				<>
+					<Button variant="secondary" onClick={onCancel}>
+						戻る
+					</Button>
+					<Button onClick={onConfirm} disabled={edit.isSaving}>
+						{edit.isSaving ? "保存中" : "保存"}
+					</Button>
+				</>
+			}
+		>
+			<div className="flex flex-col gap-4">
+				<p className="text-base text-foreground">
+					{edit.target.name}（{edit.target.email}）
+				</p>
+				<OptionCheckboxes
+					legend="組織"
+					options={edit.organizationOptions}
+					selectedIds={edit.draft.organizationIds}
+					onToggle={onToggleOrganization}
+					emptyMessage="組織はまだありません。"
+					disabled={edit.isSaving}
+				/>
+				<OptionCheckboxes
+					legend="ロール"
+					options={edit.roleOptions}
+					selectedIds={edit.draft.roleIds}
+					onToggle={onToggleRole}
+					emptyMessage="ロールはまだありません。"
+					disabled={edit.isSaving}
+				/>
+				{edit.errorMessage === null ? null : (
+					<p role="alert" className="text-sm text-danger">
+						{edit.errorMessage}
+					</p>
+				)}
+			</div>
+		</Dialog>
+	);
+}
+
 export function TenantUserListView({
 	state,
 	canImport,
 	canInvite,
+	canEdit,
 	canSuspend,
 	suspendTarget,
 	isSuspending,
 	actionErrorMessage,
+	edit,
 	onRetry,
 	onImport,
 	onInvite,
+	onRequestEdit,
+	onCancelEdit,
+	onToggleEditOrganization,
+	onToggleEditRole,
+	onConfirmEdit,
 	onRequestSuspend,
 	onCancelSuspend,
 	onConfirmSuspend,
@@ -109,12 +196,20 @@ export function TenantUserListView({
 			key: "action",
 			header: "操作",
 			align: "end",
-			render: (user) =>
-				canSuspend && canSuspendTenantUser(user) ? (
-					<Button variant="secondary" onClick={() => onRequestSuspend(user)}>
-						停止
-					</Button>
-				) : null,
+			render: (user) => (
+				<div className="flex flex-wrap justify-end gap-2">
+					{canEdit ? (
+						<Button variant="secondary" onClick={() => onRequestEdit(user)}>
+							組織とロール
+						</Button>
+					) : null}
+					{canSuspend && canSuspendTenantUser(user) ? (
+						<Button variant="secondary" onClick={() => onRequestSuspend(user)}>
+							停止
+						</Button>
+					) : null}
+				</div>
+			),
 		},
 	];
 	return (
@@ -137,6 +232,15 @@ export function TenantUserListView({
 					/>
 				}
 			/>
+			{edit === null ? null : (
+				<EditDialog
+					edit={edit}
+					onCancel={onCancelEdit}
+					onToggleOrganization={onToggleEditOrganization}
+					onToggleRole={onToggleEditRole}
+					onConfirm={onConfirmEdit}
+				/>
+			)}
 			<Dialog
 				isOpen={suspendTarget !== null}
 				title="ユーザーを停止しますか"
@@ -147,7 +251,7 @@ export function TenantUserListView({
 							戻る
 						</Button>
 						<Button
-							className="bg-danger text-background"
+							variant="danger"
 							onClick={onConfirmSuspend}
 							disabled={isSuspending}
 						>

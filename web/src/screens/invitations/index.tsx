@@ -1,20 +1,25 @@
 import { useState } from "react";
 import { ApiError } from "../../api/apiClient";
+import type { ResourceState } from "../../api/resourceState";
+import {
+	useInvitationRecords,
+	useOrganizationRecords,
+	useRoleRecords,
+	type InvitationRecord,
+} from "../../api/tenantRecords";
 import { ForbiddenState } from "../../components/ui/ForbiddenState";
 import { EMPTY_CELL_LABEL, listCellText } from "../../format/listCell";
+import { namesOfIds, toggleSelectedId } from "../../format/selection";
 import { routePaths } from "../../routing/routes";
 import { canOperate, type SessionState } from "../../session/session";
 import { formatInvitationExpiry } from "../tenant-create/domain/tenantCreateInput";
 import {
-	canCancelInvitation,
 	hasInvitationDraftErrors,
 	invitationStateBadge,
 	NO_INVITATION_DRAFT_ERRORS,
-	toggleOrganizationId,
 	validateInvitationDraft,
 	type InvitationDraft,
 	type InvitationDraftErrors,
-	type InvitationListItem,
 } from "./domain/invitationListItem";
 import {
 	InvitationListView,
@@ -22,14 +27,7 @@ import {
 	type InvitationOptionView,
 	type InvitationRowView,
 } from "./adapter/presentation/InvitationListView";
-import {
-	cancelInvitation,
-	createInvitation,
-	useInvitations,
-	useOrganizationOptions,
-	useRoleOptions,
-	type InvitationOption,
-} from "./adapter/repository/useInvitations";
+import { createInvitation } from "./adapter/repository/useInvitations";
 
 export type InvitationsScreenProps = {
 	tenantId: string;
@@ -42,27 +40,25 @@ const EMPTY_DRAFT: InvitationDraft = {
 	organizationIds: [],
 };
 
-const nameOf = (options: ReadonlyArray<InvitationOption>, id: string): string =>
-	options.find((option) => option.id === id)?.name ?? EMPTY_CELL_LABEL;
-
 const rowsOf = (
-	items: ReadonlyArray<InvitationListItem>,
-	roles: ReadonlyArray<InvitationOption>,
-	organizations: ReadonlyArray<InvitationOption>,
+	items: ReadonlyArray<InvitationRecord>,
+	roleNames: ReadonlyArray<{ id: string; name: string }>,
+	organizationNames: ReadonlyArray<{ id: string; name: string }>,
 ): ReadonlyArray<InvitationRowView> =>
 	items.map((item) => {
 		const badge = invitationStateBadge(item.state);
+		const roleName =
+			namesOfIds([item.roleId], roleNames)[0] ?? EMPTY_CELL_LABEL;
 		return {
 			id: item.id,
 			email: item.email,
 			organizationNames: listCellText(
-				item.organizationIds.map((id) => nameOf(organizations, id)),
+				namesOfIds(item.organizationIds, organizationNames),
 			),
-			roleName: nameOf(roles, item.roleId),
+			roleName,
 			badgeTone: badge.tone,
 			badgeLabel: badge.label,
 			expiresLabel: formatInvitationExpiry(item.expiresAt),
-			canCancel: canCancelInvitation(item),
 		};
 	});
 
@@ -82,14 +78,14 @@ export function InvitationsScreen({
 }
 
 function InvitationsLoaded({ tenantId, session }: InvitationsScreenProps) {
-	const { state, reload } = useInvitations(tenantId);
-	const roleOptions = useRoleOptions(tenantId);
-	const organizationOptions = useOrganizationOptions(tenantId);
-	const roles =
-		roleOptions.state.status === "loaded" ? roleOptions.state.data.items : [];
-	const organizations =
-		organizationOptions.state.status === "loaded"
-			? organizationOptions.state.data.items
+	const invitations = useInvitationRecords(tenantId);
+	const roles = useRoleRecords(tenantId);
+	const organizations = useOrganizationRecords(tenantId);
+	const roleList =
+		roles.state.status === "loaded" ? roles.state.data.items : [];
+	const organizationList =
+		organizations.state.status === "loaded"
+			? organizations.state.data.items
 			: [];
 
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -103,6 +99,26 @@ function InvitationsLoaded({ tenantId, session }: InvitationsScreenProps) {
 	const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(
 		null,
 	);
+
+	const reload = () => {
+		invitations.reload();
+		roles.reload();
+		organizations.reload();
+	};
+
+	const state: ResourceState<ReadonlyArray<InvitationRowView>> =
+		invitations.state.status === "loaded"
+			? {
+					status: "loaded",
+					data: rowsOf(
+						invitations.state.data.items,
+						roleList,
+						organizationList,
+					),
+				}
+			: invitations.state.status === "loading"
+				? { status: "loading" }
+				: { status: "failed", message: invitations.state.message };
 
 	const save = () => {
 		const errors = validateInvitationDraft(draft);
@@ -122,7 +138,7 @@ function InvitationsLoaded({ tenantId, session }: InvitationsScreenProps) {
 					url: response.invitation.acceptUrl,
 					expiresLabel: formatInvitationExpiry(response.invitation.expiresAt),
 				});
-				reload();
+				invitations.reload();
 			},
 			(error: unknown) => {
 				setIsSaving(false);
@@ -146,36 +162,13 @@ function InvitationsLoaded({ tenantId, session }: InvitationsScreenProps) {
 		);
 	};
 
-	const cancel = (invitationId: string) => {
-		setActionErrorMessage(null);
-		cancelInvitation(tenantId, invitationId).then(
-			() => reload(),
-			() =>
-				setActionErrorMessage(
-					"招待を取り消せませんでした。時間をおいて再度お試しください。",
-				),
-		);
-	};
-
-	const roleSelectOptions: ReadonlyArray<InvitationOptionView> = roles.map(
+	const roleSelectOptions: ReadonlyArray<InvitationOptionView> = roleList.map(
 		(role) => ({ value: role.id, label: role.name }),
 	);
-	const organizationSelectOptions: ReadonlyArray<InvitationOptionView> =
-		organizations.map((organization) => ({
-			value: organization.id,
-			label: organization.name,
-		}));
 
 	return (
 		<InvitationListView
-			state={
-				state.status === "loaded"
-					? {
-							status: "loaded",
-							data: rowsOf(state.data.items, roles, organizations),
-						}
-					: state
-			}
+			state={state}
 			usersHref={routePaths.tenantSection(tenantId, "users")}
 			canInvite={canOperate(session, "user_invitation", "invite")}
 			actionErrorMessage={actionErrorMessage}
@@ -184,7 +177,7 @@ function InvitationsLoaded({ tenantId, session }: InvitationsScreenProps) {
 				draft,
 				errors: draftErrors,
 				roleOptions: roleSelectOptions,
-				organizations: organizationSelectOptions,
+				organizations: organizationList,
 				isSaving,
 				saveErrorMessage,
 				onChangeEmail: (value) =>
@@ -194,7 +187,7 @@ function InvitationsLoaded({ tenantId, session }: InvitationsScreenProps) {
 				onToggleOrganization: (organizationId) =>
 					setDraft((current) => ({
 						...current,
-						organizationIds: toggleOrganizationId(
+						organizationIds: toggleSelectedId(
 							current.organizationIds,
 							organizationId,
 						),
@@ -208,7 +201,6 @@ function InvitationsLoaded({ tenantId, session }: InvitationsScreenProps) {
 				setSaveErrorMessage(null);
 				setIsCreateOpen(true);
 			}}
-			onCancelInvitation={cancel}
 			onCopyLink={copyLink}
 			onCloseLink={() => setLink(null)}
 		/>

@@ -4,9 +4,15 @@ import { ForbiddenState } from "../../components/ui/ForbiddenState";
 import { navigateTo } from "../../routing/useLocation";
 import { routePaths } from "../../routing/routes";
 import { canOperate, type SessionState } from "../../session/session";
-import { validateRoleName } from "./domain/roleListItem";
+import type { ResourceState } from "../../api/resourceState";
+import { useRoleRecords, useTenantUserRecords } from "../../api/tenantRecords";
+import {
+	roleListItemsOf,
+	validateRoleName,
+	type RoleListItem,
+} from "./domain/roleListItem";
 import { RoleListView } from "./adapter/presentation/RoleListView";
-import { createRole, useRoles } from "./adapter/repository/useRoles";
+import { createRole } from "./adapter/repository/useRoles";
 
 export type RolesScreenProps = {
 	tenantId: string;
@@ -26,7 +32,25 @@ export function RolesScreen({ tenantId, session }: RolesScreenProps) {
 }
 
 function RolesLoaded({ tenantId, session }: RolesScreenProps) {
-	const { state, reload } = useRoles(tenantId);
+	const roles = useRoleRecords(tenantId);
+	const users = useTenantUserRecords(tenantId);
+	// Members that cannot be read leave the count empty instead of failing the list.
+	const state: ResourceState<ReadonlyArray<RoleListItem>> =
+		roles.state.status === "loaded"
+			? {
+					status: "loaded",
+					data: roleListItemsOf(
+						roles.state.data.items,
+						users.state.status === "loaded" ? users.state.data.items : null,
+					),
+				}
+			: roles.state.status === "loading"
+				? { status: "loading" }
+				: { status: "failed", message: roles.state.message };
+	const reload = () => {
+		roles.reload();
+		users.reload();
+	};
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [name, setName] = useState("");
 	const [error, setError] = useState<string | null>(null);
@@ -57,11 +81,7 @@ function RolesLoaded({ tenantId, session }: RolesScreenProps) {
 
 	return (
 		<RoleListView
-			state={
-				state.status === "loaded"
-					? { status: "loaded", data: state.data.items }
-					: state
-			}
+			state={state}
 			canCreate={canOperate(session, "role_permission", "create")}
 			create={{
 				isOpen: isCreateOpen,

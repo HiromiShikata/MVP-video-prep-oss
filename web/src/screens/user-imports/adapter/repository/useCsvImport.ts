@@ -1,40 +1,30 @@
 import { ApiError } from "../../../../api/apiClient";
-import { browserApiClient } from "../../../../api/browserApiClient";
+import {
+	defaultRecordClient,
+	tenantPath,
+	type RecordClient,
+} from "../../../../api/tenantRecords";
 import type { CsvImportKind, CsvImportResult } from "../../domain/csvImport";
 
-export type CsvImportCountResponse = {
-	rowCount: number;
+export type CsvImportResponse = {
+	import: { registeredCount: number };
 };
 
-const importPath = (tenantId: string): string =>
-	`/api/tenants/${encodeURIComponent(tenantId)}/user-imports`;
-
 /**
- * `POST /api/tenants/{tenantId}/user-imports` with `dryRun: true` checks the
- * file and registers nothing. A file with a faulty row is answered with 400 and
- * the rows, and nothing is registered.
+ * `POST /api/tenants/{tenantId}/user-imports` with `{kind, csv}`. A file with a
+ * faulty row is answered with 422 `validation_failed` and its `rows`, and
+ * nothing is registered. A correct file is answered with 201 and `registeredCount`.
  */
-export const checkCsvImport = (
-	tenantId: string,
-	kind: CsvImportKind,
-	csv: string,
-): Promise<CsvImportCountResponse> =>
-	browserApiClient.request<CsvImportCountResponse>({
-		method: "POST",
-		path: importPath(tenantId),
-		body: { kind, csv, dryRun: true },
-	});
-
-/** The same request with `dryRun: false` registers the checked file. */
 export const registerCsvImport = (
 	tenantId: string,
 	kind: CsvImportKind,
 	csv: string,
-): Promise<CsvImportCountResponse> =>
-	browserApiClient.request<CsvImportCountResponse>({
+	client: RecordClient = defaultRecordClient,
+): Promise<CsvImportResponse> =>
+	client.request<CsvImportResponse>({
 		method: "POST",
-		path: importPath(tenantId),
-		body: { kind, csv, dryRun: false },
+		path: tenantPath(tenantId, "user-imports"),
+		body: { kind, csv },
 	});
 
 /** Turns a failed check or import into the result the screen shows. */
@@ -43,7 +33,7 @@ export const csvImportFailureOf = (error: unknown): CsvImportResult => {
 		return {
 			status: "invalid",
 			rows: error.rows.map((row) => ({
-				rowNumber: row.rowNumber,
+				lineNumber: row.lineNumber,
 				reason: row.reason,
 			})),
 		};

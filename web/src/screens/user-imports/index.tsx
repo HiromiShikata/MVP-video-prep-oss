@@ -10,7 +10,6 @@ import {
 } from "./domain/csvImport";
 import { CsvImportView } from "./adapter/presentation/CsvImportView";
 import {
-	checkCsvImport,
 	csvImportFailureOf,
 	registerCsvImport,
 } from "./adapter/repository/useCsvImport";
@@ -56,23 +55,6 @@ function ImportLoaded({
 		);
 	};
 
-	const check = () => {
-		if (csvText === null) {
-			return;
-		}
-		setIsBusy(true);
-		checkCsvImport(tenantId, kind, csvText).then(
-			(response) => {
-				setIsBusy(false);
-				setResult({ status: "valid", rowCount: response.rowCount });
-			},
-			(error: unknown) => {
-				setIsBusy(false);
-				setResult(csvImportFailureOf(error));
-			},
-		);
-	};
-
 	const register = () => {
 		if (csvText === null) {
 			return;
@@ -81,7 +63,10 @@ function ImportLoaded({
 		registerCsvImport(tenantId, kind, csvText).then(
 			(response) => {
 				setIsBusy(false);
-				setResult({ status: "registered", rowCount: response.rowCount });
+				setResult({
+					status: "registered",
+					registeredCount: response.import.registeredCount,
+				});
 			},
 			(error: unknown) => {
 				setIsBusy(false);
@@ -105,7 +90,6 @@ function ImportLoaded({
 			canImport
 			isBusy={isBusy}
 			onSelectFile={selectFile}
-			onCheck={check}
 			onRegister={register}
 		/>
 	);

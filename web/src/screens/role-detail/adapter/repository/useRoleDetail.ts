@@ -1,47 +1,41 @@
-import type { RoleKind } from "../../../../../../src/domain/entity/role";
-import { browserApiClient } from "../../../../api/browserApiClient";
-import { useApiResource } from "../../../../api/useApiResource";
+import {
+	defaultRecordClient,
+	tenantPath,
+	type RecordClient,
+	type RoleRecord,
+} from "../../../../api/tenantRecords";
 import type { GrantedRolePermission } from "../../domain/roleDraft";
 
-/** `GET /api/tenants/{tenantId}/roles/{roleId}` answers the role and what it holds. */
-export type RoleDetailResponse = {
-	role: {
-		id: string;
-		name: string;
-		kind: RoleKind;
-		memberCount: number;
-	};
+export type SaveRoleInput = {
+	name: string;
 	permissions: ReadonlyArray<GrantedRolePermission>;
+	organizationIds: ReadonlyArray<string>;
 };
 
-const rolePath = (tenantId: string, roleId: string): string =>
-	`/api/tenants/${encodeURIComponent(tenantId)}/roles/${encodeURIComponent(roleId)}`;
-
-export const useRoleDetail = (tenantId: string, roleId: string) =>
-	useApiResource<RoleDetailResponse>(
-		rolePath(tenantId, roleId),
-		"ロールを読み込めませんでした。",
-	);
-
-/** `PATCH` replaces the name and the permissions of a custom role. */
+/** `PATCH /api/tenants/{tenantId}/roles/{roleId}` with the name, the permissions and the organizations. */
 export const saveRole = (
 	tenantId: string,
 	roleId: string,
-	name: string,
-	permissions: ReadonlyArray<GrantedRolePermission>,
-): Promise<unknown> =>
-	browserApiClient.request({
+	input: SaveRoleInput,
+	client: RecordClient = defaultRecordClient,
+): Promise<{ role: RoleRecord }> =>
+	client.request<{ role: RoleRecord }>({
 		method: "PATCH",
-		path: rolePath(tenantId, roleId),
-		body: { name: name.trim(), permissions },
+		path: tenantPath(tenantId, "roles", roleId),
+		body: {
+			name: input.name.trim(),
+			permissions: input.permissions,
+			organizationIds: [...input.organizationIds],
+		},
 	});
 
-/** `DELETE` removes a custom role. */
+/** `DELETE /api/tenants/{tenantId}/roles/{roleId}` answers 204 when the custom role is removed. */
 export const deleteRole = (
 	tenantId: string,
 	roleId: string,
+	client: RecordClient = defaultRecordClient,
 ): Promise<unknown> =>
-	browserApiClient.request({
+	client.request({
 		method: "DELETE",
-		path: rolePath(tenantId, roleId),
+		path: tenantPath(tenantId, "roles", roleId),
 	});

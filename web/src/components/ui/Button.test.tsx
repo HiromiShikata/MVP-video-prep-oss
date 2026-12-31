@@ -27,6 +27,12 @@ describe("Button", () => {
 			absent: ["bg-primary"],
 		},
 		{
+			name: "danger variant uses the failure colour and not the primary colour",
+			props: { variant: "danger", children: "削除" },
+			contains: ["bg-danger", "text-background", ">削除<"],
+			absent: ["bg-primary"],
+		},
+		{
 			name: "explicit submit type is kept",
 			props: { type: "submit", children: "送信" },
 			contains: ['type="submit"'],

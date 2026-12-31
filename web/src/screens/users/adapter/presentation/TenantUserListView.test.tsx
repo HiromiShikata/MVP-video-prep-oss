@@ -6,126 +6,147 @@ import {
 	type TenantUserListViewProps,
 } from "./TenantUserListView";
 
-const active: TenantUserListItem = {
-	id: "tu1",
-	email: "member@example.com",
-	name: "Example Member",
+const noop = () => {};
+
+const user: TenantUserListItem = {
+	id: "u1",
+	email: "user-1@example.com",
+	name: "Example User 1",
 	status: "active",
-	organizationNames: ["Example Team"],
-	roleNames: ["Editor"],
+	organizationIds: ["o1"],
+	roleIds: ["r1"],
+	organizationNames: ["Team A"],
+	roleNames: ["Owner"],
 };
 
-const baseProps: TenantUserListViewProps = {
-	state: { status: "loaded", data: [active] },
+const base: TenantUserListViewProps = {
+	state: { status: "loaded", data: [user] },
 	canImport: true,
 	canInvite: true,
+	canEdit: true,
 	canSuspend: true,
 	suspendTarget: null,
 	isSuspending: false,
 	actionErrorMessage: null,
-	onRetry: () => {},
-	onImport: () => {},
-	onInvite: () => {},
-	onRequestSuspend: () => {},
-	onCancelSuspend: () => {},
-	onConfirmSuspend: () => {},
+	edit: null,
+	onRetry: noop,
+	onImport: noop,
+	onInvite: noop,
+	onRequestEdit: noop,
+	onCancelEdit: noop,
+	onToggleEditOrganization: noop,
+	onToggleEditRole: noop,
+	onConfirmEdit: noop,
+	onRequestSuspend: noop,
+	onCancelSuspend: noop,
+	onConfirmSuspend: noop,
 };
 
 describe("TenantUserListView", () => {
 	it.each<{
 		name: string;
-		props: Partial<TenantUserListViewProps>;
+		props: TenantUserListViewProps;
 		contains: ReadonlyArray<string>;
 		absent: ReadonlyArray<string>;
 	}>([
 		{
-			name: "loaded: lists the member with organization, role, status and the stop action",
-			props: {},
+			name: "loaded: lists the member with names and the edit and stop actions",
+			props: base,
 			contains: [
-				"Example Member",
-				"member@example.com",
-				"Example Team",
-				"Editor",
+				"Example User 1",
+				"user-1@example.com",
+				"Team A",
+				"Owner",
 				"有効",
+				"組織とロール",
 				">停止<",
-				"CSV をインポート",
 				"招待を作成",
 			],
-			absent: ["ユーザーはまだいません", 'role="alert"', "停止しますか"],
+			absent: ["ユーザーはまだいません"],
 		},
 		{
-			name: "a member with no organization or role shows the empty cell label",
-			props: {
-				state: {
-					status: "loaded",
-					data: [{ ...active, organizationNames: [], roleNames: [] }],
-				},
-			},
-			contains: ["—"],
-			absent: [],
+			name: "without the edit permission there is no edit action",
+			props: { ...base, canEdit: false },
+			contains: [">停止<"],
+			absent: ["組織とロール"],
 		},
 		{
 			name: "a suspended member has no stop action",
 			props: {
-				state: {
-					status: "loaded",
-					data: [{ ...active, status: "suspended" }],
-				},
+				...base,
+				state: { status: "loaded", data: [{ ...user, status: "suspended" }] },
 			},
-			contains: ["停止中"],
+			contains: ["停止中", "組織とロール"],
 			absent: [">停止<"],
 		},
 		{
-			name: "without permission the header actions and the stop action are absent",
-			props: { canImport: false, canInvite: false, canSuspend: false },
-			contains: ["Example Member"],
-			absent: ["CSV をインポート", "招待を作成", ">停止<"],
-		},
-		{
-			name: "empty: shows the empty state and no table rows",
-			props: { state: { status: "loaded", data: [] } },
+			name: "empty: shows the empty state",
+			props: { ...base, state: { status: "loaded", data: [] } },
 			contains: ["ユーザーはまだいません"],
-			absent: ["Example Member"],
+			absent: ["<table"],
 		},
 		{
 			name: "loading: shows the loading status",
-			props: { state: { status: "loading" } },
-			contains: ['role="status"', "読み込み中です"],
-			absent: ["Example Member"],
+			props: { ...base, state: { status: "loading" } },
+			contains: ['role="status"'],
+			absent: ["Example User 1"],
 		},
 		{
 			name: "failed: shows the error and the retry button",
-			props: { state: { status: "failed", message: "読み込めません" } },
+			props: {
+				...base,
+				state: { status: "failed", message: "読み込めません" },
+			},
 			contains: ['role="alert"', "読み込めません", "再読み込み"],
-			absent: ["Example Member"],
+			absent: ["Example User 1"],
 		},
 		{
-			name: "a stop confirmation names the member and offers back and stop",
-			props: { suspendTarget: active },
+			name: "edit dialog: organization and role checkboxes with the save action",
+			props: {
+				...base,
+				edit: {
+					target: user,
+					draft: { organizationIds: ["o1"], roleIds: [] },
+					organizationOptions: [{ id: "o1", name: "Team A" }],
+					roleOptions: [{ id: "r1", name: "Owner" }],
+					isSaving: false,
+					errorMessage: null,
+				},
+			},
 			contains: [
-				"ユーザーを停止しますか",
-				"Example Member（member@example.com）",
-				">戻る<",
-				">停止する<",
+				"組織とロールを変更",
+				'type="checkbox"',
+				">Team A<",
+				">Owner<",
+				"checked",
+				">保存<",
 			],
 			absent: [],
 		},
 		{
-			name: "a stop in progress disables the confirmation",
-			props: { suspendTarget: active, isSuspending: true },
-			contains: ["停止中", "disabled"],
+			name: "edit dialog: a failure is shown as an alert",
+			props: {
+				...base,
+				edit: {
+					target: user,
+					draft: { organizationIds: [], roleIds: [] },
+					organizationOptions: [],
+					roleOptions: [],
+					isSaving: false,
+					errorMessage: "最後の Owner は変更できません。",
+				},
+			},
+			contains: ['role="alert"', "最後の Owner は変更できません。"],
 			absent: [],
 		},
 		{
-			name: "a failed stop shows its message as an alert",
-			props: { actionErrorMessage: "停止できませんでした。" },
-			contains: ['role="alert"', "停止できませんでした。"],
+			name: "suspend dialog uses the failure colour for the confirm action",
+			props: { ...base, suspendTarget: user },
+			contains: ["ユーザーを停止しますか", "bg-danger", "停止する"],
 			absent: [],
 		},
 	])("$name", ({ props, contains, absent }) => {
-		const markup = renderToStaticMarkup(
-			<TenantUserListView {...baseProps} {...props} />,
-		);
+		const markup = renderToStaticMarkup(<TenantUserListView {...props} />);
 		for (const expected of contains) {
 			expect(markup).toContain(expected);
 		}

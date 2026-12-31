@@ -15,7 +15,6 @@ const meta = {
 		canImport: true,
 		isBusy: false,
 		onSelectFile: () => {},
-		onCheck: () => {},
 		onRegister: () => {},
 	},
 } satisfies Meta<typeof CsvImportView>;
@@ -40,8 +39,8 @@ export const CheckFailedRows: Story = {
 		result: {
 			status: "invalid",
 			rows: [
-				{ rowNumber: 2, reason: "email_invalid" },
-				{ rowNumber: 5, reason: "display_language_invalid" },
+				{ lineNumber: 2, reason: "email_invalid" },
+				{ lineNumber: 5, reason: "display_language_invalid" },
 			],
 		},
 	},
@@ -53,13 +52,12 @@ export const CheckValid: Story = {
 			"users",
 			"email,name,displayLanguage,organizationName\n",
 		),
-		result: { status: "valid", rowCount: 3 },
 	},
 };
 export const Registered: Story = {
 	args: {
 		fileName: "members.csv",
-		result: { status: "registered", rowCount: 3 },
+		result: { status: "registered", registeredCount: 3 },
 	},
 };
 export const OrganizationsKind: Story = {

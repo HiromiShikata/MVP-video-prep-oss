@@ -84,17 +84,16 @@ export const importRowReasonText = (reason: string): string =>
 	importRowReasonLabels[reason] ?? reason;
 
 export type ImportRowFailure = {
-	rowNumber: number;
+	lineNumber: number;
 	reason: string;
 };
 
-/** The outcome of the last check or import, shown in the result section. */
+/**
+ * The outcome of the last import, shown in the result section. The API checks
+ * the whole file and registers nothing when a row is faulty.
+ */
 export type CsvImportResult =
 	| { status: "none" }
 	| { status: "invalid"; rows: ReadonlyArray<ImportRowFailure> }
-	| { status: "valid"; rowCount: number }
-	| { status: "registered"; rowCount: number }
+	| { status: "registered"; registeredCount: number }
 	| { status: "failed"; message: string };
-
-export const canRegisterCsvImport = (result: CsvImportResult): boolean =>
-	result.status === "valid";

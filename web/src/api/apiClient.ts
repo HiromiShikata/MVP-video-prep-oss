@@ -1,5 +1,5 @@
 export type ApiRowError = {
-	rowNumber: number;
+	lineNumber: number;
 	reason: string;
 };
 

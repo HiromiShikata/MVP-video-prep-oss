@@ -17,7 +17,6 @@ const baseProps: CsvImportViewProps = {
 	canImport: true,
 	isBusy: false,
 	onSelectFile: () => {},
-	onCheck: () => {},
 	onRegister: () => {},
 };
 
@@ -53,8 +52,8 @@ describe("CsvImportView", () => {
 			props: withResult({
 				status: "invalid",
 				rows: [
-					{ rowNumber: 2, reason: "email_invalid" },
-					{ rowNumber: 5, reason: "display_language_invalid" },
+					{ lineNumber: 2, reason: "email_invalid" },
+					{ lineNumber: 5, reason: "display_language_invalid" },
 				],
 			}),
 			contains: [
@@ -68,23 +67,13 @@ describe("CsvImportView", () => {
 			absent: ["検証結果がありません"],
 		},
 		{
-			name: "a valid check says the rows will be registered on the import action",
-			props: withResult({ status: "valid", rowCount: 3 }),
-			contains: [
-				"3 行を検証しました。",
-				"「取り込む」を押すと登録されます。",
-				">取り込む<",
-			],
-			absent: ['role="alert"'],
-		},
-		{
 			name: "a registered file reports the count",
-			props: withResult({ status: "registered", rowCount: 3 }),
+			props: withResult({ status: "registered", registeredCount: 3 }),
 			contains: ["3 行を登録しました。"],
 			absent: [],
 		},
 		{
-			name: "a failed check shows its message as an alert",
+			name: "a failed import shows its message as an alert",
 			props: withResult({
 				status: "failed",
 				message: "通信できませんでした。",
@@ -95,7 +84,7 @@ describe("CsvImportView", () => {
 		{
 			name: "without permission the import action is absent",
 			props: { canImport: false },
-			contains: ["検証"],
+			contains: ["ひな形をダウンロード"],
 			absent: [">取り込む<"],
 		},
 		{

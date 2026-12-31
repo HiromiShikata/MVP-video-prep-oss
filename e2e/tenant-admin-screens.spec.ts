@@ -48,19 +48,25 @@ const tenantApi = {
 			list([
 				{
 					id: "u1",
+					tenantId,
+					userId: "user-1",
 					email: "user-1@example.com",
 					name: "Example User 1",
+					displayLanguage: "ja",
 					status: "active",
-					organizationNames: ["Team A"],
-					roleNames: ["Owner"],
+					organizationIds: ["o1"],
+					roleIds: ["r1"],
 				},
 				{
 					id: "u2",
+					tenantId,
+					userId: "user-2",
 					email: "user-2@example.com",
 					name: "Example User 2",
+					displayLanguage: "ja",
 					status: "suspended",
-					organizationNames: ["Team A", "Team B"],
-					roleNames: ["Editor"],
+					organizationIds: ["o1", "o2"],
+					roleIds: ["r2"],
 				},
 			]),
 		),
@@ -71,8 +77,8 @@ const tenantApi = {
 			route,
 			200,
 			list([
-				{ id: "o1", name: "Team A", status: "active", memberCount: 4 },
-				{ id: "o2", name: "Team B", status: "suspended", memberCount: 0 },
+				{ id: "o1", tenantId, name: "Team A", status: "active" },
+				{ id: "o2", tenantId, name: "Team B", status: "suspended" },
 			]),
 		),
 	[`GET /api/tenants/${tenantId}/invitations`]: (
@@ -84,6 +90,7 @@ const tenantApi = {
 			list([
 				{
 					id: "i1",
+					tenantId,
 					email: "invitee-1@example.com",
 					expiresAt: "2027-01-07T00:00:00.000Z",
 					cancelledAt: null,
@@ -94,6 +101,7 @@ const tenantApi = {
 				},
 				{
 					id: "i2",
+					tenantId,
 					email: "invitee-2@example.com",
 					expiresAt: "2026-12-01T00:00:00.000Z",
 					cancelledAt: null,
@@ -111,28 +119,35 @@ const tenantApi = {
 			route,
 			200,
 			list([
-				{ id: "r1", name: "Owner", kind: "owner", memberCount: 1 },
-				{ id: "r2", name: "Editor", kind: "custom", memberCount: 3 },
+				{
+					id: "r1",
+					tenantId,
+					name: "Owner",
+					kind: "owner",
+					permissions: [],
+					organizationIds: [],
+				},
+				{
+					id: "r2",
+					tenantId,
+					name: "Editor",
+					kind: "custom",
+					permissions: [
+						{
+							permissionCode: "style_guide",
+							operations: ["view", "create", "edit"],
+							visibleScope: "organization",
+						},
+						{
+							permissionCode: "export",
+							operations: ["view", "execute"],
+							visibleScope: "tenant",
+						},
+					],
+					organizationIds: ["o1"],
+				},
 			]),
 		),
-	[`GET /api/tenants/${tenantId}/roles/r2`]: (
-		route: import("@playwright/test").Route,
-	) =>
-		respondJson(route, 200, {
-			role: { id: "r2", name: "Editor", kind: "custom", memberCount: 3 },
-			permissions: [
-				{
-					permissionCode: "style_guide",
-					operations: ["view", "create", "edit"],
-					visibleScope: "organization",
-				},
-				{
-					permissionCode: "export",
-					operations: ["view", "execute"],
-					visibleScope: "tenant",
-				},
-			],
-		}),
 	[`GET /api/tenants/${tenantId}`]: (route: import("@playwright/test").Route) =>
 		respondJson(route, 200, {
 			tenant: {

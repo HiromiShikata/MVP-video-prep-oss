@@ -1,10 +1,37 @@
-import type { ApiListResponse } from "../../../../api/apiClient";
-import { useApiResource } from "../../../../api/useApiResource";
-import type { OrganizationListItem } from "../../domain/organizationListItem";
+import {
+	defaultRecordClient,
+	tenantPath,
+	type ApiMembershipStatus,
+	type OrganizationRecord,
+	type RecordClient,
+} from "../../../../api/tenantRecords";
 
-/** Loads `GET /api/tenants/{tenantId}/organizations`. */
-export const useOrganizations = (tenantId: string) =>
-	useApiResource<ApiListResponse<OrganizationListItem>>(
-		`/api/tenants/${encodeURIComponent(tenantId)}/organizations`,
-		"組織を読み込めませんでした。",
-	);
+/** `POST /api/tenants/{tenantId}/organizations` with `{name}`. */
+export const createOrganization = (
+	tenantId: string,
+	name: string,
+	client: RecordClient = defaultRecordClient,
+): Promise<{ organization: OrganizationRecord }> =>
+	client.request<{ organization: OrganizationRecord }>({
+		method: "POST",
+		path: tenantPath(tenantId, "organizations"),
+		body: { name },
+	});
+
+export type UpdateOrganizationInput = {
+	name?: string;
+	status?: ApiMembershipStatus;
+};
+
+/** `PATCH /api/tenants/{tenantId}/organizations/{organizationId}` renames or changes the status. */
+export const updateOrganization = (
+	tenantId: string,
+	organizationId: string,
+	input: UpdateOrganizationInput,
+	client: RecordClient = defaultRecordClient,
+): Promise<{ organization: OrganizationRecord }> =>
+	client.request<{ organization: OrganizationRecord }>({
+		method: "PATCH",
+		path: tenantPath(tenantId, "organizations", organizationId),
+		body: input,
+	});

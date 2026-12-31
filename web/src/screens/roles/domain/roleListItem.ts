@@ -1,15 +1,31 @@
-import type { RoleKind } from "../../../../../src/domain/entity/role";
+import type { RoleRecord, TenantUserRecord } from "../../../api/tenantRecords";
 
 /** One role of the tenant as listed on the roles screen. */
 export type RoleListItem = {
 	id: string;
 	name: string;
-	kind: RoleKind;
-	memberCount: number;
+	kind: RoleRecord["kind"];
+	/** The number of members, or null when the members cannot be read. */
+	memberCount: number | null;
 };
 
-/** The SuperAdmin and Owner roles are fixed; the Owner's own roles are custom. */
-export const roleKindLabel = (kind: RoleKind): string =>
+/** The API keeps no member count, so it is counted from the members' roles. */
+export const roleListItemsOf = (
+	roles: ReadonlyArray<RoleRecord>,
+	users: ReadonlyArray<TenantUserRecord> | null,
+): ReadonlyArray<RoleListItem> =>
+	roles.map((role) => ({
+		id: role.id,
+		name: role.name,
+		kind: role.kind,
+		memberCount:
+			users === null
+				? null
+				: users.filter((user) => user.roleIds.includes(role.id)).length,
+	}));
+
+/** The owner role is fixed; a role the owner creates is custom. */
+export const roleKindLabel = (kind: RoleRecord["kind"]): string =>
 	kind === "custom" ? "作成" : "固定";
 
 export const ROLE_NAME_REQUIRED_MESSAGE = "ロールの名前を入力してください。";

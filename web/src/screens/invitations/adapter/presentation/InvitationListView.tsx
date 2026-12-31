@@ -5,6 +5,7 @@ import {
 	type DataTableColumn,
 } from "../../../../components/ui/DataTable";
 import { Dialog } from "../../../../components/ui/Dialog";
+import { OptionCheckboxes } from "../../../../components/ui/OptionCheckboxes";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import { SelectField } from "../../../../components/ui/SelectField";
 import {
@@ -31,7 +32,6 @@ export type InvitationRowView = {
 	badgeTone: StatusTone;
 	badgeLabel: string;
 	expiresLabel: string;
-	canCancel: boolean;
 };
 
 export type InvitationOptionView = {
@@ -44,7 +44,7 @@ export type InvitationCreateDialogProps = {
 	draft: InvitationDraft;
 	errors: InvitationDraftErrors;
 	roleOptions: ReadonlyArray<InvitationOptionView>;
-	organizations: ReadonlyArray<InvitationOptionView>;
+	organizations: ReadonlyArray<{ id: string; name: string }>;
 	isSaving: boolean;
 	saveErrorMessage: string | null;
 	onChangeEmail: (value: string) => void;
@@ -68,15 +68,11 @@ export type InvitationListViewProps = {
 	link: InvitationLinkView | null;
 	onRetry: () => void;
 	onOpenCreate: () => void;
-	onCancelInvitation: (invitationId: string) => void;
 	onCopyLink: () => void;
 	onCloseLink: () => void;
 };
 
-const columns = (
-	canCancel: boolean,
-	onCancelInvitation: (invitationId: string) => void,
-): ReadonlyArray<DataTableColumn<InvitationRowView>> => [
+const columns: ReadonlyArray<DataTableColumn<InvitationRowView>> = [
 	{
 		key: "organizations",
 		header: "組織",
@@ -91,17 +87,6 @@ const columns = (
 		),
 	},
 	{ key: "expires", header: "期限", render: (row) => row.expiresLabel },
-	{
-		key: "action",
-		header: "操作",
-		align: "end",
-		render: (row) =>
-			canCancel && row.canCancel ? (
-				<Button variant="secondary" onClick={() => onCancelInvitation(row.id)}>
-					取り消し
-				</Button>
-			) : null,
-	},
 ];
 
 function CreateDialog({
@@ -151,28 +136,14 @@ function CreateDialog({
 				onChange={onChangeRole}
 				error={errors.roleId}
 			/>
-			<fieldset className="flex flex-col gap-2">
-				<legend className="text-sm font-bold text-foreground">組織</legend>
-				{organizations.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
-						組織はまだありません。
-					</p>
-				) : (
-					organizations.map((organization) => (
-						<label
-							key={organization.value}
-							className="flex items-center gap-2 text-base text-foreground"
-						>
-							<input
-								type="checkbox"
-								checked={draft.organizationIds.includes(organization.value)}
-								onChange={() => onToggleOrganization(organization.value)}
-							/>
-							{organization.label}
-						</label>
-					))
-				)}
-			</fieldset>
+			<OptionCheckboxes
+				legend="組織"
+				options={organizations}
+				selectedIds={draft.organizationIds}
+				onToggle={onToggleOrganization}
+				emptyMessage="組織はまだありません。"
+				disabled={isSaving}
+			/>
 			{saveErrorMessage === null ? null : (
 				<p role="alert" className="text-sm text-danger">
 					{saveErrorMessage}
@@ -191,7 +162,6 @@ export function InvitationListView({
 	link,
 	onRetry,
 	onOpenCreate,
-	onCancelInvitation,
 	onCopyLink,
 	onCloseLink,
 }: InvitationListViewProps) {
@@ -238,7 +208,6 @@ export function InvitationListView({
 			)}
 		</Dialog>
 	);
-	const createDialog = <CreateDialog {...create} />;
 	if (state.status === "loading") {
 		return (
 			<div className="flex flex-col gap-6">
@@ -265,7 +234,7 @@ export function InvitationListView({
 			)}
 			<DataTable
 				caption="招待の一覧"
-				columns={columns(canInvite, onCancelInvitation)}
+				columns={columns}
 				rows={state.data}
 				getRowKey={(row) => row.id}
 				emptyState={
@@ -275,7 +244,7 @@ export function InvitationListView({
 					/>
 				}
 			/>
-			{createDialog}
+			<CreateDialog {...create} />
 			{linkDialog}
 		</div>
 	);

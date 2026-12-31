@@ -1,4 +1,7 @@
-import { browserApiClient } from "../../../../api/browserApiClient";
+import {
+	defaultRecordClient,
+	type RecordClient,
+} from "../../../../api/tenantRecords";
 import { useApiResource } from "../../../../api/useApiResource";
 import type { TenantSettingsInput } from "../../domain/tenantSettingsInput";
 
@@ -26,8 +29,9 @@ export const useTenantSettings = (tenantId: string) =>
 export const saveTenantSettings = (
 	tenantId: string,
 	input: TenantSettingsInput,
+	client: RecordClient = defaultRecordClient,
 ): Promise<TenantSettingsResponse> =>
-	browserApiClient.request<TenantSettingsResponse>({
+	client.request<TenantSettingsResponse>({
 		method: "PATCH",
 		path: tenantPath(tenantId),
 		body: {

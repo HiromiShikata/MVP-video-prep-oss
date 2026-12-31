@@ -12,6 +12,7 @@ import {
 	ErrorState,
 	LoadingState,
 } from "../../../../components/ui/StateViews";
+import { EMPTY_CELL_LABEL } from "../../../../format/listCell";
 import { roleKindLabel, type RoleListItem } from "../../domain/roleListItem";
 
 export type RoleCreateDialogProps = {
@@ -41,7 +42,8 @@ const columns = (
 	{
 		key: "memberCount",
 		header: "人数",
-		render: (role) => `${role.memberCount} 人`,
+		render: (role) =>
+			role.memberCount === null ? EMPTY_CELL_LABEL : `${role.memberCount} 人`,
 	},
 	{
 		key: "kind",

@@ -1,18 +1,8 @@
+import type { InvitationRecord } from "../../../api/tenantRecords";
 import type { StatusTone } from "../../../components/ui/StatusBadge";
 
-export type InvitationState = "valid" | "expired" | "cancelled" | "used";
-
 /** One invitation as `GET /api/tenants/{tenantId}/invitations` lists it. */
-export type InvitationListItem = {
-	id: string;
-	email: string;
-	expiresAt: string;
-	cancelledAt: string | null;
-	usedAt: string | null;
-	roleId: string;
-	organizationIds: ReadonlyArray<string>;
-	state: InvitationState;
-};
+export type InvitationListItem = InvitationRecord;
 
 export type InvitationStateBadge = {
 	tone: StatusTone;
@@ -20,7 +10,7 @@ export type InvitationStateBadge = {
 };
 
 export const invitationStateBadge = (
-	state: InvitationState,
+	state: InvitationRecord["state"],
 ): InvitationStateBadge => {
 	switch (state) {
 		case "valid":
@@ -33,10 +23,6 @@ export const invitationStateBadge = (
 			return { tone: "success", label: "使用済み" };
 	}
 };
-
-/** Only an invitation nobody has used and that is still open can be cancelled. */
-export const canCancelInvitation = (invitation: InvitationListItem): boolean =>
-	invitation.state === "valid";
 
 export type InvitationDraft = {
 	email: string;
@@ -72,12 +58,3 @@ export const validateInvitationDraft = (
 export const hasInvitationDraftErrors = (
 	errors: InvitationDraftErrors,
 ): boolean => errors.email !== null || errors.roleId !== null;
-
-/** Adds or removes one organization from the chosen list. */
-export const toggleOrganizationId = (
-	organizationIds: ReadonlyArray<string>,
-	organizationId: string,
-): ReadonlyArray<string> =>
-	organizationIds.includes(organizationId)
-		? organizationIds.filter((id) => id !== organizationId)
-		: [...organizationIds, organizationId];

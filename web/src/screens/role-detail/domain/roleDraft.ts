@@ -6,6 +6,8 @@ import {
 	type VisibleScope,
 } from "../../../../../src/domain/entity/permission";
 import { createRolePermission } from "../../../../../src/domain/entity/rolePermission";
+import type { RolePermissionRecord } from "../../../api/tenantRecords";
+import { toggleSelectedId } from "../../../format/selection";
 
 /** One permission row of the role form: the operations held and the range seen. */
 export type RolePermissionDraft = {
@@ -177,3 +179,33 @@ export const grantedPermissionsOf = (
 					},
 				],
 	);
+
+/** The permissions a role record holds, keeping only the codes this screen knows. */
+export const grantedPermissionsOfRecords = (
+	records: ReadonlyArray<RolePermissionRecord>,
+): ReadonlyArray<GrantedRolePermission> =>
+	records.flatMap((record) =>
+		(permissionCodes as ReadonlyArray<string>).includes(record.permissionCode)
+			? [
+					{
+						permissionCode: record.permissionCode as PermissionCode,
+						operations: record.operations as ReadonlyArray<PermissionOperation>,
+						visibleScope: record.visibleScope,
+					},
+				]
+			: [],
+	);
+
+/** The organization list is needed only when a row that grants something has the organization range. */
+export const needsOrganizationChoice = (
+	drafts: ReadonlyArray<RolePermissionDraft>,
+): boolean =>
+	drafts.some(
+		(draft) =>
+			draft.operations.length > 0 && draft.visibleScope === "organization",
+	);
+
+export const toggleRoleOrganization = (
+	organizationIds: ReadonlyArray<string>,
+	organizationId: string,
+): ReadonlyArray<string> => toggleSelectedId(organizationIds, organizationId);

@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	type CsvImportResult,
-	canRegisterCsvImport,
 	csvColumnStatusesOf,
 	csvImportFieldsOf,
 	csvTemplateHrefOf,
@@ -64,26 +62,5 @@ describe("importRowReasonText", () => {
 		{ reason: "unknown_reason", expected: "unknown_reason" },
 	])("$reason is shown as $expected", ({ reason, expected }) => {
 		expect(importRowReasonText(reason)).toBe(expected);
-	});
-});
-
-describe("canRegisterCsvImport", () => {
-	it.each<{ name: string; result: CsvImportResult; expected: boolean }>([
-		{ name: "no check yet", result: { status: "none" }, expected: false },
-		{
-			name: "a valid check",
-			result: { status: "valid", rowCount: 2 },
-			expected: true,
-		},
-		{
-			name: "a check with faulty rows",
-			result: {
-				status: "invalid",
-				rows: [{ rowNumber: 2, reason: "name_empty" }],
-			},
-			expected: false,
-		},
-	])("$name allows registering: $expected", ({ result, expected }) => {
-		expect(canRegisterCsvImport(result)).toBe(expected);
 	});
 });

@@ -86,7 +86,7 @@ describe("createApiClient", () => {
 			payload: {
 				error: {
 					code: "import_invalid",
-					rows: [{ rowNumber: 3, reason: "email_invalid" }],
+					rows: [{ lineNumber: 3, reason: "email_invalid" }],
 				},
 			},
 			expectedCode: "import_invalid",

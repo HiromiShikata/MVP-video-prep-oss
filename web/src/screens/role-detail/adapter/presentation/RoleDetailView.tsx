@@ -7,6 +7,10 @@ import {
 } from "../../../../components/ui/DataTable";
 import { Dialog } from "../../../../components/ui/Dialog";
 import { PageHeader } from "../../../../components/ui/PageHeader";
+import {
+	OptionCheckboxes,
+	type OptionCheckboxItem,
+} from "../../../../components/ui/OptionCheckboxes";
 import { ErrorState, LoadingState } from "../../../../components/ui/StateViews";
 import { TextField } from "../../../../components/ui/TextField";
 import {
@@ -15,6 +19,7 @@ import {
 	type PermissionOperation,
 	type VisibleScope,
 } from "../../../../../../src/domain/entity/permission";
+import { EMPTY_CELL_LABEL } from "../../../../format/listCell";
 import {
 	operationLabelOf,
 	permissionLabelOf,
@@ -26,13 +31,20 @@ import {
 export type RoleEditorView = {
 	listHref: string;
 	roleName: string;
-	memberCount: number;
+	/** The number of members, or null when the members cannot be read. */
+	memberCount: number | null;
 	isFixed: boolean;
 	canEdit: boolean;
 	canDelete: boolean;
 	name: string;
 	nameError: string | null;
 	drafts: ReadonlyArray<RolePermissionDraft>;
+	/** Shown only when a row has the organization range; the list is the tenant's organizations. */
+	organizationPicker: {
+		organizations: ReadonlyArray<OptionCheckboxItem>;
+		selectedIds: ReadonlyArray<string>;
+	} | null;
+	onToggleOrganization: (organizationId: string) => void;
 	permissionErrors: Partial<Record<PermissionCode, string>>;
 	isSaving: boolean;
 	saveErrorMessage: string | null;
@@ -152,10 +164,7 @@ function RoleEditor({ editor }: { editor: RoleEditorView }) {
 		editor.canEdit || editor.canDelete ? (
 			<div className="flex flex-wrap gap-2">
 				{editor.canDelete ? (
-					<Button
-						className="bg-danger text-background"
-						onClick={editor.onRequestDelete}
-					>
+					<Button variant="danger" onClick={editor.onRequestDelete}>
 						削除
 					</Button>
 				) : null}
@@ -198,12 +207,27 @@ function RoleEditor({ editor }: { editor: RoleEditorView }) {
 				/>
 			</Card>
 			<p className="text-base text-foreground">
-				人数 <span className="font-bold">{editor.memberCount} 人</span>
+				人数{" "}
+				<span className="font-bold">
+					{editor.memberCount === null
+						? EMPTY_CELL_LABEL
+						: `${editor.memberCount} 人`}
+				</span>
 			</p>
 			<section className="flex flex-col gap-3">
 				<h2 className="text-xl font-bold text-foreground">権限</h2>
 				<PermissionTable editor={editor} />
 			</section>
+			{editor.organizationPicker === null ? null : (
+				<OptionCheckboxes
+					legend="見られる組織"
+					options={editor.organizationPicker.organizations}
+					selectedIds={editor.organizationPicker.selectedIds}
+					onToggle={editor.onToggleOrganization}
+					emptyMessage="組織はまだありません。"
+					disabled={!editor.canEdit}
+				/>
+			)}
 			<Dialog
 				isOpen={editor.isConfirmingDelete}
 				title="ロールを削除しますか"
@@ -214,7 +238,7 @@ function RoleEditor({ editor }: { editor: RoleEditorView }) {
 							戻る
 						</Button>
 						<Button
-							className="bg-danger text-background"
+							variant="danger"
 							onClick={editor.onConfirmDelete}
 							disabled={editor.isDeleting}
 						>

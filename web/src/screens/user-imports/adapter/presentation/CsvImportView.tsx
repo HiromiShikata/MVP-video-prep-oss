@@ -15,7 +15,6 @@ import type {
 	ImportRowFailure,
 } from "../../domain/csvImport";
 import {
-	canRegisterCsvImport,
 	csvImportParentLabelOf,
 	csvImportTitleOf,
 	importRowReasonText,
@@ -31,7 +30,6 @@ export type CsvImportViewProps = {
 	canImport: boolean;
 	isBusy: boolean;
 	onSelectFile: (file: File) => void;
-	onCheck: () => void;
 	onRegister: () => void;
 };
 
@@ -59,7 +57,7 @@ const failureColumns: ReadonlyArray<DataTableColumn<ImportRowFailure>> = [
 	{
 		key: "row",
 		header: "行番号",
-		render: (row) => `${row.rowNumber} 行目`,
+		render: (row) => `${row.lineNumber} 行目`,
 	},
 	{
 		key: "reason",
@@ -73,7 +71,7 @@ function ResultSection({ result }: { result: CsvImportResult }) {
 		return (
 			<EmptyState
 				title="検証結果がありません"
-				description="CSV を選んで「検証」を押すと、ここに結果が出ます。"
+				description="CSV を選んで「取り込む」を押すと、ここに結果が出ます。"
 			/>
 		);
 	}
@@ -91,7 +89,7 @@ function ResultSection({ result }: { result: CsvImportResult }) {
 					caption="誤りのある行"
 					columns={failureColumns}
 					rows={result.rows}
-					getRowKey={(row) => `${row.rowNumber}-${row.reason}`}
+					getRowKey={(row) => `${row.lineNumber}-${row.reason}`}
 					emptyState={null}
 				/>
 			</div>
@@ -108,10 +106,7 @@ function ResultSection({ result }: { result: CsvImportResult }) {
 			</p>
 		);
 	}
-	const message =
-		result.status === "valid"
-			? `${result.rowCount} 行を検証しました。「取り込む」を押すと登録されます。`
-			: `${result.rowCount} 行を登録しました。`;
+	const message = `${result.registeredCount} 行を登録しました。`;
 	return (
 		<p
 			role="status"
@@ -133,7 +128,6 @@ export function CsvImportView({
 	canImport,
 	isBusy,
 	onSelectFile,
-	onCheck,
 	onRegister,
 }: CsvImportViewProps) {
 	const title = csvImportTitleOf(kind);
@@ -154,17 +148,10 @@ export function CsvImportView({
 						>
 							ひな形をダウンロード
 						</a>
-						<Button
-							variant="secondary"
-							onClick={onCheck}
-							disabled={fileName === null || isBusy}
-						>
-							検証
-						</Button>
 						{canImport ? (
 							<Button
 								onClick={onRegister}
-								disabled={!canRegisterCsvImport(result) || isBusy}
+								disabled={fileName === null || isBusy}
 							>
 								取り込む
 							</Button>

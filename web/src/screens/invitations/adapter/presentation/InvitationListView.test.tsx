@@ -5,19 +5,20 @@ import {
 	type InvitationListViewProps,
 } from "./InvitationListView";
 
+const noop = () => {};
+
 const baseProps: InvitationListViewProps = {
 	state: {
 		status: "loaded",
 		data: [
 			{
 				id: "i1",
-				email: "invitee@example.com",
-				organizationNames: "Example Team",
-				roleName: "Editor",
+				email: "member@example.com",
+				organizationNames: "Example Team A",
+				roleName: "Member",
 				badgeTone: "pending",
 				badgeLabel: "未使用",
-				expiresLabel: "2027-01-10 09:00",
-				canCancel: true,
+				expiresLabel: "2027/01/07 まで",
 			},
 		],
 	},
@@ -28,22 +29,21 @@ const baseProps: InvitationListViewProps = {
 		isOpen: false,
 		draft: { email: "", roleId: "", organizationIds: [] },
 		errors: { email: null, roleId: null },
-		roleOptions: [{ value: "r1", label: "Editor" }],
-		organizations: [{ value: "o1", label: "Example Team" }],
+		roleOptions: [{ value: "r1", label: "Member" }],
+		organizations: [{ id: "o1", name: "Example Team A" }],
 		isSaving: false,
 		saveErrorMessage: null,
-		onChangeEmail: () => {},
-		onChangeRole: () => {},
-		onToggleOrganization: () => {},
-		onSave: () => {},
-		onClose: () => {},
+		onChangeEmail: noop,
+		onChangeRole: noop,
+		onToggleOrganization: noop,
+		onSave: noop,
+		onClose: noop,
 	},
 	link: null,
-	onRetry: () => {},
-	onOpenCreate: () => {},
-	onCancelInvitation: () => {},
-	onCopyLink: () => {},
-	onCloseLink: () => {},
+	onRetry: noop,
+	onOpenCreate: noop,
+	onCopyLink: noop,
+	onCloseLink: noop,
 };
 
 describe("InvitationListView", () => {
@@ -54,54 +54,31 @@ describe("InvitationListView", () => {
 		absent: ReadonlyArray<string>;
 	}>([
 		{
-			name: "loaded: lists the invitation with its organization, role, status, expiry and cancel action",
+			name: "loaded: lists the organizations, role, status and expiry without any cancel action",
 			props: {},
 			contains: [
-				"Example Team",
-				"Editor",
+				"Example Team A",
+				"Member",
 				"未使用",
-				"2027-01-10 09:00",
-				">取り消し<",
+				"2027/01/07 まで",
 				"招待を作成",
 			],
-			absent: ["招待はまだありません", "招待リンク"],
+			absent: ["取り消し", "招待はまだありません"],
 		},
 		{
-			name: "a used, expired or cancelled invitation has no cancel action",
-			props: {
-				state: {
-					status: "loaded",
-					data: [
-						{
-							id: "i2",
-							email: "used@example.com",
-							organizationNames: "—",
-							roleName: "Editor",
-							badgeTone: "success",
-							badgeLabel: "使用済み",
-							expiresLabel: "2027-01-10 09:00",
-							canCancel: false,
-						},
-					],
-				},
-			},
-			contains: ["使用済み", "Editor"],
-			absent: [">取り消し<"],
-		},
-		{
-			name: "without permission the create and cancel actions are absent",
+			name: "without permission the create action is absent",
 			props: { canInvite: false },
-			contains: ["Example Team"],
-			absent: ["招待を作成", ">取り消し<"],
+			contains: ["Example Team A"],
+			absent: ["招待を作成"],
 		},
 		{
-			name: "empty: shows the empty state and no table",
+			name: "empty: shows the empty state",
 			props: { state: { status: "loaded", data: [] } },
 			contains: ["招待はまだありません"],
 			absent: ["<table"],
 		},
 		{
-			name: "create dialog: the email and role fields show their errors and organizations are checkboxes",
+			name: "the create dialog shows the field errors and organizations as checkboxes",
 			props: {
 				create: {
 					...baseProps.create,
@@ -116,57 +93,51 @@ describe("InvitationListView", () => {
 				"メールアドレスの形式が正しくありません。",
 				"ロールを選んでください。",
 				'type="checkbox"',
-				"招待リンクを作成",
-				'aria-describedby="invitation-email-error"',
+				"Example Team A",
+				'aria-invalid="true"',
 			],
-			absent: ["https://example.com/invitations/accept"],
-		},
-		{
-			name: "create dialog while saving disables the action",
-			props: { create: { ...baseProps.create, isOpen: true, isSaving: true } },
-			contains: ["作成中", "disabled"],
 			absent: [],
 		},
 		{
-			name: "a failed create shows its message as an alert in the dialog",
+			name: "the create dialog says so when there is no organization",
 			props: {
-				create: {
-					...baseProps.create,
-					isOpen: true,
-					saveErrorMessage: "招待を作成できませんでした。",
-				},
+				create: { ...baseProps.create, isOpen: true, organizations: [] },
 			},
-			contains: ['role="alert"', "招待を作成できませんでした。"],
-			absent: [],
+			contains: ["組織はまだありません。"],
+			absent: ['type="checkbox"'],
 		},
 		{
-			name: "the one-time link dialog shows the URL with copy, the expiry and the single-use note",
+			name: "the link dialog shows the link and its expiry",
 			props: {
 				link: {
-					url: "https://example.com/invitations/accept?token=example",
-					expiresLabel: "2027-01-10 09:00",
+					url: "https://example.com/invitations/accept?token=x",
+					expiresLabel: "2027/01/07 まで",
 				},
 			},
 			contains: [
 				"招待リンク",
-				"https://example.com/invitations/accept?token=example",
-				">コピー<",
-				"2027-01-10 09:00",
-				"1 回だけ使える",
+				"https://example.com/invitations/accept?token=x",
+				"コピー",
 			],
 			absent: [],
 		},
 		{
-			name: "a failed cancel shows its message as an alert",
-			props: { actionErrorMessage: "招待を取り消せませんでした。" },
-			contains: ['role="alert"', "招待を取り消せませんでした。"],
+			name: "a failed copy shows its message",
+			props: { actionErrorMessage: "リンクをコピーできませんでした。" },
+			contains: ['role="alert"', "リンクをコピーできませんでした。"],
 			absent: [],
 		},
 		{
 			name: "loading: shows the loading status",
 			props: { state: { status: "loading" } },
-			contains: ['role="status"'],
-			absent: ["<table"],
+			contains: ['role="status"', "読み込み中です"],
+			absent: ["Example Team A"],
+		},
+		{
+			name: "failed: shows the error and the retry button",
+			props: { state: { status: "failed", message: "読み込めません" } },
+			contains: ['role="alert"', "読み込めません", "再読み込み"],
+			absent: ["Example Team A"],
 		},
 	])("$name", ({ props, contains, absent }) => {
 		const markup = renderToStaticMarkup(

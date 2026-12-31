@@ -1,13 +1,24 @@
 import { useState } from "react";
 import { ApiError } from "../../api/apiClient";
+import type { ResourceState } from "../../api/resourceState";
+import {
+	useOrganizationRecords,
+	useRoleRecords,
+	useTenantUserRecords,
+	type RoleRecord,
+} from "../../api/tenantRecords";
 import { ForbiddenState } from "../../components/ui/ForbiddenState";
+import { toggleSelectedId } from "../../format/selection";
 import { navigateTo } from "../../routing/useLocation";
 import { routePaths } from "../../routing/routes";
 import { canOperate, type SessionState } from "../../session/session";
+import { roleListItemsOf } from "../roles/domain/roleListItem";
 import {
 	changeRoleScope,
 	grantedPermissionsOf,
+	grantedPermissionsOfRecords,
 	hasRoleDraftErrors,
+	needsOrganizationChoice,
 	roleDraftsOf,
 	toggleRoleOperation,
 	validateRoleDraft,
@@ -18,12 +29,7 @@ import {
 	RoleDetailView,
 	type RoleEditorView,
 } from "./adapter/presentation/RoleDetailView";
-import {
-	deleteRole,
-	saveRole,
-	useRoleDetail,
-	type RoleDetailResponse,
-} from "./adapter/repository/useRoleDetail";
+import { deleteRole, saveRole } from "./adapter/repository/useRoleDetail";
 
 export type RoleDetailScreenProps = {
 	tenantId: string;
@@ -33,10 +39,28 @@ export type RoleDetailScreenProps = {
 
 const NO_ERRORS: RoleDraftErrors = { name: null, permissions: {} };
 
-const failureMessageOf = (error: unknown, action: string): string =>
-	error instanceof ApiError && error.status === 0
-		? "通信できませんでした。時間をおいて再度お試しください。"
-		: `${action}できませんでした。入力内容を確認して再度お試しください。`;
+/** The messages for the error codes the API answers for a role change. */
+const failureMessageOf = (error: unknown, action: string): string => {
+	if (!(error instanceof ApiError)) {
+		return `${action}できませんでした。入力内容を確認して再度お試しください。`;
+	}
+	if (error.status === 0) {
+		return "通信できませんでした。時間をおいて再度お試しください。";
+	}
+	if (error.code === "fixed_role") {
+		return "固定のロールは変更も削除もできません。";
+	}
+	if (error.code === "role_in_use") {
+		return "このロールを持つユーザーがいるため、削除できません。";
+	}
+	if (error.code === "name_duplicated") {
+		return "同じ名前のロールがあります。別の名前を入力してください。";
+	}
+	if (error.code === "permission_denied") {
+		return "この操作をする権限がありません。";
+	}
+	return `${action}できませんでした。入力内容を確認して再度お試しください。`;
+};
 
 export function RoleDetailScreen({
 	tenantId,
@@ -55,9 +79,31 @@ function RoleDetailLoaded({
 	tenantId,
 	roleId,
 	session,
-}: Omit<RoleDetailScreenProps, never>) {
-	const { state, reload } = useRoleDetail(tenantId, roleId);
+}: RoleDetailScreenProps) {
+	const roles = useRoleRecords(tenantId);
+	const users = useTenantUserRecords(tenantId);
+	const organizations = useOrganizationRecords(tenantId);
 	const listHref = routePaths.tenantSection(tenantId, "roles");
+	const reload = () => {
+		roles.reload();
+		users.reload();
+		organizations.reload();
+	};
+
+	const state: ResourceState<RoleRecord> =
+		roles.state.status === "loaded"
+			? roles.state.data.items.find((role) => role.id === roleId) === undefined
+				? { status: "failed", message: "ロールが見つかりません。" }
+				: {
+						status: "loaded",
+						data: roles.state.data.items.find(
+							(role) => role.id === roleId,
+						) as RoleRecord,
+					}
+			: roles.state.status === "loading"
+				? { status: "loading" }
+				: { status: "failed", message: roles.state.message };
+
 	if (state.status !== "loaded") {
 		return (
 			<RoleDetailView listHref={listHref} state={state} onRetry={reload} />
@@ -65,11 +111,21 @@ function RoleDetailLoaded({
 	}
 	return (
 		<RoleEditor
-			key={state.data.role.id}
+			key={state.data.id}
 			tenantId={tenantId}
-			roleId={roleId}
 			session={session}
-			detail={state.data}
+			role={state.data}
+			memberCount={
+				roleListItemsOf(
+					[state.data],
+					users.state.status === "loaded" ? users.state.data.items : null,
+				)[0]?.memberCount ?? null
+			}
+			organizations={
+				organizations.state.status === "loaded"
+					? organizations.state.data.items
+					: []
+			}
 			listHref={listHref}
 			onSaved={reload}
 		/>
@@ -78,24 +134,30 @@ function RoleDetailLoaded({
 
 type RoleEditorProps = {
 	tenantId: string;
-	roleId: string;
 	session: SessionState;
-	detail: RoleDetailResponse;
+	role: RoleRecord;
+	memberCount: number | null;
+	organizations: ReadonlyArray<{ id: string; name: string }>;
 	listHref: string;
 	onSaved: () => void;
 };
 
 function RoleEditor({
 	tenantId,
-	roleId,
 	session,
-	detail,
+	role,
+	memberCount,
+	organizations,
 	listHref,
 	onSaved,
 }: RoleEditorProps) {
-	const [name, setName] = useState(detail.role.name);
+	const roleId = role.id;
+	const [name, setName] = useState(role.name);
 	const [drafts, setDrafts] = useState<ReadonlyArray<RolePermissionDraft>>(
-		roleDraftsOf(detail.permissions),
+		roleDraftsOf(grantedPermissionsOfRecords(role.permissions)),
+	);
+	const [organizationIds, setOrganizationIds] = useState<ReadonlyArray<string>>(
+		role.organizationIds,
 	);
 	const [errors, setErrors] = useState<RoleDraftErrors>(NO_ERRORS);
 	const [isSaving, setIsSaving] = useState(false);
@@ -106,7 +168,7 @@ function RoleEditor({
 		null,
 	);
 
-	const isFixed = detail.role.kind !== "custom";
+	const isFixed = role.kind !== "custom";
 	const canEdit = !isFixed && canOperate(session, "role_permission", "edit");
 	const canDelete =
 		!isFixed && canOperate(session, "role_permission", "delete");
@@ -119,7 +181,11 @@ function RoleEditor({
 		}
 		setIsSaving(true);
 		setSaveErrorMessage(null);
-		saveRole(tenantId, roleId, name, grantedPermissionsOf(drafts)).then(
+		saveRole(tenantId, roleId, {
+			name,
+			permissions: grantedPermissionsOf(drafts),
+			organizationIds,
+		}).then(
 			() => {
 				setIsSaving(false);
 				onSaved();
@@ -145,14 +211,21 @@ function RoleEditor({
 
 	const editor: RoleEditorView = {
 		listHref,
-		roleName: detail.role.name,
-		memberCount: detail.role.memberCount,
+		roleName: role.name,
+		memberCount,
 		isFixed,
 		canEdit,
 		canDelete,
 		name,
 		nameError: errors.name,
 		drafts,
+		organizationPicker: needsOrganizationChoice(drafts)
+			? { organizations, selectedIds: organizationIds }
+			: null,
+		onToggleOrganization: (organizationId) =>
+			setOrganizationIds((current) =>
+				toggleSelectedId(current, organizationId),
+			),
 		permissionErrors: errors.permissions,
 		isSaving,
 		saveErrorMessage,

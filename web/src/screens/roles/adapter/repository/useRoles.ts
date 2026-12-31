@@ -1,25 +1,21 @@
-import type { ApiListResponse } from "../../../../api/apiClient";
-import { browserApiClient } from "../../../../api/browserApiClient";
-import { useApiResource } from "../../../../api/useApiResource";
-import type { RoleListItem } from "../../domain/roleListItem";
+import {
+	defaultRecordClient,
+	tenantPath,
+	type RecordClient,
+	type RoleRecord,
+} from "../../../../api/tenantRecords";
 
-const rolesPath = (tenantId: string): string =>
-	`/api/tenants/${encodeURIComponent(tenantId)}/roles`;
-
-/** Loads `GET /api/tenants/{tenantId}/roles`. */
-export const useRoles = (tenantId: string) =>
-	useApiResource<ApiListResponse<RoleListItem>>(
-		rolesPath(tenantId),
-		"ロールを読み込めませんでした。",
-	);
-
-/** `POST /api/tenants/{tenantId}/roles` creates a custom role and answers its id. */
+/**
+ * `POST /api/tenants/{tenantId}/roles`. The API takes the permissions and the
+ * organizations, which the create form leaves empty; the role detail edits them.
+ */
 export const createRole = (
 	tenantId: string,
 	name: string,
-): Promise<{ role: { id: string } }> =>
-	browserApiClient.request<{ role: { id: string } }>({
+	client: RecordClient = defaultRecordClient,
+): Promise<{ role: RoleRecord }> =>
+	client.request<{ role: RoleRecord }>({
 		method: "POST",
-		path: rolesPath(tenantId),
-		body: { name: name.trim() },
+		path: tenantPath(tenantId, "roles"),
+		body: { name: name.trim(), permissions: [], organizationIds: [] },
 	});
