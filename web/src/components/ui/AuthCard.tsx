@@ -29,7 +29,7 @@ export function AuthCard({
 				<h1 className="text-xl font-bold text-foreground">{title}</h1>
 				{children}
 				{action === undefined ? null : (
-					<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background p-4 md:static md:border-0 md:bg-transparent md:p-0">
+					<div className="fixed inset-x-0 bottom-0 z-10 w-full border-t border-border bg-background p-4 md:static md:w-auto md:border-0 md:bg-transparent md:p-0">
 						{action}
 					</div>
 				)}

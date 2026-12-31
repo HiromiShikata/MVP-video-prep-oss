@@ -211,3 +211,80 @@ for (const screen of screens) {
 		await capture(page, screen.name, testInfo.project.name);
 	});
 }
+
+test("tenant administration navigation keeps parent selection and invited email", async ({
+	page,
+	viewport,
+}) => {
+	test.skip(
+		viewport?.width === 390,
+		"the navigation assertions use the desktop sidebar",
+	);
+	await mockApi(page, tenantApi);
+	await page.goto("/");
+	const openMenu = page.getByRole("button", { name: "メニューを開く" });
+	if (await openMenu.isVisible()) {
+		await openMenu.click();
+	}
+	const sidebar = page.getByRole("navigation", { name: "主要メニュー" });
+	await sidebar.getByRole("link", { name: "ユーザーと組織" }).click();
+	await expect(
+		sidebar.getByRole("link", { name: "ユーザーと組織" }),
+	).toHaveAttribute("aria-current", "page");
+	if (
+		await page.getByRole("button", { name: "メニューを閉じる" }).isVisible()
+	) {
+		await page.getByRole("button", { name: "メニューを閉じる" }).click();
+	}
+	await page.getByRole("button", { name: "CSV をインポート" }).click();
+	await expect(
+		page.getByRole("heading", { name: "ユーザーと組織の取り込み" }),
+	).toBeVisible();
+	if (await page.getByRole("button", { name: "メニューを開く" }).isVisible()) {
+		await page.getByRole("button", { name: "メニューを開く" }).click();
+	}
+	await expect(
+		sidebar.getByRole("link", { name: "ユーザーと組織" }),
+	).toHaveAttribute("aria-current", "page");
+	await sidebar.getByRole("link", { name: "ユーザーと組織" }).click();
+	await page.getByRole("button", { name: "招待を作成" }).click();
+	await expect(page.getByRole("heading", { name: "招待" })).toBeVisible();
+	await expect(
+		page
+			.locator("td:visible, li:visible")
+			.filter({ hasText: "invitee-1@example.com" }),
+	).toBeVisible();
+});
+
+test("role detail displays saved operations and visible scope", async ({
+	page,
+	viewport,
+}) => {
+	test.skip(
+		viewport?.width === 390,
+		"the navigation assertions use the desktop sidebar",
+	);
+	await mockApi(page, tenantApi);
+	await page.goto("/");
+	const openMenu = page.getByRole("button", { name: "メニューを開く" });
+	if (await openMenu.isVisible()) {
+		await openMenu.click();
+	}
+	const sidebar = page.getByRole("navigation", { name: "主要メニュー" });
+	await sidebar.getByRole("link", { name: "ロールと権限" }).click();
+	if (
+		await page.getByRole("button", { name: "メニューを閉じる" }).isVisible()
+	) {
+		await page.getByRole("button", { name: "メニューを閉じる" }).click();
+	}
+	await expect(
+		page.locator("td:visible, dd:visible").filter({ hasText: "3 人" }),
+	).toBeVisible();
+	await page.getByRole("button", { name: "詳細" }).last().click();
+	await expect(page.getByRole("heading", { name: "Editor" })).toBeVisible();
+	await expect(
+		page.locator('[aria-label="制作基準の見られる範囲"]:visible'),
+	).toHaveValue("organization");
+	await expect(page.getByLabel("閲覧", { exact: true }).first()).toBeChecked();
+	await expect(page.getByLabel("作成", { exact: true }).first()).toBeChecked();
+});

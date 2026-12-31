@@ -204,7 +204,7 @@ export function InvitationListView({
 			]}
 			title="招待"
 			action={
-				canInvite ? (
+				canInvite && !create.isOpen ? (
 					<Button onClick={onOpenCreate}>招待を作成</Button>
 				) : undefined
 			}
