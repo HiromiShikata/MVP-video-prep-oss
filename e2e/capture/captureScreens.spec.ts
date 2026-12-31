@@ -2,7 +2,12 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { type BrowserContext, type Page, test } from "@playwright/test";
 import { parseRoute } from "../../web/src/routing/routes";
-import { type SeededData, seedSampleData } from "./seedSampleData";
+import {
+	loadCaptureContent,
+	type SeededData,
+	seedEmptyTenant,
+	seedSampleData,
+} from "./seedSampleData";
 
 // Captures every screen of the app from the real local worker, at 1280 px
 // (PC) and 390 px (phone). The output directory comes from CAPTURE_DIR, set by
@@ -10,6 +15,10 @@ import { type SeededData, seedSampleData } from "./seedSampleData";
 // each path is checked against the router so a stale path fails the run.
 
 const outputDirectory = process.env.CAPTURE_DIR ?? "";
+// The content directory given to the capture, when it is given. With content,
+// no neutral sample text may remain on a page.
+const contentDirectory = process.env.CAPTURE_CONTENT_DIR || undefined;
+const neutralText = /Example|example\.com|サンプル/;
 const phoneScreenHeight = 844;
 const widths = [
 	{ key: "pc", width: 1280, height: 800 },
@@ -193,6 +202,7 @@ type Finding = {
 	consoleErrors: string[];
 	wider: boolean;
 	scrollWidth: number;
+	neutralText: string[];
 };
 
 const settle = async (page: Page) => {
@@ -241,6 +251,10 @@ const capture = async (
 	await page.goto(path, { waitUntil: "load" });
 	await settle(page);
 	const finalPath = new URL(page.url()).pathname;
+	const bodyText = (await page.evaluate("document.body.innerText")) as string;
+	const neutralHits = contentDirectory
+		? (bodyText.match(new RegExp(neutralText.source, "g")) ?? [])
+		: [];
 	const scrollWidth = (await page.evaluate(
 		"document.documentElement.scrollWidth",
 	)) as number;
@@ -287,6 +301,7 @@ const capture = async (
 		consoleErrors,
 		wider: scrollWidth > width.width,
 		scrollWidth,
+		neutralText: neutralHits,
 	};
 };
 
@@ -297,8 +312,10 @@ test("captures every screen at PC and phone width", async ({ browser }) => {
 	}
 	mkdirSync(outputDirectory, { recursive: true });
 	const baseURL = test.info().project.use.baseURL ?? "";
-	const seed = await seedSampleData(baseURL);
-	const contexts: Record<Account, BrowserContext> = {
+	const { content, media } = loadCaptureContent(contentDirectory);
+	const seed = await seedSampleData(baseURL, content, media);
+	const empty = await seedEmptyTenant(baseURL);
+	const contexts: Record<Account | "emptyOwner", BrowserContext> = {
 		anonymous: await browser.newContext({ baseURL }),
 		superAdmin: await browser.newContext({
 			baseURL,
@@ -307,6 +324,10 @@ test("captures every screen at PC and phone width", async ({ browser }) => {
 		owner: await browser.newContext({
 			baseURL,
 			storageState: await seed.ownerContext.storageState(),
+		}),
+		emptyOwner: await browser.newContext({
+			baseURL,
+			storageState: await empty.ownerContext.storageState(),
 		}),
 	};
 
@@ -325,6 +346,48 @@ test("captures every screen at PC and phone width", async ({ browser }) => {
 				await capture(contexts[screen.account], baseURL, screen, path, width),
 			);
 		}
+	}
+
+	// Each list screen once with no data: the empty tenant has no source media
+	// or style guide, so its list screens show the empty state.
+	const emptyScreens: readonly ScreenSpec[] = [
+		"tenant-users",
+		"tenant-organizations",
+		"tenant-invitations",
+		"tenant-roles",
+		"source-media",
+		"style-guides",
+		"exports",
+	].map((name) => {
+		const found = screens.find((screen) => screen.name === name);
+		if (found === undefined) throw new Error(`${name} is not a screen`);
+		return {
+			...found,
+			name: `${name}-empty`,
+			account: "owner" as const,
+			path: () => found.path({ ...seed, tenantId: empty.tenantId }),
+		};
+	});
+	for (const screen of emptyScreens) {
+		for (const width of widths) {
+			findings.push(
+				await capture(
+					contexts.emptyOwner,
+					baseURL,
+					screen,
+					screen.path(seed),
+					width,
+				),
+			);
+		}
+	}
+	const leftovers = findings.filter(
+		(finding) => finding.neutralText.length > 0,
+	);
+	if (leftovers.length > 0) {
+		throw new Error(
+			`The neutral sample text remains on: ${leftovers.map((f) => `${f.name}/${f.width} ${f.neutralText.join(",")}`).join("; ")}`,
+		);
 	}
 
 	const lines = findings.map((finding) =>

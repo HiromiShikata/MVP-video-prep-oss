@@ -25,7 +25,7 @@ export default defineConfig({
 		},
 	],
 	webServer: {
-		command: "bash e2e/real/serve.sh",
+		command: "bash e2e/capture/serveCapture.sh",
 		url: `${baseURL}/api/health`,
 		reuseExistingServer: process.env.REAL_SERVER_REUSE === "1",
 		env: { REAL_SERVER_PORT: String(port) },
