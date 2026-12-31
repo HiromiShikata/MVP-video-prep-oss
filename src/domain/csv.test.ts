@@ -20,7 +20,14 @@ describe("escapeCsvCell and buildCsvText", () => {
 			{ value: 'say "x"', expected: '"say ""x"""' },
 			{ value: "line\nbreak", expected: '"line\nbreak"' },
 		];
-		expect(cases.map((c) => escapeCsvCell(c.value))).toEqual(cases.map((c) => c.expected));
-		expect(buildCsvText([["h1", "h2"], ["a,b", "c"]])).toBe('h1,h2\r\n"a,b",c');
+		expect(cases.map((c) => escapeCsvCell(c.value))).toEqual(
+			cases.map((c) => c.expected),
+		);
+		expect(
+			buildCsvText([
+				["h1", "h2"],
+				["a,b", "c"],
+			]),
+		).toBe('h1,h2\r\n"a,b",c');
 	});
 });

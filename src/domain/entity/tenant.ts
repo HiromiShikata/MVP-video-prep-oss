@@ -1,5 +1,5 @@
 import { type DomainResult, fail, succeed } from "../result";
-import type { Timestamp } from "./timestamp";
+import { parseUtcTimestamp, type Timestamp } from "./timestamp";
 
 export type TenantStatus = "active" | "suspended";
 
@@ -14,7 +14,9 @@ export type Tenant = {
 export type TenantInput = Omit<Tenant, "status">;
 
 export type TenantError =
-	{ reason: "name_empty" } | { reason: "retention_days_not_positive_integer" };
+	| { reason: "name_empty" }
+	| { reason: "retention_days_not_positive_integer" }
+	| { reason: "created_at_not_utc" };
 
 export const createTenant = (
 	input: TenantInput,
@@ -27,6 +29,9 @@ export const createTenant = (
 		input.sourceMediaRetentionDays < 1
 	) {
 		return fail({ reason: "retention_days_not_positive_integer" });
+	}
+	if (!parseUtcTimestamp(input.createdAt).ok) {
+		return fail({ reason: "created_at_not_utc" });
 	}
 	return succeed({ ...input, status: "active" });
 };

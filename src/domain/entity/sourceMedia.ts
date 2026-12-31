@@ -1,8 +1,9 @@
 import { type DomainResult, fail, succeed } from "../result";
 import {
 	addSecondsToTimestamp,
-	timestampToEpochMilliseconds,
+	parseUtcTimestamp,
 	type Timestamp,
+	type TimestampError,
 } from "./timestamp";
 import type { ProcessingState } from "./processingState";
 
@@ -37,7 +38,8 @@ export type SourceMediaRegistrationError =
 	| { reason: "rights_confirmed_at_missing" }
 	| { reason: "registrant_missing" }
 	| { reason: "name_empty" }
-	| { reason: "duration_not_positive" };
+	| { reason: "duration_not_positive" }
+	| TimestampError;
 
 export const registerSourceMedia = (
 	input: SourceMediaRegistrationInput,
@@ -57,6 +59,21 @@ export const registerSourceMedia = (
 	if (!(input.durationSeconds > 0)) {
 		return fail({ reason: "duration_not_positive" });
 	}
+	const registeredAt = parseUtcTimestamp(input.registeredAt);
+	if (!registeredAt.ok) {
+		return fail(registeredAt.error);
+	}
+	const rightsConfirmedAt = parseUtcTimestamp(input.rightsConfirmedAt);
+	if (!rightsConfirmedAt.ok) {
+		return fail(rightsConfirmedAt.error);
+	}
+	const retentionExpiresAt = calculateRetentionExpiry(
+		input.registeredAt,
+		input.sourceMediaRetentionDays,
+	);
+	if (!retentionExpiresAt.ok) {
+		return fail(retentionExpiresAt.error);
+	}
 	return succeed({
 		id: input.id,
 		tenantId: input.tenantId,
@@ -67,22 +84,27 @@ export const registerSourceMedia = (
 		rightsConfirmedAt: input.rightsConfirmedAt,
 		registeredByTenantUserId: input.registeredByTenantUserId,
 		registeredAt: input.registeredAt,
-		retentionExpiresAt: calculateRetentionExpiry(
-			input.registeredAt,
-			input.sourceMediaRetentionDays,
-		),
+		retentionExpiresAt: retentionExpiresAt.value,
 	});
 };
 
 export const calculateRetentionExpiry = (
 	registeredAt: Timestamp,
 	retentionDays: number,
-): Timestamp =>
+): DomainResult<Timestamp, TimestampError> =>
 	addSecondsToTimestamp(registeredAt, retentionDays * 24 * 60 * 60);
 
 export const isRetentionExpired = (
 	retentionExpiresAt: Timestamp,
 	now: Timestamp,
-): boolean =>
-	timestampToEpochMilliseconds(now) >=
-	timestampToEpochMilliseconds(retentionExpiresAt);
+): DomainResult<boolean, TimestampError> => {
+	const expires = parseUtcTimestamp(retentionExpiresAt);
+	const current = parseUtcTimestamp(now);
+	if (!expires.ok) {
+		return fail(expires.error);
+	}
+	if (!current.ok) {
+		return fail(current.error);
+	}
+	return succeed(current.value >= expires.value);
+};

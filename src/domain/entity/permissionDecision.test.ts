@@ -38,7 +38,10 @@ const styleGuideViewTenantGrant: PermissionGrant = {
 	roleOrganizationIds: [],
 };
 
-const actorWith = (grants: readonly PermissionGrant[], overrides: Partial<PermissionActor> = {}): PermissionActor => ({
+const actorWith = (
+	grants: readonly PermissionGrant[],
+	overrides: Partial<PermissionActor> = {},
+): PermissionActor => ({
 	isSuperAdmin: false,
 	tenantId: "tenant-1",
 	tenantUserId: "tenant-user-1",
@@ -85,19 +88,28 @@ const cases: readonly {
 	{
 		name: "operation not in the grant is not granted",
 		actor: actorWith([styleGuideEditOwnGrant]),
-		request: requestFor({ operation: "delete", target: { createdByTenantUserId: "tenant-user-1" } }),
+		request: requestFor({
+			operation: "delete",
+			target: { createdByTenantUserId: "tenant-user-1" },
+		}),
 		expected: { allowed: false, reason: "not_granted" },
 	},
 	{
 		name: "own scope allows a target the actor created",
 		actor: actorWith([styleGuideEditOwnGrant]),
-		request: requestFor({ operation: "edit", target: { createdByTenantUserId: "tenant-user-1" } }),
+		request: requestFor({
+			operation: "edit",
+			target: { createdByTenantUserId: "tenant-user-1" },
+		}),
 		expected: { allowed: true },
 	},
 	{
 		name: "own scope denies a target created by someone else",
 		actor: actorWith([styleGuideEditOwnGrant]),
-		request: requestFor({ operation: "edit", target: { createdByTenantUserId: "tenant-user-2" } }),
+		request: requestFor({
+			operation: "edit",
+			target: { createdByTenantUserId: "tenant-user-2" },
+		}),
 		expected: { allowed: false, reason: "out_of_visible_scope" },
 	},
 	{
@@ -123,7 +135,11 @@ const cases: readonly {
 	{
 		name: "organization scope denies a target with no organization",
 		actor: actorWith([mediaRegisterOrganizationGrant]),
-		request: requestFor({ permissionCode: "media", operation: "register", target: { organizationIds: [] } }),
+		request: requestFor({
+			permissionCode: "media",
+			operation: "register",
+			target: { organizationIds: [] },
+		}),
 		expected: { allowed: false, reason: "out_of_visible_scope" },
 	},
 	{
@@ -159,7 +175,14 @@ const cases: readonly {
 	{
 		name: "a super admin reaches a target outside its own visible scope",
 		actor: actorWith([], { isSuperAdmin: true }),
-		request: requestFor({ permissionCode: "media", operation: "delete", target: { createdByTenantUserId: "tenant-user-2", organizationIds: ["organization-9"] } }),
+		request: requestFor({
+			permissionCode: "media",
+			operation: "delete",
+			target: {
+				createdByTenantUserId: "tenant-user-2",
+				organizationIds: ["organization-9"],
+			},
+		}),
 		expected: { allowed: true },
 	},
 	{
@@ -182,7 +205,10 @@ describe("decidePermission", () => {
 			name: testCase.name,
 			decision: decidePermission(testCase.actor, testCase.request),
 		}));
-		const expected = cases.map((testCase) => ({ name: testCase.name, decision: testCase.expected }));
+		const expected = cases.map((testCase) => ({
+			name: testCase.name,
+			decision: testCase.expected,
+		}));
 		expect(results).toEqual(expected);
 	});
 
@@ -191,7 +217,14 @@ describe("decidePermission", () => {
 		const requests = permissionCodes.flatMap((permissionCode) =>
 			permissionDefinitions[permissionCode].operations.map((operation) => ({
 				name: `${permissionCode}:${operation}`,
-				decision: decidePermission(actor, requestFor({ permissionCode, operation, target: { tenantId: "tenant-2" } })),
+				decision: decidePermission(
+					actor,
+					requestFor({
+						permissionCode,
+						operation,
+						target: { tenantId: "tenant-2" },
+					}),
+				),
 			})),
 		);
 		expect(requests).toEqual(
