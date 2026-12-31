@@ -1,0 +1,128 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { ClipCandidate } from "../../../../../../src/domain/entity/clipCandidate";
+import {
+	ClipCandidatesView,
+	type ClipCandidatesViewProps,
+} from "./ClipCandidatesView";
+
+const candidate = (
+	id: string,
+	status: ClipCandidate["status"],
+): ClipCandidate => ({
+	id,
+	sourceMediaId: "m1",
+	startSeconds: 120,
+	endSeconds: 180,
+	title: `Title ${id}`,
+	reason: `Reason ${id}`,
+	status,
+});
+
+const baseProps: ClipCandidatesViewProps = {
+	state: {
+		status: "loaded",
+		data: {
+			sourceMedia: { id: "m1", name: "Example", durationSeconds: 3600 },
+			items: [candidate("c1", "proposed"), candidate("c2", "adopted")],
+		},
+	},
+	transcript: { status: "loaded", data: [] },
+	tab: "proposed",
+	notice: null,
+	isBusy: false,
+	sourceMediaListPath: "/tenants/t1/source-media",
+	onRetry: () => {},
+	onTabChange: () => {},
+	onCreateCandidates: () => {},
+	onDecide: () => {},
+	onReviseRange: () => {},
+};
+
+describe("ClipCandidatesView", () => {
+	it.each<{
+		name: string;
+		props: Partial<ClipCandidatesViewProps>;
+		contains: ReadonlyArray<string>;
+		absent: ReadonlyArray<string>;
+	}>([
+		{
+			name: "proposed tab: lists only the proposed candidate with adopt and exclude",
+			props: {},
+			contains: [
+				"Title c1",
+				"Reason c1",
+				"候補を作成",
+				"確認待ち",
+				"00:02:00",
+				"00:03:00",
+				'aria-label="開始"',
+				'aria-label="終了"',
+				">採用<",
+				">除外<",
+			],
+			absent: ["Title c2", 'role="alert"'],
+		},
+		{
+			name: "adopted tab: lists only the adopted candidate, offering exclude alone",
+			props: { tab: "adopted" },
+			contains: ["Title c2", ">除外<"],
+			absent: ["Title c1"],
+		},
+		{
+			name: "empty: shows the empty title of the tab and no table",
+			props: {
+				state: {
+					status: "loaded",
+					data: {
+						sourceMedia: { id: "m1", name: "Example", durationSeconds: 3600 },
+						items: [],
+					},
+				},
+			},
+			contains: ["確認待ちの候補はありません", "文字起こしはまだありません"],
+			absent: ["<table"],
+		},
+		{
+			name: "transcript with segments: shows the start time and text",
+			props: {
+				transcript: {
+					status: "loaded",
+					data: [{ startMs: 65000, endMs: 70000, text: "Example line" }],
+				},
+			},
+			contains: ["00:01:05", "Example line"],
+			absent: ["文字起こしはまだありません"],
+		},
+		{
+			name: "loading: shows the loading status and no list",
+			props: { state: { status: "loading" } },
+			contains: ['role="status"', "読み込み中です"],
+			absent: ["<table", "候補を作成"],
+		},
+		{
+			name: "failed: shows the error and the retry button",
+			props: {
+				state: { status: "failed", message: "読み込めません" },
+			},
+			contains: ['role="alert"', "読み込めません", "再読み込み"],
+			absent: ["<table"],
+		},
+		{
+			name: "a notice is shown as an alert",
+			props: { notice: "終了は開始より後にします。" },
+			contains: ['role="alert"', "終了は開始より後にします。"],
+			absent: [],
+		},
+	])("$name", ({ props, contains, absent }) => {
+		const markup = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} {...props} />,
+		);
+		for (const expected of contains) {
+			expect(markup).toContain(expected);
+		}
+		for (const unexpected of absent) {
+			expect(markup).not.toContain(unexpected);
+		}
+	});
+});
