@@ -67,3 +67,7 @@ The product name is defined once in `src/domain/product.ts` and imported from th
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Review evidence
+
+Storybook is built in CI (`pnpm build-storybook`), and it has no hosted URL yet, so pull requests do not list story URLs. A pull request that changes what a user sees attaches before and after screenshots of the running app at 1280px and 390px width, and a design reference for each screen. The design reference is the latest approved image of the screen; any private text in it is painted out before it is attached to a public repository.
