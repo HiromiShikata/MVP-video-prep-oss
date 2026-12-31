@@ -82,7 +82,11 @@ describe("StyleGuideDetailView", () => {
 	});
 
 	it.each([
-		{ name: "a known file name", fileName: "reference-example.mp4", expected: "reference-example.mp4" },
+		{
+			name: "a known file name",
+			fileName: "reference-example.mp4",
+			expected: "reference-example.mp4",
+		},
 		{ name: "an unknown legacy file name", fileName: null, expected: "—" },
 	])("shows $name in the reference video list", ({ fileName, expected }) => {
 		const video = {

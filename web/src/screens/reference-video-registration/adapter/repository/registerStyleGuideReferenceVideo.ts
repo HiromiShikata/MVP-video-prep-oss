@@ -29,7 +29,11 @@ export const registerStyleGuideReferenceVideo = async (
 	const created = await browserApiClient.request<StyleGuideReferenceVideo>({
 		method: "POST",
 		path: base,
-		body: { durationSeconds: input.durationSeconds, contentType },
+		body: {
+			durationSeconds: input.durationSeconds,
+			contentType,
+			fileName: input.file.name,
+		},
 		signal,
 	});
 	const videoPath = `${base}/${encodeURIComponent(created.id)}`;

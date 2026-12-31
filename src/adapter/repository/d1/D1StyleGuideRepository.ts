@@ -29,6 +29,10 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 			fileKey: String(r.file_key),
 			durationSeconds: Number(r.duration_seconds),
 			kind: r.kind as "finished",
+			fileName:
+				r.file_name === null || r.file_name === undefined
+					? null
+					: String(r.file_name),
 			...(r.content_type === null || r.content_type === undefined
 				? {}
 				: { contentType: String(r.content_type) }),
@@ -89,7 +93,7 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 	async saveReferenceVideo(v: StyleGuideReferenceVideo) {
 		await this.db
 			.prepare(
-				"INSERT OR REPLACE INTO style_guide_reference_videos (id,style_guide_id,file_key,duration_seconds,kind,created_by_tenant_user_id,content_type) VALUES (?,?,?,?,?,?,?)",
+				"INSERT OR REPLACE INTO style_guide_reference_videos (id,style_guide_id,file_key,duration_seconds,kind,created_by_tenant_user_id,content_type,file_name) VALUES (?,?,?,?,?,?,?,?)",
 			)
 			.bind(
 				v.id,
@@ -100,6 +104,7 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 				(v as StyleGuideReferenceVideo & { createdByTenantUserId?: string })
 					.createdByTenantUserId ?? "",
 				v.contentType ?? null,
+				v.fileName ?? null,
 			)
 			.run();
 	}

@@ -71,7 +71,9 @@ const createSchema = async (db: D1Database) => {
 		"0005_clip_check_runs.sql",
 	]);
 	await db
-		.prepare("ALTER TABLE style_guide_reference_videos ADD COLUMN file_name TEXT")
+		.prepare(
+			"ALTER TABLE style_guide_reference_videos ADD COLUMN file_name TEXT",
+		)
 		.run();
 	await db.batch([
 		db.prepare(

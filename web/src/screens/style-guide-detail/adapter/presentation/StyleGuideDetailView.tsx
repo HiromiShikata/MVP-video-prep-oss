@@ -95,6 +95,11 @@ const referenceVideoColumns: ReadonlyArray<
 		header: "尺",
 		render: (row) => formatTimecode(row.durationSeconds),
 	},
+	{
+		key: "fileName",
+		header: "ファイル名",
+		render: (row) => row.fileName ?? "—",
+	},
 ];
 
 const tabItems = [

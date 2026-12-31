@@ -20,24 +20,20 @@ const toEnv = (env: Record<string, unknown>): Env => {
 };
 
 const applyMigration = async (db: D1Database) => {
-	const migration = readFileSync(
-		new URL(
-			"../../../../migrations/0003_style_guides_and_source_media.sql",
-			import.meta.url,
-		),
-		"utf8",
-	);
-	for (const statement of migration
-		.split(";")
-		.map((value) => value.trim())
-		.filter(Boolean))
-		await db.prepare(statement).run();
-};
-
-const applyFileNameColumn = async (db: D1Database) => {
-	await db
-		.prepare("ALTER TABLE style_guide_reference_videos ADD COLUMN file_name TEXT")
-		.run();
+	for (const file of [
+		"0003_style_guides_and_source_media.sql",
+		"0008_style_guide_reference_video_file_name.sql",
+	]) {
+		const migration = readFileSync(
+			new URL(`../../../../migrations/${file}`, import.meta.url),
+			"utf8",
+		);
+		for (const statement of migration
+			.split(";")
+			.map((value) => value.trim())
+			.filter(Boolean))
+			await db.prepare(statement).run();
+	}
 };
 
 describe("D1StyleGuideRepository", () => {
@@ -52,7 +48,6 @@ describe("D1StyleGuideRepository", () => {
 		const env = toEnv(rawEnv);
 		try {
 			await applyMigration(env.DB);
-			await applyFileNameColumn(env.DB);
 			const repository = new D1StyleGuideRepository(env.DB);
 			const guide = {
 				id: "guide-a",
@@ -108,6 +103,7 @@ describe("D1StyleGuideRepository", () => {
 				fileKey: "tenants/tenant-a/reference-videos/video-a",
 				durationSeconds: 30,
 				kind: "finished" as const,
+				fileName: null,
 			};
 			await repository.save(guide);
 			await repository.saveRule(rule);

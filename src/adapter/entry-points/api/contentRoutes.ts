@@ -356,6 +356,11 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 							isRecord(body) && isVideoContentType(body.contentType)
 								? body.contentType
 								: ("" as VideoContentType),
+						fileName:
+							isRecord(body) &&
+							(typeof body.fileName === "string" || body.fileName === null)
+								? body.fileName
+								: null,
 					},
 				),
 				201,

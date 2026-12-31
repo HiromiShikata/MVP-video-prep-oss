@@ -18,7 +18,10 @@ describe("createStyleGuideReferenceVideo", () => {
 		{ name: "unknown legacy file name", fileName: null },
 	])("keeps the $name unchanged", ({ fileName }) => {
 		const input = { ...base, fileName } as StyleGuideReferenceVideo;
-		expect(createStyleGuideReferenceVideo(input)).toEqual({ ok: true, value: input });
+		expect(createStyleGuideReferenceVideo(input)).toEqual({
+			ok: true,
+			value: input,
+		});
 	});
 
 	it("accepts a finished video with a positive duration and rejects zero", () => {
