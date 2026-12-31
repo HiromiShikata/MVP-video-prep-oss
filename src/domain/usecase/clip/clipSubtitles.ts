@@ -1,3 +1,4 @@
+import type { MediaOrganizationDependencies } from "./mediaOrganizations";
 import type { ClipCandidate } from "../../entity/clipCandidate";
 import type {
 	ClipSubtitleDraft,
@@ -26,6 +27,7 @@ export type ClipSubtitleView = {
 
 export type ClipSubtitleDependencies = {
 	sourceMedia: SourceMediaRepository;
+	tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 	clipCandidates: ClipCandidateRepository;
 	subtitleDrafts: ClipSubtitleDraftRepository;
 	transcriptSegments: Pick<TranscriptSegmentRepository, "findAll">;

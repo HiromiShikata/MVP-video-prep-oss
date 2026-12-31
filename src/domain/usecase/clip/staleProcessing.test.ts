@@ -90,6 +90,7 @@ describe("stale processing through the use cases", () => {
 		const result = await startTranscription(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				audioChunks: fakes.audioChunks,
 				queue: fakes.queue,
 			},
@@ -115,6 +116,7 @@ describe("stale processing through the use cases", () => {
 		const result = await getTranscript(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				transcriptSegments: fakes.transcriptSegments,
 			},
 			{ actor: fullClipActor(), tenantId, sourceMediaId: media.id, now },
@@ -170,6 +172,7 @@ describe("stale processing through the use cases", () => {
 		const result = await getTranscript(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				transcriptSegments: fakes.transcriptSegments,
 			},
 			{

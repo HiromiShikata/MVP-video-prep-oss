@@ -50,6 +50,28 @@ const actors: Record<string, PermissionActor> = {
 		tenantUserStatus: "active",
 		grants: [grant("media", ["view"])],
 	},
+	orgScoped: {
+		isSuperAdmin: false,
+		tenantId: "tenant-a",
+		tenantUserId: "user-d",
+		tenantUserStatus: "active",
+		grants: [
+			{
+				roleKind: "custom" as const,
+				permissionCode: "clip_subtitle" as const,
+				operations: ["view", "check"] as const,
+				visibleScope: "organization" as const,
+				roleOrganizationIds: ["org-in"],
+			},
+			{
+				roleKind: "custom" as const,
+				permissionCode: "export" as const,
+				operations: ["view"] as const,
+				visibleScope: "organization" as const,
+				roleOrganizationIds: ["org-in"],
+			},
+		],
+	},
 	otherTenant: {
 		isSuperAdmin: false,
 		tenantId: "tenant-b",
@@ -667,5 +689,94 @@ describe("Part A item 5: clip checks", () => {
 		const listed = await request(checksPath, "full");
 		expect(listed.status).toBe(200);
 		expect(await listed.json()).toMatchObject({ items: [], styleGuide: null });
+	});
+});
+
+describe("Part A item 2: organization scope", () => {
+	beforeEach(async () => {
+		await local.env.DB.batch([
+			local.env.DB.prepare(
+				"INSERT OR IGNORE INTO tenants (id, name, status, source_media_retention_days, created_at) VALUES ('tenant-a', 'Example tenant', 'active', 30, '2026-01-01T00:00:00.000Z')",
+			),
+			local.env.DB.prepare(
+				"INSERT OR IGNORE INTO users (id, email, name, display_language, password_hash, account_kind) VALUES ('user-a', 'user-a@example.test', 'Example A', 'en', NULL, 'member'), ('user-b', 'user-b@example.test', 'Example B', 'en', NULL, 'member')",
+			),
+			local.env.DB.prepare("DELETE FROM tenant_user_organizations"),
+			local.env.DB.prepare(
+				"INSERT OR REPLACE INTO organizations (id, tenant_id, name, status) VALUES ('org-in', 'tenant-a', 'Example inside', 'active'), ('org-out', 'tenant-a', 'Example outside', 'active')",
+			),
+			local.env.DB.prepare(
+				"INSERT OR REPLACE INTO tenant_users (id, tenant_id, user_id, status) VALUES ('user-a', 'tenant-a', 'user-a', 'active'), ('user-b', 'tenant-a', 'user-b', 'active')",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO tenant_user_organizations (id, tenant_id, tenant_user_id, organization_id) VALUES ('m-1', 'tenant-a', 'user-a', 'org-in'), ('m-2', 'tenant-a', 'user-b', 'org-out')",
+			),
+		]);
+		await new D1SourceMediaRepository(local.env.DB).save({
+			id: "media-in",
+			tenantId: "tenant-a",
+			name: "Inside recording",
+			fileKey: "tenants/tenant-a/source-media/media-in/original",
+			durationSeconds: 60,
+			processingState: { kind: "completed" },
+			rightsConfirmedAt: "2026-01-01T00:00:00.000Z",
+			registeredByTenantUserId: "user-a",
+			registeredAt: "2026-01-01T00:00:00.000Z",
+			retentionExpiresAt: "2026-02-01T00:00:00.000Z",
+		});
+		await new D1SourceMediaRepository(local.env.DB).save({
+			id: "media-out",
+			tenantId: "tenant-a",
+			name: "Outside recording",
+			fileKey: "tenants/tenant-a/source-media/media-out/original",
+			durationSeconds: 60,
+			processingState: { kind: "completed" },
+			rightsConfirmedAt: "2026-01-01T00:00:00.000Z",
+			registeredByTenantUserId: "user-b",
+			registeredAt: "2026-01-01T00:00:00.000Z",
+			retentionExpiresAt: "2026-02-01T00:00:00.000Z",
+		});
+		await local.env.DB.batch([
+			local.env.DB.prepare(
+				"INSERT INTO clip_candidates VALUES ('cand-in','tenant-a','media-in',1,9,'Opening','R','adopted')",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO clip_candidates VALUES ('cand-out','tenant-a','media-out',1,9,'Closing','R','adopted')",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_jobs VALUES ('job-in','tenant-a','media-in',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_jobs VALUES ('job-out','tenant-a','media-out',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
+			),
+		]);
+	});
+
+	it("answers checks of a candidate whose media was registered inside the actor's organization", async () => {
+		const response = await request(
+			"/api/tenants/tenant-a/clip-candidates/cand-in/checks",
+			"orgScoped",
+		);
+		expect(response.status).toBe(200);
+	});
+
+	it("refuses checks of a candidate whose media was registered outside the actor's organization", async () => {
+		const response = await request(
+			"/api/tenants/tenant-a/clip-candidates/cand-out/checks",
+			"orgScoped",
+		);
+		expect(response.status).toBe(403);
+	});
+
+	it("lists only the exports whose media is inside the actor's organization in a mixed list", async () => {
+		const response = await request(
+			"/api/tenants/tenant-a/exports",
+			"orgScoped",
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({
+			total: 1,
+			items: [{ id: "job-in" }],
+		});
 	});
 });

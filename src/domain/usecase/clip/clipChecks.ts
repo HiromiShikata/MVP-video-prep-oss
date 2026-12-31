@@ -1,3 +1,4 @@
+import type { MediaOrganizationDependencies } from "./mediaOrganizations";
 import type { ClipCandidate } from "../../entity/clipCandidate";
 import type {
 	ClipCheckRow,
@@ -24,6 +25,7 @@ import { loadCandidateForAccess } from "./clipCandidates";
 
 export type ClipCheckDependencies = {
 	sourceMedia: SourceMediaRepository;
+	tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 	clipCandidates: ClipCandidateRepository;
 	subtitleDrafts: ClipSubtitleDraftRepository;
 	styleGuides: Pick<StyleGuideRepository, "findRules">;
@@ -156,7 +158,10 @@ export const runClipChecks = async (
 };
 
 export const listClipChecks = async (
-	deps: Pick<ClipCheckDependencies, "sourceMedia" | "clipCandidates"> & {
+	deps: Pick<
+		ClipCheckDependencies,
+		"sourceMedia" | "clipCandidates" | "tenantUserOrganizations"
+	> & {
 		checks: Pick<ClipCandidateCheckRepository, "findRunByClipCandidate">;
 	},
 	input: {

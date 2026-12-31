@@ -15,6 +15,12 @@ import type { FileStorage } from "../adapter-interface/external/FileStorage";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
+import {
+	mediaOrganizationIds,
+	organizationIdsOfMedia,
+	organizationIdsOfMediaRegistrants,
+	type MediaOrganizationDependencies,
+} from "./mediaOrganizations";
 
 export type ExportClipFileDependencies = {
 	sourceMedia: SourceMediaRepository;
@@ -22,6 +28,7 @@ export type ExportClipFileDependencies = {
 	subtitleDrafts: ClipSubtitleDraftRepository;
 	exportJobs: ClipExportJobRepository;
 	files: FileStorage;
+	tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 };
 
 export type ExportClipFileInput =
@@ -45,6 +52,7 @@ const mediaAllowed = (
 	context: ExportContext,
 	media: SourceMedia,
 	operation: "view" | "execute",
+	organizationIds: readonly string[],
 ): boolean =>
 	permitMediaAccess({
 		actor: context.actor,
@@ -52,6 +60,7 @@ const mediaAllowed = (
 		permissionCode: "export",
 		operation,
 		createdByTenantUserId: media.registeredByTenantUserId,
+		organizationIds,
 	});
 
 const buildCsv = (candidates: readonly ClipCandidate[]): string =>
@@ -183,7 +192,14 @@ export const requestExport = async (
 		return target;
 	}
 	const { media, clipCandidateId } = target.value;
-	if (!mediaAllowed(input, media, "execute")) {
+	if (
+		!mediaAllowed(
+			input,
+			media,
+			"execute",
+			await organizationIdsOfMedia(deps, media),
+		)
+	) {
 		return fail({ reason: "forbidden" });
 	}
 	const job: ClipExportJob = {
@@ -218,7 +234,14 @@ export const runExport = async (
 	if (!media) {
 		return fail({ reason: "not_found" });
 	}
-	if (!mediaAllowed(input, media, "execute")) {
+	if (
+		!mediaAllowed(
+			input,
+			media,
+			"execute",
+			await organizationIdsOfMedia(deps, media),
+		)
+	) {
 		return fail({ reason: "forbidden" });
 	}
 	if (job.status.kind !== "failed") {
@@ -238,13 +261,20 @@ export const listExports = async (
 	input: ExportContext,
 ): Promise<DomainResult<readonly ClipExportJob[], ClipUseCaseError>> => {
 	const jobs = await deps.exportJobs.findAll(input.tenantId);
+	const allMedia = await deps.sourceMedia.findAll(input.tenantId);
+	const organizations = await organizationIdsOfMediaRegistrants(deps, allMedia);
 	const visible: ClipExportJob[] = [];
 	for (const job of jobs) {
-		const media = await deps.sourceMedia.findById(
-			input.tenantId,
-			job.sourceMediaId,
-		);
-		if (media && mediaAllowed(input, media, "view")) {
+		const media = allMedia.find((item) => item.id === job.sourceMediaId);
+		if (
+			media &&
+			mediaAllowed(
+				input,
+				media,
+				"view",
+				mediaOrganizationIds(organizations, media),
+			)
+		) {
 			visible.push(job);
 		}
 	}
@@ -266,7 +296,12 @@ export const getExport = async (
 	if (!media) {
 		return fail({ reason: "not_found" });
 	}
-	return mediaAllowed(input, media, "view")
+	return mediaAllowed(
+		input,
+		media,
+		"view",
+		await organizationIdsOfMedia(deps, media),
+	)
 		? succeed(job)
 		: fail({ reason: "forbidden" });
 };

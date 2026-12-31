@@ -9,6 +9,7 @@ import { D1SourceMediaDataRepository } from "../adapter/repository/d1/D1SourceMe
 import { D1SourceMediaFrameRepository } from "../adapter/repository/d1/D1SourceMediaFrameRepository";
 import { D1SourceMediaRepository } from "../adapter/repository/d1/D1SourceMediaRepository";
 import { D1StyleGuideRepository } from "../adapter/repository/d1/D1StyleGuideRepository";
+import { D1TenantUserOrganizationRepository } from "../adapter/repository/d1/D1TenantUserOrganizationRepository";
 import { D1StyleGuideReader } from "../adapter/repository/d1/D1StyleGuideReader";
 import { D1StaleProcessingRepository } from "../adapter/repository/d1/D1StaleProcessingRepository";
 import { D1TranscriptSegmentRepository } from "../adapter/repository/d1/D1TranscriptSegmentRepository";
@@ -46,6 +47,7 @@ export const createClipDependencies = (env: WorkerEnv) => {
 		stale: new D1StaleProcessingRepository(env.DB),
 		styleGuides: new D1StyleGuideReader(env.DB),
 		styleGuideRecords: new D1StyleGuideRepository(env.DB),
+		tenantUserOrganizations: new D1TenantUserOrganizationRepository(env.DB),
 		transcription: new WorkersAiTranscriptionService(ai, files),
 		candidateGenerator: new WorkersAiClipCandidateGenerator(ai),
 		imageReader: new WorkersAiImageReader(ai, files),

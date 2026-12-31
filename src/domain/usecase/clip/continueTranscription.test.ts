@@ -44,6 +44,7 @@ const dependenciesOf = (
 	generator: FakeCandidateGenerator,
 ) => ({
 	sourceMedia: fakes.sourceMedia,
+	tenantUserOrganizations: fakes.tenantUserOrganizations,
 	audioChunks: fakes.audioChunks,
 	transcriptSegments: fakes.transcriptSegments,
 	clipCandidates: fakes.clipCandidates,
@@ -146,6 +147,7 @@ describe("continueTranscription", () => {
 		const restarted = await startTranscription(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				audioChunks: fakes.audioChunks,
 				queue: fakes.queue,
 			},
@@ -158,6 +160,7 @@ describe("continueTranscription", () => {
 		const requested = await startClipCandidateGeneration(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				clipCandidates: fakes.clipCandidates,
 				queue: fakes.queue,
 			},

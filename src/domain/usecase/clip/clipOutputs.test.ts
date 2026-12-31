@@ -30,6 +30,7 @@ const setup = () => {
 
 const viewDeps = (fakes: ReturnType<typeof createClipFakes>) => ({
 	sourceMedia: fakes.sourceMedia,
+	tenantUserOrganizations: fakes.tenantUserOrganizations,
 	clipCandidates: fakes.clipCandidates,
 	subtitleDrafts: fakes.subtitleDrafts,
 });
@@ -60,6 +61,7 @@ describe("candidate reads and updates", () => {
 		const fakes = setup();
 		const deps = {
 			sourceMedia: fakes.sourceMedia,
+			tenantUserOrganizations: fakes.tenantUserOrganizations,
 			clipCandidates: fakes.clipCandidates,
 		};
 		const adopted = await updateClipCandidate(deps, {
@@ -103,6 +105,7 @@ describe("candidate reads and updates", () => {
 describe("subtitle drafts", () => {
 	const deps = (fakes: ReturnType<typeof createClipFakes>) => ({
 		sourceMedia: fakes.sourceMedia,
+		tenantUserOrganizations: fakes.tenantUserOrganizations,
 		clipCandidates: fakes.clipCandidates,
 		subtitleDrafts: fakes.subtitleDrafts,
 		transcriptSegments: fakes.transcriptSegments,
@@ -183,6 +186,7 @@ describe("checks against the confirmed style guide rules", () => {
 		await replaceClipSubtitles(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				clipCandidates: fakes.clipCandidates,
 				subtitleDrafts: fakes.subtitleDrafts,
 				transcriptSegments: fakes.transcriptSegments,
@@ -200,6 +204,7 @@ describe("checks against the confirmed style guide rules", () => {
 		const result = await runClipChecks(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				clipCandidates: fakes.clipCandidates,
 				subtitleDrafts: fakes.subtitleDrafts,
 				styleGuides: fakes.styleGuides,
@@ -247,6 +252,7 @@ describe("checks against the confirmed style guide rules", () => {
 		const result = await runClipChecks(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				clipCandidates: fakes.clipCandidates,
 				subtitleDrafts: fakes.subtitleDrafts,
 				styleGuides: fakes.styleGuides,
@@ -271,6 +277,7 @@ describe("checks against the confirmed style guide rules", () => {
 describe("exports", () => {
 	const exportDeps = (fakes: ReturnType<typeof createClipFakes>) => ({
 		sourceMedia: fakes.sourceMedia,
+		tenantUserOrganizations: fakes.tenantUserOrganizations,
 		clipCandidates: fakes.clipCandidates,
 		subtitleDrafts: fakes.subtitleDrafts,
 		exportJobs: fakes.exportJobs,

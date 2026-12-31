@@ -12,6 +12,10 @@ import {
 } from "./clipConstants";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
+import {
+	organizationIdsOfMedia,
+	type MediaOrganizationDependencies,
+} from "./mediaOrganizations";
 
 export type AudioFrameOwner = {
 	tenantId: string;
@@ -22,6 +26,7 @@ export type AudioFrameOwner = {
 
 type UploadDependencies = {
 	sourceMedia: SourceMediaRepository;
+	tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 	files: FileStorage;
 };
 
@@ -49,6 +54,7 @@ const loadRegisteredMedia = async (
 		permissionCode: "media",
 		operation: "register",
 		createdByTenantUserId: media.registeredByTenantUserId,
+		organizationIds: await organizationIdsOfMedia(deps, media),
 	});
 	if (!allowed) {
 		return fail({ reason: "forbidden" });

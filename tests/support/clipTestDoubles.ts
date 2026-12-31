@@ -14,6 +14,7 @@ import type {
 } from "../../src/domain/entity/permission";
 import type { SourceMedia } from "../../src/domain/entity/sourceMedia";
 import type { StyleGuide } from "../../src/domain/entity/styleGuide";
+import type { TenantUserOrganization } from "../../src/domain/entity/tenantUserOrganization";
 import type { StyleGuideRule } from "../../src/domain/entity/styleGuideRule";
 import type { TranscriptSegment } from "../../src/domain/entity/sourceMediaTranscript";
 import { fail, succeed, type DomainResult } from "../../src/domain/result";
@@ -146,6 +147,7 @@ export type ClipFakes = {
 		exportJobs: Map<string, ClipExportJob>;
 		styleGuides: Map<string, StyleGuide>;
 		rules: Map<string, StyleGuideRule[]>;
+		tenantUserOrganizations: TenantUserOrganization[];
 	};
 	sourceMedia: SourceMediaRepository;
 	audioChunks: SourceMediaAudioChunkRepository;
@@ -158,6 +160,11 @@ export type ClipFakes = {
 	exportJobs: ClipExportJobRepository;
 	mediaData: SourceMediaDataRepository;
 	styleGuides: Pick<StyleGuideRepository, "findById" | "findRules">;
+	tenantUserOrganizations: {
+		findByTenantUserIds(
+			tenantUserIds: readonly string[],
+		): Promise<readonly TenantUserOrganization[]>;
+	};
 	files: FileStorage;
 	queue: ClipJobQueue;
 };
@@ -180,6 +187,7 @@ export const createClipFakes = (): ClipFakes => {
 		exportJobs: new Map(),
 		styleGuides: new Map(),
 		rules: new Map(),
+		tenantUserOrganizations: [],
 	};
 	const sourceMedia: SourceMediaRepository = {
 		findById: (tenant, id) => {
@@ -371,8 +379,17 @@ export const createClipFakes = (): ClipFakes => {
 			return Promise.resolve();
 		},
 	};
+	const tenantUserOrganizations: ClipFakes["tenantUserOrganizations"] = {
+		findByTenantUserIds: (tenantUserIds) =>
+			Promise.resolve(
+				state.tenantUserOrganizations.filter((row) =>
+					tenantUserIds.includes(row.tenantUserId),
+				),
+			),
+	};
 	return {
 		state,
+		tenantUserOrganizations,
 		sourceMedia,
 		audioChunks,
 		frames,
