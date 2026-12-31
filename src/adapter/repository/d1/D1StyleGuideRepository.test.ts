@@ -4,7 +4,10 @@ import { D1StyleGuideRepository } from "./D1StyleGuideRepository";
 
 describe("D1StyleGuideRepository", () => {
 	it("round-trips guides, rules, and reference videos with tenant and guide scoping", async () => {
-		const { env, dispose } = await getPlatformProxy({ persist: false });
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
 		try {
 			const repository = new D1StyleGuideRepository(env.DB);
 			const guide = {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import { getPlatformProxy } from "wrangler";
 import { contentRoutes } from "./contentRoutes";
+import { R2FileStorage } from "../../external/r2/R2FileStorage";
 import type { Env } from "../../../worker/env";
 import type { PermissionActor } from "../../../domain/entity/permissionDecision";
 
@@ -21,8 +22,9 @@ app.use("/api/tenants/:tenantId/*", async (c, next) => {
 app.route("/api/tenants/:tenantId", contentRoutes);
 const actor = (
 	operations: readonly ("view" | "create" | "edit" | "register" | "delete")[],
+	tenantId = "tenant-a",
 ): PermissionActor => ({
-	tenantId: "tenant-a",
+	tenantId,
 	tenantUserId: "user-a",
 	tenantUserStatus: "active",
 	grants: [
@@ -87,7 +89,10 @@ describe("contentRoutes", () => {
 		expect(results).toEqual(paths.map(() => 401));
 	});
 	it("creates and reads a style guide and rule", async () => {
-		const { env, dispose } = await getPlatformProxy({ persist: false });
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
 		try {
 			const createResponse = await request(
 				"/api/tenants/tenant-a/style-guides",
@@ -130,7 +135,10 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("maps forbidden, cross-tenant, and missing rights to the specified responses", async () => {
-		const { env, dispose } = await getPlatformProxy({ persist: false });
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
 		try {
 			expect(
 				(
@@ -172,7 +180,10 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("registers multipart media, reads it from storage, and aborts it", async () => {
-		const { env, dispose } = await getPlatformProxy({ persist: false });
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
 		try {
 			const currentActor = actor(["view", "register", "delete"]);
 			const registered = await request(
@@ -251,6 +262,123 @@ describe("contentRoutes", () => {
 					)
 				).status,
 			).toBe(404);
+		} finally {
+			await dispose();
+		}
+	});
+	it("registers and lists a reference video with exact stored bytes", async () => {
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		try {
+			const currentActor = actor(["create", "view", "edit", "register"]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
+			const bytes = new Uint8Array([11, 22, 33, 44]);
+			const form = new FormData();
+			form.set(
+				"file",
+				new File([bytes], "reference.mp4", { type: "video/mp4" }),
+			);
+			form.set("durationSeconds", "42");
+			const response = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{ method: "POST", body: form },
+				currentActor,
+				env,
+			);
+			expect(response.status).toBe(201);
+			const video = (await response.json()) as {
+				id: string;
+				fileKey: string;
+				durationSeconds: number;
+			};
+			expect(video.durationSeconds).toBe(42);
+			expect(video.fileKey).toBe(
+				`tenants/tenant-a/reference-videos/${video.id}`,
+			);
+			const storage = new R2FileStorage(env.MEDIA);
+			expect(Array.from((await storage.get(video.fileKey)) ?? [])).toEqual(
+				Array.from(bytes),
+			);
+			const listResponse = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{},
+				actor(["view"]),
+				env,
+			);
+			expect(listResponse.status).toBe(200);
+			expect(await listResponse.json()).toEqual([video]);
+		} finally {
+			await dispose();
+		}
+	});
+	it("rejects reference video access and registration by tenant and permission", async () => {
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		try {
+			const currentActor = actor(["create", "view", "edit", "register"]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
+			const path = `/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`;
+			const form = new FormData();
+			form.set("file", new File([new Uint8Array([1, 2, 3])], "reference.mp4"));
+			form.set("durationSeconds", "12");
+			const forbidden = await request(
+				path,
+				{ method: "POST", body: form },
+				actor(["view"]),
+				env,
+			);
+			expect(forbidden.status).toBe(403);
+			const emptyList = await request(path, {}, actor(["view"]), env);
+			expect(emptyList.status).toBe(200);
+			expect(await emptyList.json()).toEqual([]);
+			const storageObjects = await env.MEDIA.list({
+				prefix: "tenants/tenant-a/reference-videos/",
+			});
+			expect(storageObjects.objects).toHaveLength(0);
+			const otherTenant = await request(
+				`/api/tenants/tenant-b/style-guides/${guide.id}/reference-videos`,
+				{},
+				currentActor,
+				env,
+			);
+			expect(otherTenant.status).toBe(404);
+			const unauthenticatedForm = new FormData();
+			unauthenticatedForm.set(
+				"file",
+				new File([new Uint8Array([4])], "reference.mp4"),
+			);
+			unauthenticatedForm.set("durationSeconds", "12");
+			const unauthenticated = await request(
+				path,
+				{ method: "POST", body: unauthenticatedForm },
+				undefined,
+				env,
+			);
+			expect(unauthenticated.status).toBe(401);
 		} finally {
 			await dispose();
 		}
