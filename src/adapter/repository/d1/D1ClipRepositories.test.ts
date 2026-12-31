@@ -289,7 +289,7 @@ describe("D1 clip repositories", () => {
 		).toBeNull();
 	});
 
-	it("removes deleted-media links without deleting a mixed export", async () => {
+	it("removes a mixed export that holds expired-media candidates from R2 and the database", async () => {
 		await local.env.DB.batch([
 			local.env.DB.prepare(
 				"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
@@ -331,26 +331,27 @@ describe("D1 clip repositories", () => {
 		]);
 
 		const data = new D1SourceMediaDataRepository(local.env.DB);
-		await data.deleteStoredRows("tenant-a", "media-a");
+		await data.deleteStoredRows("tenant-a", "media-b");
 
 		expect(
-			await local.env.DB.prepare(
-				"SELECT id, file_key FROM clip_export_jobs WHERE id IN (?,?) ORDER BY id",
-			)
-				.bind("mixed-job", "only-a-job")
-				.all(),
-		).toMatchObject({
-			results: [{ id: "mixed-job", file_key: "exports/mixed.srt" }],
-		});
+			await local.env.DB.prepare("SELECT id FROM clip_export_jobs WHERE id=?")
+				.bind("mixed-job")
+				.first(),
+		).toBeNull();
 		expect(
 			await local.env.DB.prepare(
 				"SELECT clip_candidate_id FROM clip_export_job_candidates WHERE export_job_id=? ORDER BY clip_candidate_id",
 			)
 				.bind("mixed-job")
 				.all(),
-		).toMatchObject({ results: [{ clip_candidate_id: "candidate-b" }] });
-		expect(await data.listStoredFileKeys("tenant-a", "media-a")).toContain(
-			"exports/mixed.srt",
-		);
+		).toMatchObject({ results: [] });
+		expect(await data.listStoredFileKeys("tenant-a", "media-a")).toEqual([
+			"exports/only-a.srt",
+		]);
+		expect(
+			await local.env.DB.prepare("SELECT id FROM clip_export_jobs WHERE id=?")
+				.bind("only-a-job")
+				.first(),
+		).not.toBeNull();
 	});
 });

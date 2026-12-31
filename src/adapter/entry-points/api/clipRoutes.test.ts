@@ -481,6 +481,47 @@ describe("clip API routes", () => {
 		}
 	});
 
+	it("rejects the removed body forms", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-removed-body",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example adopted",
+				"Example reason",
+				"adopted",
+			)
+			.run();
+		const responses = await Promise.all([
+			request("/api/tenants/tenant-a/exports", "full", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					format: "srt",
+					clipCandidateId: "cand-removed-body",
+				}),
+			}),
+			request("/api/tenants/tenant-a/exports", "full", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					format: "csv",
+					sourceMediaId: "media-a",
+				}),
+			}),
+		]);
+		for (const response of responses) {
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({
+				error: { code: "invalid_input" },
+			});
+		}
+	});
+
 	it("returns 403 without export permission and 404 for another tenant export", async () => {
 		await local.env.DB.prepare(
 			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
