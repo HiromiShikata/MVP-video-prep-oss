@@ -9,6 +9,7 @@ import {
 	type CsvImportResult,
 } from "./domain/csvImport";
 import { CsvImportView } from "./adapter/presentation/CsvImportView";
+import { useRoles } from "../roles/adapter/repository/useRoles";
 import {
 	checkCsvImport,
 	csvImportFailureOf,
@@ -41,6 +42,16 @@ function ImportLoaded({
 	const [csvText, setCsvText] = useState<string | null>(null);
 	const [result, setResult] = useState<CsvImportResult>({ status: "none" });
 	const [isBusy, setIsBusy] = useState(false);
+	const [roleId, setRoleId] = useState<string | null>(null);
+	const { state: roles } = useRoles(tenantId);
+	const roleOptions =
+		kind !== "users"
+			? null
+			: roles.status === "loaded"
+				? roles.data.items
+						.filter((role) => role.kind !== "superAdmin")
+						.map((role) => ({ id: role.id, name: role.name }))
+				: [];
 
 	const selectFile = (file: File) => {
 		setFileName(file.name);
@@ -61,7 +72,7 @@ function ImportLoaded({
 			return;
 		}
 		setIsBusy(true);
-		checkCsvImport(tenantId, kind, csvText).then(
+		checkCsvImport(tenantId, kind, csvText, roleId).then(
 			(response) => {
 				setIsBusy(false);
 				setResult({ status: "valid", rowCount: response.rowCount });
@@ -78,7 +89,7 @@ function ImportLoaded({
 			return;
 		}
 		setIsBusy(true);
-		registerCsvImport(tenantId, kind, csvText).then(
+		registerCsvImport(tenantId, kind, csvText, roleId).then(
 			(response) => {
 				setIsBusy(false);
 				setResult({ status: "registered", rowCount: response.rowCount });
@@ -104,7 +115,10 @@ function ImportLoaded({
 			result={result}
 			canImport
 			isBusy={isBusy}
+			roleOptions={roleOptions}
+			roleId={roleId}
 			onSelectFile={selectFile}
+			onSelectRole={setRoleId}
 			onCheck={check}
 			onRegister={register}
 		/>

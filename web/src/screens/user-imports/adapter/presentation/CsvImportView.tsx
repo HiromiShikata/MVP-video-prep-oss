@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { CheckCircle2, CircleAlert, Upload } from "lucide-react";
 import { Button } from "../../../../components/ui/Button";
 import { Card } from "../../../../components/ui/Card";
@@ -21,6 +22,8 @@ import {
 	importRowReasonText,
 } from "../../domain/csvImport";
 
+export type CsvImportRoleOption = { id: string; name: string };
+
 export type CsvImportViewProps = {
 	kind: CsvImportKind;
 	parentHref: string;
@@ -30,7 +33,11 @@ export type CsvImportViewProps = {
 	result: CsvImportResult;
 	canImport: boolean;
 	isBusy: boolean;
+	/** The roles a user import can give its users; null for an organization import. */
+	roleOptions: ReadonlyArray<CsvImportRoleOption> | null;
+	roleId: string | null;
 	onSelectFile: (file: File) => void;
+	onSelectRole: (roleId: string) => void;
 	onCheck: () => void;
 	onRegister: () => void;
 };
@@ -132,10 +139,14 @@ export function CsvImportView({
 	result,
 	canImport,
 	isBusy,
+	roleOptions,
+	roleId,
 	onSelectFile,
+	onSelectRole,
 	onCheck,
 	onRegister,
 }: CsvImportViewProps) {
+	const roleSelectId = useId();
 	const title = csvImportTitleOf(kind);
 	return (
 		<div className="flex flex-col gap-6">
@@ -157,7 +168,11 @@ export function CsvImportView({
 						<Button
 							variant="secondary"
 							onClick={onCheck}
-							disabled={fileName === null || isBusy}
+							disabled={
+								fileName === null ||
+								isBusy ||
+								(roleOptions !== null && roleId === null)
+							}
 						>
 							検証
 						</Button>
@@ -173,6 +188,29 @@ export function CsvImportView({
 				}
 			/>
 			<Card title="CSV">
+				{roleOptions === null ? null : (
+					<div className="flex flex-col gap-2">
+						<label
+							htmlFor={roleSelectId}
+							className="text-base font-bold text-foreground"
+						>
+							ロール
+						</label>
+						<select
+							id={roleSelectId}
+							className="min-h-10 rounded-md border border-border bg-background px-3 font-normal"
+							value={roleId ?? ""}
+							onChange={(event) => onSelectRole(event.target.value)}
+						>
+							<option value="">選んでください</option>
+							{roleOptions.map((option) => (
+								<option key={option.id} value={option.id}>
+									{option.name}
+								</option>
+							))}
+						</select>
+					</div>
+				)}
 				<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-8">
 					<Upload
 						aria-hidden="true"

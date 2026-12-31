@@ -6,6 +6,11 @@ export type CsvImportCountResponse = {
 	rowCount: number;
 };
 
+/** The import record the API returns after a registration. */
+export type CsvImportRegisterResponse = {
+	import: { registeredCount: number };
+};
+
 const importPath = (tenantId: string): string =>
 	`/api/tenants/${encodeURIComponent(tenantId)}/user-imports`;
 
@@ -18,11 +23,12 @@ export const checkCsvImport = (
 	tenantId: string,
 	kind: CsvImportKind,
 	csv: string,
+	roleId: string | null,
 ): Promise<CsvImportCountResponse> =>
 	browserApiClient.request<CsvImportCountResponse>({
 		method: "POST",
 		path: importPath(tenantId),
-		body: { kind, csv, dryRun: true },
+		body: { kind, csv, roleId, dryRun: true },
 	});
 
 /** The same request with `dryRun: false` registers the checked file. */
@@ -30,12 +36,15 @@ export const registerCsvImport = (
 	tenantId: string,
 	kind: CsvImportKind,
 	csv: string,
+	roleId: string | null,
 ): Promise<CsvImportCountResponse> =>
-	browserApiClient.request<CsvImportCountResponse>({
-		method: "POST",
-		path: importPath(tenantId),
-		body: { kind, csv, dryRun: false },
-	});
+	browserApiClient
+		.request<CsvImportRegisterResponse>({
+			method: "POST",
+			path: importPath(tenantId),
+			body: { kind, csv, roleId, dryRun: false },
+		})
+		.then((response) => ({ rowCount: response.import.registeredCount }));
 
 /** Turns a failed check or import into the result the screen shows. */
 export const csvImportFailureOf = (error: unknown): CsvImportResult => {

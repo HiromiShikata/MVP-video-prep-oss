@@ -16,7 +16,10 @@ const baseProps: CsvImportViewProps = {
 	result: { status: "none" },
 	canImport: true,
 	isBusy: false,
+	roleOptions: null,
+	roleId: null,
 	onSelectFile: () => {},
+	onSelectRole: () => {},
 	onCheck: () => {},
 	onRegister: () => {},
 };
@@ -66,6 +69,18 @@ describe("CsvImportView", () => {
 				'role="alert"',
 			],
 			absent: ["検証結果がありません"],
+		},
+		{
+			name: "a user import asks for the role every imported user gets, with the roles to choose from",
+			props: {
+				roleOptions: [{ id: "role-reviewer", name: "Example reviewer" }],
+				roleId: null,
+			},
+			contains: [
+				"ロール",
+				'<option value="role-reviewer">Example reviewer</option>',
+			],
+			absent: [],
 		},
 		{
 			name: "a valid check says the rows will be registered on the import action",

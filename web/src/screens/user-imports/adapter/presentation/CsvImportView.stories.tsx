@@ -14,7 +14,10 @@ const meta = {
 		result: { status: "none" },
 		canImport: true,
 		isBusy: false,
+		roleOptions: null,
+		roleId: null,
 		onSelectFile: () => {},
+		onSelectRole: () => {},
 		onCheck: () => {},
 		onRegister: () => {},
 	},
@@ -24,6 +27,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const NoFile: Story = {};
+export const ChooseRole: Story = {
+	args: {
+		roleOptions: [
+			{ id: "role-reviewer", name: "Example reviewer" },
+			{ id: "role-member", name: "Example member" },
+		],
+		fileName: "members.csv",
+		columnStatuses: csvColumnStatusesOf(
+			"users",
+			"email,name,displayLanguage,organizationName\n",
+		),
+	},
+};
 export const FileChosen: Story = {
 	args: {
 		fileName: "members.csv",
