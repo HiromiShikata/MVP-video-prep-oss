@@ -34,22 +34,28 @@ export const profileRoutes = new Hono<ApiEnvironment>()
 		}
 		return c.json({ user: userView(result.value) });
 	})
-	.put("/profile/password", sessionAuthentication, async (c) => {
-		const body = await readRequestBody(c.req.raw);
-		const currentPassword =
-			body === null ? undefined : readOptionalString(body, "currentPassword");
-		const newPassword =
-			body === null ? undefined : readOptionalString(body, "newPassword");
-		if (currentPassword === undefined || newPassword === undefined) {
-			return errorResponse(c, 400, "invalid_request");
-		}
-		const result = await buildApiUseCases(c.env.DB).profilePasswordUpdate({
-			user: c.get("user"),
-			currentPassword,
-			newPassword,
-		});
-		if (!result.ok) {
-			return failureResponse(c, result.error.reason);
-		}
-		return c.body(null, 204);
-	});
+	.on(
+		["PATCH", "PUT"],
+		"/profile/password",
+		sessionAuthentication,
+		async (c) => {
+			const body = await readRequestBody(c.req.raw);
+			const currentPassword =
+				body === null ? undefined : readOptionalString(body, "currentPassword");
+			const newPassword =
+				body === null ? undefined : readOptionalString(body, "newPassword");
+			if (currentPassword === undefined || newPassword === undefined) {
+				return errorResponse(c, 400, "invalid_request");
+			}
+			const result = await buildApiUseCases(c.env.DB).profilePasswordUpdate({
+				user: c.get("user"),
+				currentPassword,
+				newPassword,
+				currentSessionId: c.get("sessionId"),
+			});
+			if (!result.ok) {
+				return failureResponse(c, result.error.reason);
+			}
+			return c.body(null, 204);
+		},
+	);

@@ -1,5 +1,6 @@
 import type { PasswordHasher } from "./adapter-interface/external/PasswordHasher";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
+import type { SessionRepository } from "./adapter-interface/repository/SessionRepository";
 import type { User } from "../entity/user";
 import { type DomainResult, fail, succeed } from "../result";
 import {
@@ -10,12 +11,14 @@ import {
 export type ProfilePasswordUpdateUseCaseDependencies = {
 	userRepository: UserRepository;
 	passwordHasher: PasswordHasher;
+	sessionRepository: SessionRepository;
 };
 
 export type ProfilePasswordUpdateInput = {
 	user: User;
 	currentPassword: string;
 	newPassword: string;
+	currentSessionId: string | null;
 };
 
 export type ProfilePasswordUpdateError =
@@ -42,5 +45,9 @@ export const ProfilePasswordUpdateUseCase =
 		}
 		const passwordHash = await dependencies.passwordHasher.hash(policy.value);
 		await dependencies.userRepository.save({ ...user, passwordHash });
+		await dependencies.sessionRepository.deleteByUserExcept?.(
+			user.id,
+			input.currentSessionId,
+		);
 		return succeed(null);
 	};

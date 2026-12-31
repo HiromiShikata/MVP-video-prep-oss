@@ -12,4 +12,8 @@ export interface SessionRepository {
 	findByTokenHash(tokenHash: string): Promise<Session | null>;
 	save(session: Session): Promise<void>;
 	delete(sessionId: string): Promise<void>;
+	deleteByUserExcept?(
+		userId: string,
+		keepSessionId: string | null,
+	): Promise<void>;
 }

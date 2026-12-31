@@ -16,6 +16,7 @@ export const sessionAuthentication = createMiddleware<ApiEnvironment>(
 		}
 		c.set("user", result.value.user);
 		c.set("sessionToken", token);
+		c.set("sessionId", result.value.session.id);
 		await next();
 	},
 );

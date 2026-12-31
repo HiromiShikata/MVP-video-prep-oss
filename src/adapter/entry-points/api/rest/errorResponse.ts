@@ -26,6 +26,8 @@ export const failureStatus: Readonly<
 	invitation_not_found: { status: 404, code: "not_found" },
 	already_member: { status: 409, code: "already_member" },
 	used: { status: 409, code: "invitation_used" },
+	already_cancelled: { status: 409, code: "already_cancelled" },
+	invitation_target_not_found: { status: 404, code: "not_found" },
 	expired: { status: 410, code: "invitation_expired" },
 	cancelled: { status: 410, code: "invitation_cancelled" },
 	name_empty: { status: 422, code: "validation_failed" },
@@ -57,6 +59,7 @@ export const failureStatus: Readonly<
 	name_too_long: { status: 422, code: "validation_failed" },
 	invalid_role_permission: { status: 422, code: "validation_failed" },
 	organization_scope_empty: { status: 422, code: "validation_failed" },
+	role_required: { status: 422, code: "validation_failed" },
 	csv_invalid: { status: 422, code: "validation_failed" },
 };
 

@@ -54,6 +54,17 @@ export class D1InvitationRepository implements InvitationRepository {
 		return result.results.map(toInvitationRecord);
 	}
 
+	async findById(
+		tenantId: string,
+		invitationId: string,
+	): Promise<InvitationRecord | null> {
+		const row = await this.db
+			.prepare("SELECT * FROM invitations WHERE tenant_id = ? AND id = ?")
+			.bind(tenantId, invitationId)
+			.first<InvitationRow>();
+		return row === null ? null : toInvitationRecord(row);
+	}
+
 	async save(record: InvitationRecord): Promise<void> {
 		const { invitation, assignment } = record;
 		await this.db
