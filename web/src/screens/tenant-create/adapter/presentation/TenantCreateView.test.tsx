@@ -7,10 +7,11 @@ import {
 
 const baseProps: TenantCreateViewProps = {
 	stage: "input",
-	input: { name: "", ownerEmail: "" },
-	errors: { name: null, ownerEmail: null },
+	input: { name: "", ownerEmail: "", sourceMediaRetentionDays: "90" },
+	errors: { name: null, ownerEmail: null, sourceMediaRetentionDays: null },
 	onChangeName: () => {},
 	onChangeOwnerEmail: () => {},
+	onChangeSourceMediaRetentionDays: () => undefined,
 	onReview: () => {},
 	onBack: () => {},
 	onCreate: () => {},
@@ -50,7 +51,11 @@ describe("TenantCreateView", () => {
 		{
 			name: "input errors are linked to their fields",
 			props: {
-				errors: { name: "テナント名を入力してください。", ownerEmail: null },
+				errors: {
+					name: "テナント名を入力してください。",
+					ownerEmail: null,
+					sourceMediaRetentionDays: null,
+				},
 			},
 			contains: [
 				'aria-describedby="tenant-name-error"',
@@ -62,7 +67,11 @@ describe("TenantCreateView", () => {
 			name: "confirm stage shows the values and the create action",
 			props: {
 				stage: "confirm",
-				input: { name: "Example Tenant", ownerEmail: "owner@example.com" },
+				input: {
+					name: "Example Tenant",
+					ownerEmail: "owner@example.com",
+					sourceMediaRetentionDays: "90",
+				},
 			},
 			contains: [
 				"作成の確認",

@@ -56,7 +56,8 @@ describe("uploadSourceMedia", () => {
 			`PUT ${uploadPath}/2`,
 			`PUT ${uploadPath}/3`,
 			`POST ${uploadPath}/complete`,
-			`POST ${base}/m1/audio-chunks/0?startMs=0&durationMs=90000`,
+			`POST ${base}/m1/audio-chunks/0?startMs=0&durationMs=60000`,
+			`POST ${base}/m1/audio-chunks/1?startMs=60000&durationMs=30000`,
 		]);
 		expect(requests[0]?.body).toEqual({
 			name: "Example recording",

@@ -23,6 +23,7 @@ export type TenantCreateViewProps = {
 	errors: TenantCreateErrors;
 	onChangeName: (value: string) => void;
 	onChangeOwnerEmail: (value: string) => void;
+	onChangeSourceMediaRetentionDays: (value: string) => void;
 	onReview: () => void;
 	onBack: () => void;
 	onCreate: () => void;
@@ -121,6 +122,14 @@ export function TenantCreateView(props: TenantCreateViewProps) {
 							required
 							error={errors.ownerEmail}
 						/>
+						<TextField
+							id="tenant-retention-days"
+							label="素材の保持日数"
+							value={input.sourceMediaRetentionDays}
+							onChange={props.onChangeSourceMediaRetentionDays}
+							required
+							error={errors.sourceMediaRetentionDays}
+						/>
 					</div>
 				</Card>
 			) : (
@@ -135,6 +144,10 @@ export function TenantCreateView(props: TenantCreateViewProps) {
 					<dl className="grid gap-4 md:grid-cols-2">
 						{detailRow("名前", input.name)}
 						{detailRow("Owner のメールアドレス", input.ownerEmail)}
+						{detailRow(
+							"素材の保持日数",
+							`${input.sourceMediaRetentionDays} 日`,
+						)}
 					</dl>
 					{props.createErrorMessage === null ? null : (
 						<p role="alert" className="text-sm text-danger">

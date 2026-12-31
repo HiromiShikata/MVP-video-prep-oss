@@ -21,16 +21,16 @@ describe("planAudioChunks", () => {
 		},
 		{
 			name: "a video of exactly one chunk is one chunk",
-			durationSeconds: 300,
-			expected: [{ index: 0, startMs: 0, durationMs: 300000 }],
+			durationSeconds: 60,
+			expected: [{ index: 0, startMs: 0, durationMs: 60000 }],
 		},
 		{
-			name: "a longer video is split with a shorter last chunk",
-			durationSeconds: 620,
+			name: "a longer video is split into 60 second chunks with a shorter last chunk",
+			durationSeconds: 130,
 			expected: [
-				{ index: 0, startMs: 0, durationMs: 300000 },
-				{ index: 1, startMs: 300000, durationMs: 300000 },
-				{ index: 2, startMs: 600000, durationMs: 20000 },
+				{ index: 0, startMs: 0, durationMs: 60000 },
+				{ index: 1, startMs: 60000, durationMs: 60000 },
+				{ index: 2, startMs: 120000, durationMs: 10000 },
 			],
 		},
 		{

@@ -6,10 +6,11 @@ const meta = {
 	component: TenantCreateView,
 	args: {
 		stage: "input",
-		input: { name: "", ownerEmail: "" },
-		errors: { name: null, ownerEmail: null },
+		input: { name: "", ownerEmail: "", sourceMediaRetentionDays: "90" },
+		errors: { name: null, ownerEmail: null, sourceMediaRetentionDays: null },
 		onChangeName: () => {},
 		onChangeOwnerEmail: () => {},
+		onChangeSourceMediaRetentionDays: () => undefined,
 		onReview: () => {},
 		onBack: () => {},
 		onCreate: () => {},
@@ -27,17 +28,26 @@ type Story = StoryObj<typeof meta>;
 export const Input: Story = {};
 export const InputWithErrors: Story = {
 	args: {
-		input: { name: "", ownerEmail: "owner@example" },
+		input: {
+			name: "",
+			ownerEmail: "owner@example",
+			sourceMediaRetentionDays: "90",
+		},
 		errors: {
 			name: "テナント名を入力してください。",
 			ownerEmail: "メールアドレスの形式が正しくありません。",
+			sourceMediaRetentionDays: null,
 		},
 	},
 };
 export const Confirm: Story = {
 	args: {
 		stage: "confirm",
-		input: { name: "Example Tenant", ownerEmail: "owner@example.com" },
+		input: {
+			name: "Example Tenant",
+			ownerEmail: "owner@example.com",
+			sourceMediaRetentionDays: "90",
+		},
 	},
 };
 export const Created: Story = {

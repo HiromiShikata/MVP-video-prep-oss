@@ -3,6 +3,7 @@ import { ApiError } from "../../api/apiClient";
 import { navigateTo } from "../../routing/useLocation";
 import { routePaths } from "../../routing/routes";
 import {
+	DEFAULT_SOURCE_MEDIA_RETENTION_DAYS,
 	hasTenantCreateErrors,
 	formatInvitationExpiry,
 	validateTenantCreateInput,
@@ -16,7 +17,11 @@ import {
 } from "./adapter/presentation/TenantCreateView";
 import { useTenantCreate } from "./adapter/repository/useTenantCreate";
 
-const NO_ERRORS: TenantCreateErrors = { name: null, ownerEmail: null };
+const NO_ERRORS: TenantCreateErrors = {
+	name: null,
+	ownerEmail: null,
+	sourceMediaRetentionDays: null,
+};
 
 const createFailureMessage = (error: unknown): string =>
 	error instanceof ApiError && error.status === 0
@@ -29,6 +34,7 @@ export function TenantCreateScreen() {
 	const [input, setInput] = useState<TenantCreateInput>({
 		name: "",
 		ownerEmail: "",
+		sourceMediaRetentionDays: DEFAULT_SOURCE_MEDIA_RETENTION_DAYS,
 	});
 	const [errors, setErrors] = useState<TenantCreateErrors>(NO_ERRORS);
 	const [isCreating, setIsCreating] = useState(false);
@@ -55,7 +61,7 @@ export function TenantCreateScreen() {
 					tenantId: result.tenant.id,
 					tenantName: result.tenant.name,
 					ownerEmail: result.ownerInvitation.email,
-					inviteUrl: `${window.location.origin}${result.ownerInvitation.acceptPath}`,
+					inviteUrl: result.ownerInvitation.acceptUrl,
 					expiresLabel: formatInvitationExpiry(
 						result.ownerInvitation.expiresAt,
 					),
@@ -83,6 +89,9 @@ export function TenantCreateScreen() {
 			onChangeName={(name) => setInput((current) => ({ ...current, name }))}
 			onChangeOwnerEmail={(ownerEmail) =>
 				setInput((current) => ({ ...current, ownerEmail }))
+			}
+			onChangeSourceMediaRetentionDays={(sourceMediaRetentionDays) =>
+				setInput((current) => ({ ...current, sourceMediaRetentionDays }))
 			}
 			onReview={review}
 			onBack={() => setStage("input")}

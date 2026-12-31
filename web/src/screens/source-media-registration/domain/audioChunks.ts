@@ -1,5 +1,5 @@
 /** Length of one audio chunk: about five minutes of the source video. */
-export const AUDIO_CHUNK_SECONDS = 300;
+export const AUDIO_CHUNK_SECONDS = 60;
 
 export type AudioChunkPlan = {
 	index: number;
