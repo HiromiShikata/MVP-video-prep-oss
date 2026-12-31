@@ -354,4 +354,53 @@ describe("D1 clip repositories", () => {
 				.first(),
 		).not.toBeNull();
 	});
+
+	it("lists and removes a retained-primary export key when its candidate media expires", async () => {
+		await local.env.DB.batch([
+			local.env.DB.prepare(
+				"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+			).bind(
+				"candidate-a-retention",
+				"tenant-a",
+				"media-a",
+				1,
+				2,
+				"A",
+				"A",
+				"adopted",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+			).bind(
+				"retained-primary-job",
+				"tenant-a",
+				"media-b",
+				null,
+				"srt",
+				JSON.stringify({ kind: "completed" }),
+				"exports/retained-primary.srt",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_job_candidates VALUES (?,?,?)",
+			).bind("tenant-a", "retained-primary-job", "candidate-a-retention"),
+		]);
+
+		const data = new D1SourceMediaDataRepository(local.env.DB);
+		expect(await data.listStoredFileKeys("tenant-a", "media-a")).toContain(
+			"exports/retained-primary.srt",
+		);
+		await data.deleteStoredRows("tenant-a", "media-a");
+		expect(
+			await local.env.DB.prepare("SELECT id FROM clip_export_jobs WHERE id=?")
+				.bind("retained-primary-job")
+				.first(),
+		).toBeNull();
+		expect(
+			await local.env.DB.prepare(
+				"SELECT export_job_id FROM clip_export_job_candidates WHERE export_job_id=?",
+			)
+				.bind("retained-primary-job")
+				.first(),
+		).toBeNull();
+	});
 });
