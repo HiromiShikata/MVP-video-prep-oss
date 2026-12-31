@@ -52,16 +52,19 @@ describe("buildSubtitleSrt", () => {
 });
 
 describe("neutralizeSpreadsheetFormula", () => {
-	it("prefixes values that a spreadsheet would run as a formula", () => {
+	it("prefixes a value that starts with one of the six formula characters and leaves the others", () => {
 		const cases = [
 			{ value: '=HYPERLINK("x")', expected: '\'=HYPERLINK("x")' },
 			{ value: "+1", expected: "'+1" },
-			{ value: "-1", expected: "'-1" },
+			{ value: "-Intro", expected: "'-Intro" },
 			{ value: "@SUM(A1)", expected: "'@SUM(A1)" },
-			{ value: " =1+1", expected: "' =1+1" },
 			{ value: "\t=1", expected: "'\t=1" },
+			{ value: "\rabc", expected: "'\rabc" },
+			{ value: " =1+1", expected: " =1+1" },
+			{ value: "\nabc", expected: "\nabc" },
 			{ value: "plain text", expected: "plain text" },
 			{ value: "a=b", expected: "a=b" },
+			{ value: "", expected: "" },
 		];
 		expect(cases.map((c) => neutralizeSpreadsheetFormula(c.value))).toEqual(
 			cases.map((c) => c.expected),
