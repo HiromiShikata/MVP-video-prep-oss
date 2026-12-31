@@ -37,10 +37,11 @@ export type ExportClipFileDependencies = {
 	tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 };
 
-export type ExportClipFileInput =
-	| { format: "srt" | "csv"; clipCandidateIds: readonly string[] }
-	| { format: "srt"; clipCandidateId: string }
-	| { format: "csv"; sourceMediaId: string };
+export type ExportClipFileInput = {
+	format: "srt" | "csv";
+	clipCandidateIds?: readonly string[];
+	[key: string]: unknown;
+};
 
 export type ExportedFile = {
 	fileName: string;
@@ -219,6 +220,43 @@ const jobCandidates = async (
 	return result;
 };
 
+const candidateIdsForExportRequest = async (
+	deps: ExportClipFileDependencies,
+	input: ExportContext,
+	request: ExportClipFileInput,
+): Promise<DomainResult<readonly string[], ClipUseCaseError>> => {
+	const legacy = request as ExportClipFileInput & {
+		clipCandidateId?: string;
+		sourceMediaId?: string;
+	};
+	if (legacy.clipCandidateId) return succeed([legacy.clipCandidateId]);
+	if (!legacy.sourceMediaId) return succeed(request.clipCandidateIds ?? []);
+	const media = await deps.sourceMedia.findById(
+		input.tenantId,
+		legacy.sourceMediaId,
+	);
+	if (!media) return fail({ reason: "not_found" });
+	if (
+		!mediaAllowed(
+			input,
+			media,
+			"execute",
+			await organizationIdsOfMedia(deps, media),
+		)
+	)
+		return fail({ reason: "forbidden" });
+	return succeed(
+		(
+			await deps.clipCandidates.findBySourceMedia(
+				input.tenantId,
+				legacy.sourceMediaId,
+			)
+		)
+			.filter((candidate) => candidate.status === "adopted")
+			.map((candidate) => candidate.id),
+	);
+};
+
 export const requestExport = async (
 	deps: ExportClipFileDependencies,
 	input: ExportContext & {
@@ -227,35 +265,13 @@ export const requestExport = async (
 		createdAt?: string;
 	},
 ): Promise<DomainResult<ClipExportJob, ClipUseCaseError>> => {
-	if ("sourceMediaId" in input.request) {
-		const media = await deps.sourceMedia.findById(
-			input.tenantId,
-			input.request.sourceMediaId,
-		);
-		if (!media) return fail({ reason: "not_found" });
-		if (
-			!mediaAllowed(
-				input,
-				media,
-				"execute",
-				await organizationIdsOfMedia(deps, media),
-			)
-		)
-			return fail({ reason: "forbidden" });
-	}
-	const ids =
-		"clipCandidateIds" in input.request
-			? input.request.clipCandidateIds
-			: "clipCandidateId" in input.request
-				? [input.request.clipCandidateId]
-				: (
-						await deps.clipCandidates.findBySourceMedia(
-							input.tenantId,
-							input.request.sourceMediaId,
-						)
-					)
-						.filter((candidate) => candidate.status === "adopted")
-						.map((candidate) => candidate.id);
+	const idsResult = await candidateIdsForExportRequest(
+		deps,
+		input,
+		input.request,
+	);
+	if (!idsResult.ok) return idsResult;
+	const ids = idsResult.value;
 	const resolved = await candidatesFor(deps, input.tenantId, ids, input.actor);
 	if (!resolved.ok) return resolved;
 	const firstMedia = resolved.value.media[0];
@@ -270,8 +286,7 @@ export const requestExport = async (
 		status: { kind: "processing" },
 		fileKey: null,
 	};
-	const createdAt =
-		input.createdAt ?? deps.clock?.now() ?? "1970-01-01T00:00:00.000Z";
+	const createdAt = input.createdAt ?? deps.clock?.now();
 	const content = await contentFor(deps, job, resolved.value.candidates);
 	if (!content.ok) return content;
 	await deps.exportJobs.save(job, createdAt);
