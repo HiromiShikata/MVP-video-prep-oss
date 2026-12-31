@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { listStyleGuides } from "./listStyleGuides";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 const actor: PermissionActor = {
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
@@ -28,7 +29,11 @@ const repository = {
 	findRules: async () => [],
 	save: async () => undefined,
 	saveRule: async () => undefined,
-};
+	findRule: async () => null,
+	saveReferenceVideo: async () => undefined,
+	findReferenceVideos: async () => [],
+	findReferenceVideo: async () => null,
+} satisfies StyleGuideRepository;
 describe("listStyleGuides", () => {
 	it("lists guides for the tenant", async () => {
 		const result = await listStyleGuides(

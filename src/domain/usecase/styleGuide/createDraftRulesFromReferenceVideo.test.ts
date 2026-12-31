@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDraftRulesFromReferenceVideo } from "./createDraftRulesFromReferenceVideo";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { ExternalServiceError } from "../adapter-interface/external/ExternalServiceError";
 const actor: PermissionActor = {
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
@@ -91,7 +92,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 				transcription: {
 					transcribe: async () => ({
 						ok: false,
-						error: { kind: "service_failed" },
+						error: { reason: "service_failed" } satisfies ExternalServiceError,
 					}),
 				},
 				imageReader: {

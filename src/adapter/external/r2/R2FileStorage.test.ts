@@ -1,15 +1,30 @@
 import { describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { R2FileStorage } from "./R2FileStorage";
+import type { Env } from "../../../worker/env";
 
 vi.setConfig({ testTimeout: 120_000 });
 
+const isD1Database = (value: unknown): value is D1Database =>
+	typeof value === "object" && value !== null;
+const isR2Bucket = (value: unknown): value is R2Bucket =>
+	typeof value === "object" && value !== null;
+const isAi = (value: unknown): value is Ai =>
+	typeof value === "object" && value !== null;
+const toEnv = (env: Record<string, unknown>): Env => {
+	if (!isD1Database(env.DB)) throw new Error("Missing DB binding");
+	if (!isR2Bucket(env.MEDIA)) throw new Error("Missing MEDIA binding");
+	if (!isAi(env.AI)) throw new Error("Missing AI binding");
+	return { DB: env.DB, MEDIA: env.MEDIA, AI: env.AI };
+};
+
 describe("R2FileStorage", () => {
 	it("uploads three multipart parts and reads the exact bytes", async () => {
-		const { env, dispose } = await getPlatformProxy({
+		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
 			remoteBindings: false,
 		});
+		const env = toEnv(rawEnv);
 		try {
 			const storage = new R2FileStorage(env.MEDIA);
 			const key = "tenants/tenant-a/source-media/media-a";
@@ -36,10 +51,11 @@ describe("R2FileStorage", () => {
 		}
 	});
 	it("aborts a multipart upload without leaving an object", async () => {
-		const { env, dispose } = await getPlatformProxy({
+		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
 			remoteBindings: false,
 		});
+		const env = toEnv(rawEnv);
 		try {
 			const storage = new R2FileStorage(env.MEDIA);
 			const key = "tenants/tenant-a/source-media/media-a";
