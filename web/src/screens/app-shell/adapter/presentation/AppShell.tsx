@@ -103,14 +103,14 @@ export function AppShell({
 						<span className="sr-only">テナントを切り替える</span>
 					</a>
 				)}
-				<details className="relative">
-					<summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-base text-foreground hover:bg-muted">
-						<UserRound aria-hidden="true" size={18} />
-						<span className="max-w-40 truncate">{userName}</span>
+				<details className="relative min-w-0 shrink">
+					<summary className="flex min-h-10 min-w-0 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-base text-foreground hover:bg-muted">
+						<UserRound aria-hidden="true" size={18} className="shrink-0" />
+						<span className="min-w-0 truncate sm:max-w-40">{userName}</span>
 						{isSuperAdmin ? (
-							<span className="flex items-center gap-1 text-sm font-bold text-primary">
+							<span className="flex shrink-0 items-center gap-1 text-sm font-bold text-primary">
 								<ShieldCheck aria-hidden="true" size={14} />
-								SuperAdmin
+								<span className="sr-only sm:not-sr-only">SuperAdmin</span>
 							</span>
 						) : null}
 					</summary>
@@ -150,7 +150,8 @@ export function AppShell({
 						</a>
 					))}
 				</nav>
-				<main className="min-w-0 flex-1 p-6">{children}</main>
+				{/* On a phone the page action bar is fixed to the bottom; the space keeps the last content above it. */}
+				<main className="min-w-0 flex-1 p-6 pb-24 md:pb-6">{children}</main>
 			</div>
 		</div>
 	);
