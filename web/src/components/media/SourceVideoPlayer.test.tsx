@@ -37,6 +37,18 @@ describe("SourceVideoPlayer markup", () => {
 			contains: ['kind="captions"', "data:text/vtt"],
 			absent: ['role="alert"'],
 		},
+		{
+			name: "a bottom subtitle sits above the player's control bar",
+			props: {
+				src: "/video",
+				label: "動画",
+				playback: null,
+				cues: [{ startSeconds: 0, endSeconds: 2, text: "Line" }],
+				subtitlePosition: "bottom",
+			},
+			contains: ["bottom-14", "drop-shadow", ">Line<"],
+			absent: ["bottom-3"],
+		},
 	])("$name", ({ props, contains, absent }) => {
 		const html = renderToStaticMarkup(<SourceVideoPlayer {...props} />);
 		for (const text of contains) {
