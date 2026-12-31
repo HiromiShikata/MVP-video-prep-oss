@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClipExportJob } from "../../entity/clipExportJob";
-import { requestExport, runExport } from "./exportClipFile";
+import { getExport, requestExport, runExport } from "./exportClipFile";
 
 const actor = {
 	isSuperAdmin: false,
@@ -41,9 +41,22 @@ const candidate = {
 	status: "adopted" as const,
 };
 
-const dependencies = (shouldFail = false) => {
+const dependencies = (
+	shouldFail = false,
+	options: {
+		candidates?: (typeof candidate)[];
+		subtitleLines?: Record<
+			string,
+			{ startMs: number; endMs: number; text: string }[]
+		>;
+	} = {},
+) => {
 	const jobs = new Map<string, ClipExportJob>();
 	const files = new Map<string, Uint8Array>();
+	const candidates = options.candidates ?? [candidate];
+	const subtitleLines = options.subtitleLines ?? {
+		[candidate.id]: [{ startMs: 0, endMs: 1000, text: "Example line" }],
+	};
 	return {
 		deps: {
 			sourceMedia: {
@@ -57,28 +70,28 @@ const dependencies = (shouldFail = false) => {
 				deleteUploadSession: async () => undefined,
 			},
 			clipCandidates: {
-				findById: async () => candidate,
-				findBySourceMedia: async () => [candidate],
+				findById: async (_tenantId: string, id: string) =>
+					candidates.find((item) => item.id === id) ?? null,
+				findBySourceMedia: async () => candidates,
 				insertIfAbsent: async () => true,
 				save: async () => undefined,
 			},
 			subtitleDrafts: {
-				findByClipCandidate: async () => ({
+				findByClipCandidate: async (
+					_tenantId: string,
+					clipCandidateId: string,
+				) => ({
 					tenantId: "tenant-a",
 					draft: {
 						id: "draft-a",
 						clipCandidateId: candidate.id,
 						status: "draft",
 					},
-					lines: [
-						{
-							id: "line-a",
-							subtitleDraftId: "draft-a",
-							startMs: 0,
-							endMs: 1000,
-							text: "Example line",
-						},
-					],
+					lines: (subtitleLines[clipCandidateId] ?? []).map((line, index) => ({
+						...line,
+						id: `line-${index}`,
+						subtitleDraftId: `draft-${clipCandidateId}`,
+					})),
 				}),
 				save: async () => undefined,
 			},
@@ -121,6 +134,68 @@ describe("export clip file use cases", () => {
 				)) as Uint8Array,
 			),
 		).toContain("Example line");
+	});
+
+	it.each([
+		{
+			name: "preserves the relative timestamp of a single candidate",
+			candidates: [{ ...candidate, startSeconds: 10, endSeconds: 20 }],
+			lines: {
+				[candidate.id]: [{ startMs: 2000, endMs: 3000, text: "Relative" }],
+			},
+			expectedCue: "00:00:02,000 --> 00:00:03,000",
+		},
+		{
+			name: "offsets the next candidate by the previous candidate length",
+			candidates: [
+				candidate,
+				{ ...candidate, id: "candidate-b", startSeconds: 30, endSeconds: 60 },
+			],
+			lines: {
+				[candidate.id]: [{ startMs: 0, endMs: 1000, text: "First" }],
+				"candidate-b": [{ startMs: 2000, endMs: 3000, text: "Second" }],
+			},
+			expectedCue: "00:00:32,000 --> 00:00:33,000",
+		},
+	])("$name", async ({ candidates, lines, expectedCue }) => {
+		const { deps } = dependencies(false, { candidates, subtitleLines: lines });
+		const result = await requestExport(deps, {
+			actor,
+			tenantId: "tenant-a",
+			exportJobId: "job-timing",
+			request: {
+				format: "srt",
+				clipCandidateIds: candidates.map((item) => item.id),
+			},
+		});
+		expect(result.ok).toBe(true);
+		expect(
+			new TextDecoder().decode(
+				(await deps.files.get(
+					"tenants/tenant-a/exports/job-timing.srt",
+				)) as Uint8Array,
+			),
+		).toContain(expectedCue);
+	});
+
+	it("forbids an export-view request by user-c when the export exists in its tenant", async () => {
+		const { deps, jobs } = dependencies();
+		jobs.set("existing-export", {
+			id: "existing-export",
+			tenantId: "tenant-a",
+			sourceMediaId: media.id,
+			clipCandidateId: candidate.id,
+			clipCandidateIds: [candidate.id],
+			format: "srt",
+			status: { kind: "completed" },
+			fileKey: "tenants/tenant-a/exports/existing-export.srt",
+		});
+		const result = await getExport(deps, {
+			actor: { ...actor, tenantUserId: "user-c", grants: [] },
+			tenantId: "tenant-a",
+			exportJobId: "existing-export",
+		});
+		expect(result).toEqual({ ok: false, error: { reason: "forbidden" } });
 	});
 
 	it("records a failed write with a reason and retries the failed job", async () => {

@@ -288,4 +288,69 @@ describe("D1 clip repositories", () => {
 				.first(),
 		).toBeNull();
 	});
+
+	it("removes deleted-media links without deleting a mixed export", async () => {
+		await local.env.DB.batch([
+			local.env.DB.prepare(
+				"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+			).bind("candidate-a", "tenant-a", "media-a", 1, 2, "A", "A", "adopted"),
+			local.env.DB.prepare(
+				"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+			).bind("candidate-b", "tenant-a", "media-b", 3, 4, "B", "B", "adopted"),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+			).bind(
+				"mixed-job",
+				"tenant-a",
+				"media-a",
+				null,
+				"srt",
+				JSON.stringify({ kind: "completed" }),
+				"exports/mixed.srt",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+			).bind(
+				"only-a-job",
+				"tenant-a",
+				"media-a",
+				null,
+				"srt",
+				JSON.stringify({ kind: "completed" }),
+				"exports/only-a.srt",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_job_candidates VALUES (?,?,?)",
+			).bind("tenant-a", "mixed-job", "candidate-a"),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_job_candidates VALUES (?,?,?)",
+			).bind("tenant-a", "mixed-job", "candidate-b"),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_job_candidates VALUES (?,?,?)",
+			).bind("tenant-a", "only-a-job", "candidate-a"),
+		]);
+
+		const data = new D1SourceMediaDataRepository(local.env.DB);
+		await data.deleteStoredRows("tenant-a", "media-a");
+
+		expect(
+			await local.env.DB.prepare(
+				"SELECT id, file_key FROM clip_export_jobs WHERE id IN (?,?) ORDER BY id",
+			)
+				.bind("mixed-job", "only-a-job")
+				.all(),
+		).toMatchObject({
+			results: [{ id: "mixed-job", file_key: "exports/mixed.srt" }],
+		});
+		expect(
+			await local.env.DB.prepare(
+				"SELECT clip_candidate_id FROM clip_export_job_candidates WHERE export_job_id=? ORDER BY clip_candidate_id",
+			)
+				.bind("mixed-job")
+				.all(),
+		).toMatchObject({ results: [{ clip_candidate_id: "candidate-b" }] });
+		expect(await data.listStoredFileKeys("tenant-a", "media-a")).toContain(
+			"exports/mixed.srt",
+		);
+	});
 });
