@@ -52,7 +52,7 @@ const dependencies = (
 	options: {
 		candidates?: (typeof candidate)[];
 		medias?: (typeof media)[];
-		createdAt?: string;
+		createdAt?: string | Record<string, string>;
 		subtitleLines?: Record<
 			string,
 			{ startMs: number; endMs: number; text: string }[]
@@ -109,8 +109,10 @@ const dependencies = (
 				save: async (job: ClipExportJob) => jobs.set(job.id, job),
 				findById: async (_tenantId: string, id: string) => jobs.get(id) ?? null,
 				findAll: async () => [...jobs.values()],
-				findCreatedAt: async () =>
-					options.createdAt ?? "2026-01-01T00:00:00.000Z",
+				findCreatedAt: async (_tenantId: string, id: string) =>
+					typeof options.createdAt === "string"
+						? options.createdAt
+						: (options.createdAt?.[id] ?? "2026-01-01T00:00:00.000Z"),
 			},
 			files: {
 				put: async (key: string, bytes: Uint8Array) => {
@@ -146,7 +148,7 @@ describe("export clip file use cases", () => {
 			actor,
 			tenantId: "tenant-a",
 			exportJobId: "job-a",
-			request: { format: "srt", clipCandidateId: "candidate-a" },
+			request: { format: "srt", clipCandidateIds: ["candidate-a"] },
 		});
 		expect(result.ok && result.value.status).toEqual({ kind: "completed" });
 		expect(
@@ -305,6 +307,7 @@ describe("export clip file use cases", () => {
 			format: "csv",
 			status: { kind: "completed" },
 			fileKey: "tenants/tenant-a/exports/mixed-export.csv",
+			fileName: "mixed.csv",
 		};
 		jobs.set(job.id, job);
 		files.set(job.fileKey as string, new TextEncoder().encode("export"));
@@ -350,7 +353,7 @@ describe("export clip file use cases", () => {
 			actor,
 			tenantId: "tenant-a",
 			exportJobId: "job-retry",
-			request: { format: "srt", clipCandidateId: "candidate-a" },
+			request: { format: "srt", clipCandidateIds: ["candidate-a"] },
 		});
 		expect(first.ok && first.value.status.kind).toBe("failed");
 		if (!first.ok) {
@@ -367,5 +370,83 @@ describe("export clip file use cases", () => {
 			exportJobId: "job-retry",
 		});
 		expect(result.ok && result.value.status).toEqual({ kind: "completed" });
+	});
+
+	it("pins the requested-order filename through title changes and downloads", async () => {
+		const { deps, jobs } = dependencies(false, {
+			candidates: [
+				candidate,
+				{ ...candidate, id: "candidate-b", title: "Second" },
+			],
+			subtitleLines: {
+				[candidate.id]: [{ startMs: 0, endMs: 1000, text: "First" }],
+				"candidate-b": [{ startMs: 0, endMs: 1000, text: "Second" }],
+			},
+		});
+		const requested = await requestExport(deps, {
+			actor,
+			tenantId: "tenant-a",
+			exportJobId: "job-file-name",
+			request: {
+				format: "srt",
+				clipCandidateIds: ["candidate-a", "candidate-b"],
+			},
+		});
+		if (!requested.ok) throw new Error(JSON.stringify(requested));
+		expect(requested.ok && requested.value.fileName).toBe(
+			"Example title ほか 1 件.srt",
+		);
+		candidate.title = "Changed after request";
+		const downloaded = await downloadExport(deps, {
+			actor,
+			tenantId: "tenant-a",
+			exportJobId: "job-file-name",
+		});
+		expect(downloaded.ok && downloaded.value.fileName).toBe(
+			"Example title ほか 1 件.srt",
+		);
+		const listed = await listExports(deps, { actor, tenantId: "tenant-a" });
+		expect(listed.ok && listed.value[0]?.fileName).toBe(
+			"Example title ほか 1 件.srt",
+		);
+		expect(jobs.get("job-file-name")?.fileName).toBe(
+			"Example title ほか 1 件.srt",
+		);
+	});
+
+	it("lists visible export history newest first", async () => {
+		const older: ClipExportJob = {
+			id: "older",
+			tenantId: "tenant-a",
+			sourceMediaId: media.id,
+			clipCandidateId: candidate.id,
+			clipCandidateIds: [candidate.id],
+			format: "srt",
+			status: { kind: "completed" },
+			fileKey: "older.srt",
+			fileName: "older.srt",
+		};
+		const newer: ClipExportJob = {
+			...older,
+			id: "newer",
+			fileName: "newer.srt",
+		};
+		const history = dependencies(false, {
+			candidates: [candidate],
+			createdAt: {
+				newer: "2026-02-01T00:00:00.000Z",
+				older: "2026-01-01T00:00:00.000Z",
+			},
+		});
+		history.jobs.set(older.id, older);
+		history.jobs.set(newer.id, newer);
+		const listed = await listExports(history.deps, {
+			actor,
+			tenantId: "tenant-a",
+		});
+		expect(listed.ok && listed.value.map((job) => job.id)).toEqual([
+			"newer",
+			"older",
+		]);
 	});
 });
