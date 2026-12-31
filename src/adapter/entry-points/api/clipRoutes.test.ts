@@ -482,13 +482,31 @@ describe("clip API routes", () => {
 	});
 
 	it("returns 403 without export permission and 404 for another tenant export", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"job-a",
+				"tenant-a",
+				"media-a",
+				null,
+				"csv",
+				JSON.stringify({ kind: "completed" }),
+				null,
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-a", "2026-01-01T00:00:00.000Z")
+			.run();
 		const forbidden = await request(
-			"/api/tenants/tenant-a/exports/example",
+			"/api/tenants/tenant-a/exports/job-a",
 			"viewOnly",
 		);
 		expect(forbidden.status).toBe(403);
 		const crossTenant = await request(
-			"/api/tenants/tenant-b/exports/example",
+			"/api/tenants/tenant-b/exports/job-a",
 			"otherTenant",
 		);
 		expect(crossTenant.status).toBe(404);
@@ -609,6 +627,11 @@ describe("clip API routes", () => {
 				JSON.stringify({ kind: "failed", reason: "stored failed" }),
 				null,
 			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-f", "2026-01-01T00:00:00.000Z")
 			.run();
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
 		expect(await listed.json()).toEqual({
