@@ -15,6 +15,35 @@ const toOrganization = (row: OrganizationRow): Organization => ({
 	status: row.status,
 });
 
+type MemberCountQuery = {
+	parentTable: "organizations" | "roles";
+	assignmentTable: "tenant_user_organizations" | "tenant_user_roles";
+	parentIdColumn: "organization_id" | "role_id";
+};
+
+export const findActiveMemberCountsByTenant = async (
+	db: D1Database,
+	tenantId: string,
+	query: MemberCountQuery,
+): Promise<ReadonlyMap<string, number>> => {
+	const result = await db
+		.prepare(
+			`SELECT ${query.parentTable}.id, COUNT(DISTINCT tenant_users.id) AS member_count
+			 FROM ${query.parentTable}
+			 LEFT JOIN ${query.assignmentTable}
+			   ON ${query.assignmentTable}.${query.parentIdColumn} = ${query.parentTable}.id
+			 LEFT JOIN tenant_users
+			   ON tenant_users.id = ${query.assignmentTable}.tenant_user_id
+			  AND tenant_users.tenant_id = ${query.parentTable}.tenant_id
+			  AND tenant_users.status = 'active'
+			 WHERE ${query.parentTable}.tenant_id = ?
+			 GROUP BY ${query.parentTable}.id`,
+		)
+		.bind(tenantId)
+		.all<{ id: string; member_count: number }>();
+	return new Map(result.results.map((row) => [row.id, row.member_count]));
+};
+
 export class D1OrganizationRepository implements OrganizationRepository {
 	constructor(private readonly db: D1Database) {}
 
@@ -42,22 +71,11 @@ export class D1OrganizationRepository implements OrganizationRepository {
 	async findActiveMemberCountsByTenant(
 		tenantId: string,
 	): Promise<ReadonlyMap<string, number>> {
-		const result = await this.db
-			.prepare(
-				`SELECT organizations.id, COUNT(DISTINCT tenant_users.id) AS member_count
-				 FROM organizations
-				 LEFT JOIN tenant_user_organizations
-				   ON tenant_user_organizations.organization_id = organizations.id
-				 LEFT JOIN tenant_users
-				   ON tenant_users.id = tenant_user_organizations.tenant_user_id
-				  AND tenant_users.tenant_id = organizations.tenant_id
-				  AND tenant_users.status = 'active'
-				 WHERE organizations.tenant_id = ?
-				 GROUP BY organizations.id`,
-			)
-			.bind(tenantId)
-			.all<{ id: string; member_count: number }>();
-		return new Map(result.results.map((row) => [row.id, row.member_count]));
+		return findActiveMemberCountsByTenant(this.db, tenantId, {
+			parentTable: "organizations",
+			assignmentTable: "tenant_user_organizations",
+			parentIdColumn: "organization_id",
+		});
 	}
 
 	async save(organization: Organization): Promise<void> {
