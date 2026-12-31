@@ -1,0 +1,166 @@
+import type { ResourceState } from "../../../../api/resourceState";
+import { Button } from "../../../../components/ui/Button";
+import {
+	DataTable,
+	type DataTableColumn,
+} from "../../../../components/ui/DataTable";
+import { Dialog } from "../../../../components/ui/Dialog";
+import { PageHeader } from "../../../../components/ui/PageHeader";
+import {
+	EmptyState,
+	ErrorState,
+	LoadingState,
+} from "../../../../components/ui/StateViews";
+import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import { listCellText } from "../../../../format/listCell";
+import {
+	canSuspendTenantUser,
+	membershipStatusBadge,
+	type TenantUserListItem,
+} from "../../domain/tenantUserListItem";
+
+export type TenantUserListViewProps = {
+	state: ResourceState<ReadonlyArray<TenantUserListItem>>;
+	canImport: boolean;
+	canInvite: boolean;
+	canSuspend: boolean;
+	suspendTarget: TenantUserListItem | null;
+	isSuspending: boolean;
+	actionErrorMessage: string | null;
+	onRetry: () => void;
+	onImport: () => void;
+	onInvite: () => void;
+	onRequestSuspend: (user: TenantUserListItem) => void;
+	onCancelSuspend: () => void;
+	onConfirmSuspend: () => void;
+};
+
+export function TenantUserListView({
+	state,
+	canImport,
+	canInvite,
+	canSuspend,
+	suspendTarget,
+	isSuspending,
+	actionErrorMessage,
+	onRetry,
+	onImport,
+	onInvite,
+	onRequestSuspend,
+	onCancelSuspend,
+	onConfirmSuspend,
+}: TenantUserListViewProps) {
+	const actions =
+		canImport || canInvite ? (
+			<div className="flex flex-wrap gap-2">
+				{canImport ? (
+					<Button variant="secondary" onClick={onImport}>
+						CSV をインポート
+					</Button>
+				) : null}
+				{canInvite ? <Button onClick={onInvite}>招待を作成</Button> : null}
+			</div>
+		) : undefined;
+	const header = (
+		<PageHeader
+			breadcrumbs={[{ label: "ユーザーと組織" }]}
+			title="ユーザーと組織"
+			action={actions}
+		/>
+	);
+	if (state.status === "loading") {
+		return (
+			<div className="flex flex-col gap-6">
+				{header}
+				<LoadingState />
+			</div>
+		);
+	}
+	if (state.status === "failed") {
+		return (
+			<div className="flex flex-col gap-6">
+				{header}
+				<ErrorState message={state.message} onRetry={onRetry} />
+			</div>
+		);
+	}
+	const columns: ReadonlyArray<DataTableColumn<TenantUserListItem>> = [
+		{ key: "name", header: "名前", render: (user) => user.name },
+		{ key: "email", header: "メールアドレス", render: (user) => user.email },
+		{
+			key: "organizations",
+			header: "組織",
+			render: (user) => listCellText(user.organizationNames),
+		},
+		{
+			key: "roles",
+			header: "ロール",
+			render: (user) => listCellText(user.roleNames),
+		},
+		{
+			key: "status",
+			header: "状態",
+			render: (user) => {
+				const badge = membershipStatusBadge(user.status);
+				return <StatusBadge tone={badge.tone} label={badge.label} />;
+			},
+		},
+		{
+			key: "action",
+			header: "操作",
+			align: "end",
+			render: (user) =>
+				canSuspend && canSuspendTenantUser(user) ? (
+					<Button variant="secondary" onClick={() => onRequestSuspend(user)}>
+						停止
+					</Button>
+				) : null,
+		},
+	];
+	return (
+		<div className="flex flex-col gap-6">
+			{header}
+			{actionErrorMessage === null ? null : (
+				<p role="alert" className="text-sm text-danger">
+					{actionErrorMessage}
+				</p>
+			)}
+			<DataTable
+				caption="ユーザーと組織の一覧"
+				columns={columns}
+				rows={state.data}
+				getRowKey={(user) => user.id}
+				emptyState={
+					<EmptyState
+						title="ユーザーはまだいません"
+						description="CSV を取り込むか、招待を作成して追加します。"
+					/>
+				}
+			/>
+			<Dialog
+				isOpen={suspendTarget !== null}
+				title="ユーザーを停止しますか"
+				onClose={onCancelSuspend}
+				footer={
+					<>
+						<Button variant="secondary" onClick={onCancelSuspend}>
+							戻る
+						</Button>
+						<Button
+							className="bg-danger text-background"
+							onClick={onConfirmSuspend}
+							disabled={isSuspending}
+						>
+							{isSuspending ? "停止中" : "停止する"}
+						</Button>
+					</>
+				}
+			>
+				<p className="text-base text-foreground">
+					{suspendTarget?.name}（{suspendTarget?.email}）は、停止すると画面と
+					API を使えなくなります。
+				</p>
+			</Dialog>
+		</div>
+	);
+}

@@ -1,0 +1,62 @@
+import { ApiError } from "../../../../api/apiClient";
+import { browserApiClient } from "../../../../api/browserApiClient";
+import type { CsvImportKind, CsvImportResult } from "../../domain/csvImport";
+
+export type CsvImportCountResponse = {
+	rowCount: number;
+};
+
+const importPath = (tenantId: string): string =>
+	`/api/tenants/${encodeURIComponent(tenantId)}/user-imports`;
+
+/**
+ * `POST /api/tenants/{tenantId}/user-imports` with `dryRun: true` checks the
+ * file and registers nothing. A file with a faulty row is answered with 400 and
+ * the rows, and nothing is registered.
+ */
+export const checkCsvImport = (
+	tenantId: string,
+	kind: CsvImportKind,
+	csv: string,
+): Promise<CsvImportCountResponse> =>
+	browserApiClient.request<CsvImportCountResponse>({
+		method: "POST",
+		path: importPath(tenantId),
+		body: { kind, csv, dryRun: true },
+	});
+
+/** The same request with `dryRun: false` registers the checked file. */
+export const registerCsvImport = (
+	tenantId: string,
+	kind: CsvImportKind,
+	csv: string,
+): Promise<CsvImportCountResponse> =>
+	browserApiClient.request<CsvImportCountResponse>({
+		method: "POST",
+		path: importPath(tenantId),
+		body: { kind, csv, dryRun: false },
+	});
+
+/** Turns a failed check or import into the result the screen shows. */
+export const csvImportFailureOf = (error: unknown): CsvImportResult => {
+	if (error instanceof ApiError && error.rows.length > 0) {
+		return {
+			status: "invalid",
+			rows: error.rows.map((row) => ({
+				rowNumber: row.rowNumber,
+				reason: row.reason,
+			})),
+		};
+	}
+	if (error instanceof ApiError && error.status === 0) {
+		return {
+			status: "failed",
+			message: "通信できませんでした。時間をおいて再度お試しください。",
+		};
+	}
+	return {
+		status: "failed",
+		message:
+			"CSV を確認できませんでした。ファイルの内容を確かめて、再度お試しください。",
+	};
+};
