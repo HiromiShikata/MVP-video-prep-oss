@@ -198,6 +198,9 @@ function UsersLoaded({ tenantId, session }: UsersScreenProps) {
 			onImport={() =>
 				navigateTo(routePaths.tenantSection(tenantId, "users/imports/new"))
 			}
+			onOpenOrganizations={() =>
+				navigateTo(routePaths.tenantSection(tenantId, "organizations"))
+			}
 			onInvite={() =>
 				navigateTo(routePaths.tenantSection(tenantId, "invitations"))
 			}

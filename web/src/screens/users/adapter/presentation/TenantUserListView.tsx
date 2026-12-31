@@ -56,6 +56,7 @@ export type TenantUserListViewProps = {
 	onToggleChangeOrganization?: (organizationId: string) => void;
 	onToggleChangeRole?: (roleId: string) => void;
 	onSaveChange?: () => void;
+	onOpenOrganizations?: () => void;
 };
 
 const changeCheckboxes = (
@@ -106,18 +107,21 @@ export function TenantUserListView({
 	onToggleChangeOrganization = () => {},
 	onToggleChangeRole = () => {},
 	onSaveChange = () => {},
+	onOpenOrganizations = () => {},
 }: TenantUserListViewProps) {
-	const actions =
-		canImport || canInvite ? (
-			<div className="flex flex-wrap gap-2">
-				{canImport ? (
-					<Button variant="secondary" onClick={onImport}>
-						CSV をインポート
-					</Button>
-				) : null}
-				{canInvite ? <Button onClick={onInvite}>招待を作成</Button> : null}
-			</div>
-		) : undefined;
+	const actions = (
+		<div className="flex flex-wrap gap-2">
+			<Button variant="secondary" onClick={onOpenOrganizations}>
+				組織を見る
+			</Button>
+			{canImport ? (
+				<Button variant="secondary" onClick={onImport}>
+					CSV をインポート
+				</Button>
+			) : null}
+			{canInvite ? <Button onClick={onInvite}>招待を作成</Button> : null}
+		</div>
+	);
 	const header = (
 		<PageHeader
 			breadcrumbs={[{ label: "ユーザーと組織" }]}
