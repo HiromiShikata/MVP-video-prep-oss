@@ -1,2 +1,73 @@
-# MVP-video-prep-oss
-Video preparation MVP prototype, open-source release
+# StyleCut
+
+StyleCut is the planned name of a web app for cutting clips from source videos. This repository currently holds only its foundation; no clip, subtitle, or export feature is implemented yet.
+
+## Status
+
+This repository holds the foundation: the Worker entry, the React entry with the shared theme, the app shell, the CI workflow, and the import-direction check. Domain logic, the feature screens, and deployment are not in this repository yet and are added in later pull requests.
+
+## Stack
+
+- TypeScript, Hono on Cloudflare Workers, Cloudflare D1, R2, and Workers AI (bindings declared in `wrangler.toml`)
+- React, Vite, Tailwind CSS, lucide icons, Noto Sans JP
+- Vitest for unit tests, Playwright for end-to-end tests, Storybook for components
+- pnpm, Biome for lint and format
+
+## Setup
+
+Requires Node.js 22 or later and pnpm 10.
+
+```sh
+pnpm install
+```
+
+`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the unit tests affected by the push.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm lint` | Biome check for `src`, `web`, `scripts`, and `e2e` |
+| `pnpm typecheck` | TypeScript check for the Worker side and the web side |
+| `pnpm test` | Unit tests (Vitest) |
+| `pnpm check:boundaries` | Import-direction check (see below) |
+| `pnpm build` | Build the web app into `dist/web` |
+| `pnpm build-storybook` | Build the Storybook into `storybook-static` |
+| `pnpm storybook` | Run Storybook on port 6006 |
+| `pnpm test:e2e` | Playwright end-to-end tests against the built web app |
+
+The Worker runs locally with `pnpm exec wrangler dev --local`. The D1 database ID in `wrangler.toml` is a placeholder; production IDs are supplied at deploy time and never committed.
+
+## Where code lives
+
+Dependencies point inward: `domain` imports nothing outside itself, and the other layers import inward.
+
+| Path | Holds |
+| --- | --- |
+| `src/domain` | Domain types and rules. Imports nothing outside `src/domain` and no packages |
+| `src/usecase` | Use cases that combine domain types with the ports they need |
+| `src/adapter` | Implementations of the ports (D1, R2, AI, HTTP endpoints) |
+| `src/worker` | The Cloudflare Worker entry, Hono app, and bindings type |
+| `web/src` | The React app. Each screen is `web/src/screens/{screen}/` with `index.tsx` (container), `domain/`, and `adapter/presentation` and `adapter/repository` |
+| `web/src/components/ui` | Shared UI parts (shadcn/ui style). Presentational, no hooks |
+| `migrations` | D1 SQL migrations applied in order |
+| `e2e` | Playwright end-to-end tests |
+| `scripts` | Repository tooling, including the import-direction check |
+
+Rules enforced by `pnpm check:boundaries` and CI:
+
+- A file under `src/domain` may import only files under `src/domain`, and no packages.
+- A presentational file (`adapter/presentation/**` or `web/src/components/**`) may not import a hook (a module named `use*`) or anything under a `repository` directory.
+- Container files (`web/src/screens/{screen}/index.tsx`) combine presentational components with hooks.
+
+## Product name
+
+The product name is defined once in `src/domain/product.ts` and imported from there.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+## Review evidence
+
+Storybook is built in CI (`pnpm build-storybook`), and it has no hosted URL yet, so pull requests do not list story URLs. A pull request that changes what a user sees attaches before and after screenshots of the running app at 1280px and 390px width, and a design reference for each screen. The design reference is the latest approved image of the screen; any private text in it is painted out before it is attached to a public repository.
