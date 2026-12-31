@@ -14,12 +14,10 @@ export const applyMigrations = async (
 			.map((value) => value.trim())
 			.filter(Boolean)
 			.map((statement) => db.prepare(statement));
-		// One batch per file: each D1 round trip is slow on a loaded host.
 		await db.batch(statements);
 	}
 };
 
-// Empties every table in one batch and removes every object from the bucket; the schema stays in place.
 export const emptyLocalEnv = async (
 	raw: Record<string, unknown>,
 ): Promise<void> => {

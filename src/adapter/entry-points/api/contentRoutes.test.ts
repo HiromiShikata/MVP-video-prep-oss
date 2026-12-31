@@ -30,7 +30,6 @@ vi.setConfig({ testTimeout: 30_000 });
 type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
 let platform: Platform | undefined;
 
-// One runtime serves the whole file: started and given its schema once, then emptied before each test.
 beforeAll(async () => {
 	platform = await getPlatformProxy({
 		persist: false,

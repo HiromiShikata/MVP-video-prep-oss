@@ -9,7 +9,6 @@ vi.setConfig({ testTimeout: 120_000 });
 type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
 let platform: Platform | undefined;
 
-// One runtime serves the whole file, started once; each test starts from an emptied bucket.
 beforeAll(async () => {
 	platform = await getPlatformProxy({
 		persist: false,

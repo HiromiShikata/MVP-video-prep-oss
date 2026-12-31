@@ -27,7 +27,6 @@ const applyMigration = async (db: D1Database) => {
 		),
 		"utf8",
 	);
-	// One batch: each D1 round trip is slow on a loaded host.
 	await db.batch(
 		migration
 			.split(";")
@@ -40,7 +39,6 @@ const applyMigration = async (db: D1Database) => {
 type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
 let platform: Platform | undefined;
 
-// The runtime starts once in beforeAll, outside the test's time limit, which a loaded host otherwise exhausts.
 beforeAll(async () => {
 	platform = await getPlatformProxy({
 		persist: false,

@@ -1,8 +1,5 @@
 import { defineWorkspace } from "vitest/config";
 
-// Tests that start a Workers runtime (Miniflare or wrangler's platform proxy, which runs workerd).
-// On a shared, loaded machine they reach the time limits, so the pre-push hook skips this group.
-// `pnpm test` and the CI `unit-test` check still run it.
 const workersRuntimeTests = [
 	"scripts/createFirstSuperAdmin.test.ts",
 	"src/adapter/entry-points/api/clipRoutes.contract.test.ts",
@@ -30,7 +27,6 @@ const workersRuntimeTests = [
 const shared = {
 	environment: "node",
 	passWithNoTests: false,
-	// Repository and route tests start a local D1 and run PBKDF2 hashes, which are slow under parallel load.
 	testTimeout: 60000,
 	hookTimeout: 60000,
 };
