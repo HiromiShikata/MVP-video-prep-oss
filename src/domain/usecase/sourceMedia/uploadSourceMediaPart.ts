@@ -26,7 +26,7 @@ export const uploadSourceMediaPart = async (
 			i.actor,
 			i.tenantId,
 			"media",
-			"view",
+			"register",
 			d.grants,
 			m.registeredByTenantUserId,
 		))

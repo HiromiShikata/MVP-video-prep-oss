@@ -9,6 +9,8 @@ import { R2FileStorage } from "../../external/r2/R2FileStorage";
 import { createStyleGuide } from "../../../domain/usecase/styleGuide/createStyleGuide";
 import { listStyleGuides } from "../../../domain/usecase/styleGuide/listStyleGuides";
 import { getStyleGuide } from "../../../domain/usecase/styleGuide/getStyleGuide";
+import { listStyleGuideRules } from "../../../domain/usecase/styleGuide/listStyleGuideRules";
+import { listStyleGuideReferenceVideos } from "../../../domain/usecase/styleGuide/listStyleGuideReferenceVideos";
 import { createStyleGuideRule } from "../../../domain/usecase/styleGuide/createStyleGuideRule";
 import { replaceStyleGuideRule } from "../../../domain/usecase/styleGuide/replaceStyleGuideRule";
 import { registerStyleGuideReferenceVideo } from "../../../domain/usecase/styleGuide/registerStyleGuideReferenceVideo";
@@ -160,30 +162,46 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 	});
 	contentRoutes.get("/style-guides", async (c) =>
 		(async () => {
-			const r = await listStyleGuides(
+			const listResult = await listStyleGuides(
 				{ ...deps(c) },
 				{ actor: actorFor(c), tenantId: routeParam(c, "tenantId") },
 			);
-			if (!r.ok) return result(c, r, 200);
-			const repository = new D1StyleGuideRepository(c.env.DB);
+			if (!listResult.ok) return result(c, listResult, 200);
 			const items = await Promise.all(
-				r.value.map(async (guide) => {
-					const rules = await repository.findRules(guide.id);
+				listResult.value.map(async (styleGuide) => {
+					const rulesResult = await listStyleGuideRules(
+						{ ...deps(c) },
+						{
+							actor: actorFor(c),
+							tenantId: routeParam(c, "tenantId"),
+							styleGuideId: styleGuide.id,
+						},
+					);
+					if (!rulesResult.ok) return null;
+					const rules = rulesResult.value;
 					return {
-						id: guide.id,
-						name: guide.name,
+						id: styleGuide.id,
+						name: styleGuide.name,
 						ruleCount: rules.length,
-						draftRuleCount: rules.filter((x) => x.status === "draft").length,
+						draftRuleCount: rules.filter((rule) => rule.status === "draft")
+							.length,
 						state:
-							rules.length > 0 && rules.every((x) => x.status === "confirmed")
+							rules.length > 0 &&
+							rules.every((rule) => rule.status === "confirmed")
 								? "confirmed"
 								: "draft",
-						updatedAt: guide.updatedAt,
-						createdByTenantUserId: guide.createdByTenantUserId,
+						updatedAt: styleGuide.updatedAt,
+						createdByTenantUserId: styleGuide.createdByTenantUserId,
 					};
 				}),
 			);
-			return c.json({ items, total: items.length }, 200);
+			return c.json(
+				{
+					items: items.filter((item) => item !== null),
+					total: items.filter((item) => item !== null).length,
+				},
+				200,
+			);
 		})(),
 	);
 	contentRoutes.post("/style-guides", async (c) => {
@@ -220,14 +238,23 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 		),
 	);
 	contentRoutes.get("/style-guides/:styleGuideId/rules", async (c) => {
-		const g = new D1StyleGuideRepository(c.env.DB);
-		const x = await g.findById(
-			routeParam(c, "tenantId"),
-			routeParam(c, "styleGuideId"),
+		const rulesResult = await listStyleGuideRules(
+			{ ...deps(c) },
+			{
+				actor: actorFor(c),
+				tenantId: routeParam(c, "tenantId"),
+				styleGuideId: routeParam(c, "styleGuideId"),
+			},
 		);
-		if (!x) return c.json({ error: { code: "not_found" } }, 404);
-		const rules = await g.findRules(x.id);
-		return c.json({ items: rules, total: rules.length });
+		if (!rulesResult.ok) {
+			if (rulesResult.error.reason === "forbidden")
+				return c.json({ items: [], total: 0 }, 200);
+			return result(c, rulesResult, 200);
+		}
+		return c.json(
+			{ items: rulesResult.value, total: rulesResult.value.length },
+			200,
+		);
 	});
 	contentRoutes.post("/style-guides/:styleGuideId/rules", async (c) => {
 		const b = parseStyleGuideRuleBody(await c.req.json<unknown>());
@@ -272,7 +299,7 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 	contentRoutes.get(
 		"/style-guides/:styleGuideId/reference-videos",
 		async (c) => {
-			const guide = await getStyleGuide(
+			const guide = await listStyleGuideReferenceVideos(
 				{ ...deps(c) },
 				{
 					actor: actorFor(c),
@@ -281,9 +308,7 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 				},
 			);
 			if (!guide.ok) return result(c, guide, 200);
-			const repository = new D1StyleGuideRepository(c.env.DB);
-			const videos = await repository.findReferenceVideos(guide.value.id);
-			return c.json({ items: videos, total: videos.length }, 200);
+			return c.json({ items: guide.value, total: guide.value.length }, 200);
 		},
 	);
 	contentRoutes.post(
@@ -343,10 +368,19 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 				},
 			);
 			if (!analysis.ok) return result(c, analysis, 200);
-			const rules = await new D1StyleGuideRepository(c.env.DB).findRules(
-				routeParam(c, "styleGuideId"),
+			const rulesResult = await listStyleGuideRules(
+				{ ...deps(c) },
+				{
+					actor: actorFor(c),
+					tenantId: routeParam(c, "tenantId"),
+					styleGuideId: routeParam(c, "styleGuideId"),
+				},
 			);
-			return c.json({ items: rules, total: rules.length }, 200);
+			if (!rulesResult.ok) return result(c, rulesResult, 200);
+			return c.json(
+				{ items: rulesResult.value, total: rulesResult.value.length },
+				200,
+			);
 		},
 	);
 	contentRoutes.post(
