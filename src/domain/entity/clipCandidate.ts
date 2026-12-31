@@ -15,6 +15,7 @@ export type ClipCandidate = {
 export type ClipRange = { startSeconds: number; endSeconds: number };
 
 export type ClipRangeError =
+	| { reason: "not_finite" }
 	| { reason: "start_negative" }
 	| { reason: "end_not_after_start" }
 	| { reason: "end_beyond_source" };
@@ -23,6 +24,13 @@ export const validateClipRange = (
 	range: ClipRange,
 	sourceDurationSeconds: number,
 ): DomainResult<ClipRange, ClipRangeError> => {
+	if (
+		![range.startSeconds, range.endSeconds, sourceDurationSeconds].every(
+			Number.isFinite,
+		)
+	) {
+		return fail({ reason: "not_finite" });
+	}
 	if (range.startSeconds < 0) {
 		return fail({ reason: "start_negative" });
 	}

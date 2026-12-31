@@ -22,6 +22,7 @@ export type SubtitleLineInput = Pick<
 export type SubtitleLineError = {
 	lineIndex: number;
 	reason:
+		| "not_finite"
 		| "start_negative"
 		| "end_not_after_start"
 		| "text_empty"
@@ -39,6 +40,11 @@ export const validateSubtitleLines = (
 	let previous: SubtitleLineInput | null = null;
 	lines.forEach((line, index) => {
 		const lineIndex = index + 1;
+		if (!Number.isFinite(line.startMs) || !Number.isFinite(line.endMs)) {
+			errors.push({ lineIndex, reason: "not_finite" });
+			previous = line;
+			return;
+		}
 		if (line.startMs < 0) {
 			errors.push({ lineIndex, reason: "start_negative" });
 		}

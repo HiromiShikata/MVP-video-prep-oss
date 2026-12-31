@@ -54,6 +54,26 @@ const cases: readonly {
 		input: { ...base, durationSeconds: 0 },
 		expectedReason: "duration_not_positive",
 	},
+	{
+		name: "zero retention days",
+		input: { ...base, sourceMediaRetentionDays: 0 },
+		expectedReason: "retention_days_out_of_range",
+	},
+	{
+		name: "negative retention days",
+		input: { ...base, sourceMediaRetentionDays: -1 },
+		expectedReason: "retention_days_out_of_range",
+	},
+	{
+		name: "NaN retention days",
+		input: { ...base, sourceMediaRetentionDays: Number.NaN },
+		expectedReason: "retention_days_out_of_range",
+	},
+	{
+		name: "retention days beyond the maximum",
+		input: { ...base, sourceMediaRetentionDays: 1000000000 },
+		expectedReason: "retention_days_out_of_range",
+	},
 ];
 
 describe("registerSourceMedia", () => {
