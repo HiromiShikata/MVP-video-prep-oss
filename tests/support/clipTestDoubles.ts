@@ -1,6 +1,6 @@
 import { AUDIO_CHUNK_SECONDS } from "../../src/domain/usecase/clip/clipConstants";
 import type { ClipCandidate } from "../../src/domain/entity/clipCandidate";
-import type { ClipCandidateCheck } from "../../src/domain/entity/clipCandidateCheck";
+import type { ClipCheckRun } from "../../src/domain/entity/clipCandidateCheck";
 import type { ClipExportJob } from "../../src/domain/entity/clipExportJob";
 import type { ClipSubtitleLine } from "../../src/domain/entity/clipSubtitle";
 import type {
@@ -14,6 +14,7 @@ import type {
 } from "../../src/domain/entity/permission";
 import type { SourceMedia } from "../../src/domain/entity/sourceMedia";
 import type { StyleGuide } from "../../src/domain/entity/styleGuide";
+import type { TenantUserOrganization } from "../../src/domain/entity/tenantUserOrganization";
 import type { StyleGuideRule } from "../../src/domain/entity/styleGuideRule";
 import type { TranscriptSegment } from "../../src/domain/entity/sourceMediaTranscript";
 import { fail, succeed, type DomainResult } from "../../src/domain/result";
@@ -136,7 +137,7 @@ export type ClipFakes = {
 		queue: { kind: "continue"; tenantId: string; sourceMediaId: string }[];
 		files: Map<string, Uint8Array>;
 		candidates: Map<string, ClipCandidate & { tenantId: string }>;
-		checks: ClipCandidateCheck[];
+		checkRuns: Map<string, ClipCheckRun>;
 		media: Map<string, SourceMedia>;
 		chunks: Map<string, SourceMediaAudioChunk>;
 		frames: Map<string, SourceMediaFrame>;
@@ -146,6 +147,7 @@ export type ClipFakes = {
 		exportJobs: Map<string, ClipExportJob>;
 		styleGuides: Map<string, StyleGuide>;
 		rules: Map<string, StyleGuideRule[]>;
+		tenantUserOrganizations: TenantUserOrganization[];
 	};
 	sourceMedia: SourceMediaRepository;
 	audioChunks: SourceMediaAudioChunkRepository;
@@ -158,6 +160,11 @@ export type ClipFakes = {
 	exportJobs: ClipExportJobRepository;
 	mediaData: SourceMediaDataRepository;
 	styleGuides: Pick<StyleGuideRepository, "findById" | "findRules">;
+	tenantUserOrganizations: {
+		findByTenantUserIds(
+			tenantUserIds: readonly string[],
+		): Promise<readonly TenantUserOrganization[]>;
+	};
 	files: FileStorage;
 	queue: ClipJobQueue;
 };
@@ -170,7 +177,7 @@ export const createClipFakes = (): ClipFakes => {
 		queue: [],
 		files: new Map(),
 		candidates: new Map(),
-		checks: [],
+		checkRuns: new Map(),
 		media: new Map(),
 		chunks: new Map(),
 		frames: new Map(),
@@ -180,6 +187,7 @@ export const createClipFakes = (): ClipFakes => {
 		exportJobs: new Map(),
 		styleGuides: new Map(),
 		rules: new Map(),
+		tenantUserOrganizations: [],
 	};
 	const sourceMedia: SourceMediaRepository = {
 		findById: (tenant, id) => {
@@ -306,22 +314,12 @@ export const createClipFakes = (): ClipFakes => {
 		},
 	};
 	const checks: ClipCandidateCheckRepository = {
-		replaceForStyleGuide: (_tenant, candidateId, styleGuideId, next) => {
-			state.checks = state.checks
-				.filter(
-					(check) =>
-						!(
-							check.clipCandidateId === candidateId &&
-							check.styleGuideId === styleGuideId
-						),
-				)
-				.concat(next);
+		replaceForClipCandidate: (_tenant, candidateId, run) => {
+			state.checkRuns.set(candidateId, run);
 			return Promise.resolve();
 		},
-		findByClipCandidate: (_tenant, candidateId) =>
-			Promise.resolve(
-				state.checks.filter((check) => check.clipCandidateId === candidateId),
-			),
+		findRunByClipCandidate: (_tenant, candidateId) =>
+			Promise.resolve(state.checkRuns.get(candidateId) ?? null),
 	};
 	const exportJobs: ClipExportJobRepository = {
 		save: (job) => {
@@ -381,8 +379,17 @@ export const createClipFakes = (): ClipFakes => {
 			return Promise.resolve();
 		},
 	};
+	const tenantUserOrganizations: ClipFakes["tenantUserOrganizations"] = {
+		findByTenantUserIds: (tenantUserIds) =>
+			Promise.resolve(
+				state.tenantUserOrganizations.filter((row) =>
+					tenantUserIds.includes(row.tenantUserId),
+				),
+			),
+	};
 	return {
 		state,
+		tenantUserOrganizations,
 		sourceMedia,
 		audioChunks,
 		frames,

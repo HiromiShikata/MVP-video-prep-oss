@@ -7,6 +7,11 @@ import type { InvitationCountRepository } from "../adapter-interface/repository/
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
+import {
+	mediaOrganizationIds,
+	organizationIdsOfMediaRegistrants,
+	type MediaOrganizationDependencies,
+} from "./mediaOrganizations";
 
 export type ClipDashboard = {
 	candidatesToConfirm: number;
@@ -22,6 +27,7 @@ export const getClipDashboard = async (
 		checks: ClipCandidateCheckRepository;
 		exportJobs: ClipExportJobRepository;
 		invitations: InvitationCountRepository;
+		tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 	},
 	input: { actor: PermissionActor; tenantId: string; now: string },
 ): Promise<DomainResult<ClipDashboard, ClipUseCaseError>> => {
@@ -31,8 +37,13 @@ export const getClipDashboard = async (
 		exportsWaitingOrFailed: 0,
 		expiredInvitations: 0,
 	};
+	const allMedia = await deps.sourceMedia.findAll(input.tenantId);
+	const organizations = await organizationIdsOfMediaRegistrants(
+		{ tenantUserOrganizations: deps.tenantUserOrganizations },
+		allMedia,
+	);
 	const visibleMediaIds = new Set<string>();
-	for (const media of await deps.sourceMedia.findAll(input.tenantId)) {
+	for (const media of allMedia) {
 		if (
 			permitMediaAccess({
 				actor: input.actor,
@@ -40,6 +51,7 @@ export const getClipDashboard = async (
 				permissionCode: "media",
 				operation: "view",
 				createdByTenantUserId: media.registeredByTenantUserId,
+				organizationIds: mediaOrganizationIds(organizations, media),
 			})
 		) {
 			visibleMediaIds.add(media.id);
@@ -54,20 +66,17 @@ export const getClipDashboard = async (
 			(candidate) => candidate.status === "proposed",
 		).length;
 		for (const candidate of candidates) {
-			const checks = await deps.checks.findByClipCandidate(
+			const run = await deps.checks.findRunByClipCandidate(
 				input.tenantId,
 				candidate.id,
 			);
-			dashboard.itemsToFix += checks.filter(
-				(check) => check.verdict === "fix",
+			dashboard.itemsToFix += (run?.items ?? []).filter(
+				(item) => item.check.verdict === "fix",
 			).length;
 		}
 	}
 	for (const job of await deps.exportJobs.findAll(input.tenantId)) {
-		const media = await deps.sourceMedia.findById(
-			input.tenantId,
-			job.sourceMediaId,
-		);
+		const media = allMedia.find((item) => item.id === job.sourceMediaId);
 		const waitingOrFailed =
 			job.status.kind === "processing" || job.status.kind === "failed";
 		if (
@@ -79,6 +88,7 @@ export const getClipDashboard = async (
 				permissionCode: "export",
 				operation: "view",
 				createdByTenantUserId: media.registeredByTenantUserId,
+				organizationIds: mediaOrganizationIds(organizations, media),
 			})
 		) {
 			dashboard.exportsWaitingOrFailed += 1;
@@ -91,6 +101,7 @@ export const getClipDashboard = async (
 			permissionCode: "user_invitation",
 			operation: "view",
 			createdByTenantUserId: null,
+			organizationIds: [],
 		})
 	) {
 		dashboard.expiredInvitations = await deps.invitations.countExpired(

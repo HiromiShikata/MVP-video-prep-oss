@@ -10,9 +10,14 @@ import type { ClipCandidateRepository } from "../adapter-interface/repository/Cl
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
+import {
+	organizationIdsOfMedia,
+	type MediaOrganizationDependencies,
+} from "./mediaOrganizations";
 
 export type ClipCandidateDependencies = {
 	sourceMedia: SourceMediaRepository;
+	tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 	clipCandidates: ClipCandidateRepository;
 };
 
@@ -54,6 +59,7 @@ export const loadCandidateForAccess = async (
 		permissionCode: access.permissionCode,
 		operation: access.operation,
 		createdByTenantUserId: media.registeredByTenantUserId,
+		organizationIds: await organizationIdsOfMedia(deps, media),
 	});
 	return allowed
 		? succeed({ candidate, media })
@@ -77,6 +83,7 @@ export const listClipCandidates = async (
 		permissionCode: "media",
 		operation: "view",
 		createdByTenantUserId: media.registeredByTenantUserId,
+		organizationIds: await organizationIdsOfMedia(deps, media),
 	});
 	if (!allowed) {
 		return fail({ reason: "forbidden" });

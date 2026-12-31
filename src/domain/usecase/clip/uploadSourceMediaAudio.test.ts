@@ -27,6 +27,7 @@ const setup = () => {
 
 const chunkDeps = (fakes: ReturnType<typeof createClipFakes>) => ({
 	sourceMedia: fakes.sourceMedia,
+	tenantUserOrganizations: fakes.tenantUserOrganizations,
 	files: fakes.files,
 	audioChunks: fakes.audioChunks,
 });
@@ -169,6 +170,7 @@ describe("uploadSourceMediaFrame", () => {
 		const result = await uploadSourceMediaFrame(
 			{
 				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
 				files: fakes.files,
 				frames: fakes.frames,
 			},

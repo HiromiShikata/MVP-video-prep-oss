@@ -6,6 +6,10 @@ import type { SourceMediaRepository } from "../adapter-interface/repository/Sour
 import type { TranscriptSegmentRepository } from "../adapter-interface/repository/TranscriptSegmentRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
+import {
+	organizationIdsOfMedia,
+	type MediaOrganizationDependencies,
+} from "./mediaOrganizations";
 import { expireStaleMedia, nowIso } from "./staleProcessing";
 
 export type TranscriptView = {
@@ -17,6 +21,7 @@ export const getTranscript = async (
 	deps: {
 		sourceMedia: SourceMediaRepository;
 		transcriptSegments: TranscriptSegmentRepository;
+		tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 	},
 	input: {
 		actor: PermissionActor;
@@ -42,6 +47,7 @@ export const getTranscript = async (
 		permissionCode: "media",
 		operation: "view",
 		createdByTenantUserId: media.registeredByTenantUserId,
+		organizationIds: await organizationIdsOfMedia(deps, media),
 	});
 	if (!allowed) {
 		return fail({ reason: "forbidden" });

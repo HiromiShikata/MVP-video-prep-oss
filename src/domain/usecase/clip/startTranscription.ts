@@ -10,6 +10,10 @@ import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { isAudioChunkSetComplete } from "./audioChunkSet";
 import { permitMediaAccess } from "./permitMediaAccess";
 import {
+	organizationIdsOfMedia,
+	type MediaOrganizationDependencies,
+} from "./mediaOrganizations";
+import {
 	expireStaleMedia,
 	nowIso,
 	queuedProcessingState,
@@ -19,6 +23,7 @@ import {
 export const startTranscription = async (
 	deps: {
 		sourceMedia: SourceMediaRepository;
+		tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 		audioChunks: SourceMediaAudioChunkRepository;
 		queue: ClipJobQueue;
 	},
@@ -43,6 +48,7 @@ export const startTranscription = async (
 		permissionCode: "media",
 		operation: "register",
 		createdByTenantUserId: media.registeredByTenantUserId,
+		organizationIds: await organizationIdsOfMedia(deps, media),
 	});
 	if (!allowed) {
 		return fail({ reason: "forbidden" });

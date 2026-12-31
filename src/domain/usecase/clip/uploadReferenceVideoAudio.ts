@@ -58,6 +58,7 @@ const loadEditableReferenceVideo = async (
 		permissionCode: "style_guide",
 		operation: "edit",
 		createdByTenantUserId: guide.createdByTenantUserId ?? null,
+		organizationIds: [],
 	});
 	return allowed ? succeed(video) : fail({ reason: "forbidden" });
 };

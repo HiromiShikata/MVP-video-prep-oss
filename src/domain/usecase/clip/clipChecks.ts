@@ -1,9 +1,13 @@
+import type { MediaOrganizationDependencies } from "./mediaOrganizations";
+import type { ClipCandidate } from "../../entity/clipCandidate";
 import type {
-	ClipCandidateCheck,
+	ClipCheckRow,
 	ClipObservation,
+	ClipCheckRun,
 } from "../../entity/clipCandidateCheck";
 import { judgeCheckVerdict } from "../../entity/clipCandidateCheck";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { StyleGuide } from "../../entity/styleGuide";
 import type {
 	SubtitlePosition,
 	StyleGuideRule,
@@ -21,9 +25,10 @@ import { loadCandidateForAccess } from "./clipCandidates";
 
 export type ClipCheckDependencies = {
 	sourceMedia: SourceMediaRepository;
+	tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 	clipCandidates: ClipCandidateRepository;
 	subtitleDrafts: ClipSubtitleDraftRepository;
-	styleGuides: Pick<StyleGuideRepository, "findById" | "findRules">;
+	styleGuides: Pick<StyleGuideRepository, "findRules">;
 	frames: SourceMediaFrameRepository;
 	checks: ClipCandidateCheckRepository;
 	imageReader: SubtitlePositionReader;
@@ -55,15 +60,33 @@ const subtitlePositionAt = async (
 	return read.ok ? succeed(read.value) : fail({ reason: read.error.reason });
 };
 
+/** The style guide a check uses when none is named: the most recently updated one the actor can view. */
+export const latestStyleGuide = (
+	visibleStyleGuides: readonly StyleGuide[],
+): StyleGuide | null =>
+	visibleStyleGuides.reduce<StyleGuide | null>(
+		(latest, guide) =>
+			latest === null || guide.updatedAt > latest.updatedAt ? guide : latest,
+		null,
+	);
+
+/** What the checks screen shows: the candidate, the style guide the checks ran against, and the rows. */
+export type ClipChecksView = {
+	clipCandidate: ClipCandidate;
+	styleGuide: { id: string; name: string } | null;
+	items: readonly ClipCheckRow[];
+};
+
 export const runClipChecks = async (
 	deps: ClipCheckDependencies,
 	input: {
 		actor: PermissionActor;
 		tenantId: string;
 		clipCandidateId: string;
-		styleGuideId: string;
+		styleGuideId?: string;
+		visibleStyleGuides: readonly StyleGuide[];
 	},
-): Promise<DomainResult<readonly ClipCandidateCheck[], ClipUseCaseError>> => {
+): Promise<DomainResult<ClipChecksView, ClipUseCaseError>> => {
 	const loaded = await loadCandidateForAccess(
 		deps,
 		input.tenantId,
@@ -78,12 +101,17 @@ export const runClipChecks = async (
 		return loaded;
 	}
 	const { candidate } = loaded.value;
-	const guide = await deps.styleGuides.findById(
-		input.tenantId,
-		input.styleGuideId,
-	);
+	const guide =
+		input.styleGuideId === undefined
+			? latestStyleGuide(input.visibleStyleGuides)
+			: (input.visibleStyleGuides.find(
+					(styleGuide) => styleGuide.id === input.styleGuideId,
+				) ?? null);
 	if (!guide) {
-		return fail({ reason: "not_found" });
+		return fail({
+			reason:
+				input.styleGuideId === undefined ? "style_guide_missing" : "not_found",
+		});
 	}
 	const rules: readonly StyleGuideRule[] = await deps.styleGuides.findRules(
 		guide.id,
@@ -110,29 +138,39 @@ export const runClipChecks = async (
 		subtitlePosition: position.value,
 		maxSubtitleCharsPerLine: longestLineCharacters(stored?.lines ?? []),
 	};
-	const checks: ClipCandidateCheck[] = rules.map((rule) => ({
-		id: `${candidate.id}-${guide.id}-${rule.id}`,
-		clipCandidateId: candidate.id,
-		styleGuideId: guide.id,
-		itemCode: rule.value.itemCode,
-		verdict: judgeCheckVerdict(rule, observation),
+	const items: ClipCheckRow[] = rules.map((rule) => ({
+		check: {
+			id: `${candidate.id}-${guide.id}-${rule.id}`,
+			clipCandidateId: candidate.id,
+			styleGuideId: guide.id,
+			itemCode: rule.value.itemCode,
+			verdict: judgeCheckVerdict(rule, observation),
+		},
+		rule: rule.value,
+		observation,
 	}));
-	await deps.checks.replaceForStyleGuide(
-		input.tenantId,
-		candidate.id,
-		guide.id,
-		checks,
-	);
-	return succeed(checks);
+	const run: ClipCheckRun = {
+		styleGuide: { id: guide.id, name: guide.name },
+		items,
+	};
+	await deps.checks.replaceForClipCandidate(input.tenantId, candidate.id, run);
+	return succeed({ clipCandidate: candidate, ...run });
 };
 
 export const listClipChecks = async (
 	deps: Pick<
 		ClipCheckDependencies,
-		"sourceMedia" | "clipCandidates" | "checks"
-	>,
-	input: { actor: PermissionActor; tenantId: string; clipCandidateId: string },
-): Promise<DomainResult<readonly ClipCandidateCheck[], ClipUseCaseError>> => {
+		"sourceMedia" | "clipCandidates" | "tenantUserOrganizations"
+	> & {
+		checks: Pick<ClipCandidateCheckRepository, "findRunByClipCandidate">;
+	},
+	input: {
+		actor: PermissionActor;
+		tenantId: string;
+		clipCandidateId: string;
+		visibleStyleGuides: readonly StyleGuide[];
+	},
+): Promise<DomainResult<ClipChecksView, ClipUseCaseError>> => {
 	const loaded = await loadCandidateForAccess(
 		deps,
 		input.tenantId,
@@ -143,12 +181,19 @@ export const listClipChecks = async (
 			operation: "view",
 		},
 	);
-	return loaded.ok
-		? succeed(
-				await deps.checks.findByClipCandidate(
-					input.tenantId,
-					input.clipCandidateId,
-				),
-			)
-		: loaded;
+	if (!loaded.ok) {
+		return loaded;
+	}
+	const run = await deps.checks.findRunByClipCandidate(
+		input.tenantId,
+		input.clipCandidateId,
+	);
+	const fallback = latestStyleGuide(input.visibleStyleGuides);
+	return succeed({
+		clipCandidate: loaded.value.candidate,
+		styleGuide:
+			run?.styleGuide ??
+			(fallback ? { id: fallback.id, name: fallback.name } : null),
+		items: run?.items ?? [],
+	});
 };
