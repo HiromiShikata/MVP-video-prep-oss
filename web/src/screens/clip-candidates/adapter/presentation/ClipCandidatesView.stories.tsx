@@ -34,6 +34,8 @@ const meta = {
 	title: "Screens/ClipCandidates/ClipCandidatesView",
 	component: ClipCandidatesView,
 	args: {
+		canCreateCandidates: true,
+		canEditCandidates: true,
 		state: { status: "loaded", data: { sourceMedia, items: candidates } },
 		transcript: { status: "loaded", data: transcript },
 		tab: "proposed",

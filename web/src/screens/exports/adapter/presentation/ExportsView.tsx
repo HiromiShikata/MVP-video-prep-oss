@@ -30,6 +30,7 @@ import {
 } from "../../domain/exportJob";
 
 export type ExportsViewProps = {
+	canExecute: boolean;
 	state: ResourceState<ExportsResponse>;
 	format: ClipExportFormat;
 	selectedIds: ReadonlyArray<string>;
@@ -217,6 +218,7 @@ function HistoryTable({
 }
 
 export function ExportsView({
+	canExecute,
 	state,
 	format,
 	selectedIds,
@@ -251,12 +253,14 @@ export function ExportsView({
 	return (
 		<div className="flex flex-col gap-6 pb-24 md:pb-0">
 			{header(
-				<Button
-					onClick={onStartExport}
-					disabled={isBusy || selectedIds.length === 0}
-				>
-					書き出しを開始
-				</Button>,
+				canExecute ? (
+					<Button
+						onClick={onStartExport}
+						disabled={isBusy || selectedIds.length === 0}
+					>
+						書き出しを開始
+					</Button>
+				) : undefined,
 			)}
 			{notice === null ? null : (
 				<p

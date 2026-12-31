@@ -34,7 +34,8 @@ import { parseRoute, routePaths } from "./routing/routes";
 import { buildNavigationItems } from "./routing/navigation";
 import { ErrorState, LoadingState } from "./components/ui/StateViews";
 import { useSession } from "./session/useSession";
-import { isSuperAdmin, type SessionState } from "./session/session";
+import { canOperate, isSuperAdmin, type SessionState } from "./session/session";
+import { ForbiddenState } from "./components/ui/ForbiddenState";
 import type { SessionLoadState } from "./session/sessionLoadState";
 
 /** The user menu; a SuperAdmin also reaches the tenant list from it. */
@@ -182,6 +183,7 @@ const renderSignedIn = (
 				<ClipCandidatesScreen
 					tenantId={route.tenantId}
 					sourceMediaId={route.sourceMediaId}
+					session={session}
 				/>,
 			);
 		case "clipSubtitles":
@@ -191,6 +193,7 @@ const renderSignedIn = (
 				<ClipSubtitlesScreen
 					tenantId={route.tenantId}
 					clipCandidateId={route.clipCandidateId}
+					session={session}
 				/>,
 			);
 		case "clipChecks":
@@ -200,25 +203,30 @@ const renderSignedIn = (
 				<ClipChecksScreen
 					tenantId={route.tenantId}
 					clipCandidateId={route.clipCandidateId}
+					session={session}
 				/>,
 			);
 		case "sourceMedia":
 			return withShell(
 				session,
 				pathname,
-				<SourceMediaScreen tenantId={route.tenantId} />,
+				<SourceMediaScreen tenantId={route.tenantId} session={session} />,
 			);
 		case "sourceMediaNew":
 			return withShell(
 				session,
 				pathname,
-				<SourceMediaRegistrationScreen tenantId={route.tenantId} />,
+				canOperate(session, "media", "register") ? (
+					<SourceMediaRegistrationScreen tenantId={route.tenantId} />
+				) : (
+					<ForbiddenState title="この画面を使う権限がありません" />
+				),
 			);
 		case "styleGuides":
 			return withShell(
 				session,
 				pathname,
-				<StyleGuidesScreen tenantId={route.tenantId} />,
+				<StyleGuidesScreen tenantId={route.tenantId} session={session} />,
 			);
 		case "styleGuideDetail":
 			return withShell(
@@ -228,31 +236,40 @@ const renderSignedIn = (
 					tenantId={route.tenantId}
 					styleGuideId={route.styleGuideId}
 					tab={route.tab}
+					session={session}
 				/>,
 			);
 		case "styleGuideEdit":
 			return withShell(
 				session,
 				pathname,
-				<StyleGuideEditScreen
-					tenantId={route.tenantId}
-					styleGuideId={route.styleGuideId}
-				/>,
+				canOperate(session, "style_guide", "edit") ? (
+					<StyleGuideEditScreen
+						tenantId={route.tenantId}
+						styleGuideId={route.styleGuideId}
+					/>
+				) : (
+					<ForbiddenState title="この画面を使う権限がありません" />
+				),
 			);
 		case "referenceVideoNew":
 			return withShell(
 				session,
 				pathname,
-				<ReferenceVideoRegistrationScreen
-					tenantId={route.tenantId}
-					styleGuideId={route.styleGuideId}
-				/>,
+				canOperate(session, "style_guide", "edit") ? (
+					<ReferenceVideoRegistrationScreen
+						tenantId={route.tenantId}
+						styleGuideId={route.styleGuideId}
+					/>
+				) : (
+					<ForbiddenState title="この画面を使う権限がありません" />
+				),
 			);
 		case "exports":
 			return withShell(
 				session,
 				pathname,
-				<ExportsScreen tenantId={route.tenantId} />,
+				<ExportsScreen tenantId={route.tenantId} session={session} />,
 			);
 		case "profile":
 			return withShell(

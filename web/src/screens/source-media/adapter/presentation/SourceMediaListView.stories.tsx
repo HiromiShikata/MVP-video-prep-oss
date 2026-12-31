@@ -39,6 +39,7 @@ const meta = {
 	title: "Screens/SourceMedia/SourceMediaListView",
 	component: SourceMediaListView,
 	args: {
+		canRegister: true,
 		state: { status: "loaded", data: rows },
 		onRetry: () => {},
 		onRegister: () => {},

@@ -5,6 +5,8 @@ import type { PlaybackRequest } from "../../components/media/playback";
 import { sourceMediaContentPath } from "../../api/sourceMediaContent";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import { routePaths } from "../../routing/routes";
+import type { SessionState } from "../../session/session";
+import { canOperate } from "../../session/session";
 import { navigateTo } from "../../routing/useLocation";
 import type { ClipCandidateStatus } from "../../../../src/domain/entity/clipCandidate";
 import { ClipCandidatesView } from "./adapter/presentation/ClipCandidatesView";
@@ -18,11 +20,13 @@ import { parseClipRangeText, type ClipRangeText } from "./domain/clipRangeText";
 export type ClipCandidatesScreenProps = {
 	tenantId: string;
 	sourceMediaId: string;
+	session: SessionState;
 };
 
 export function ClipCandidatesScreen({
 	tenantId,
 	sourceMediaId,
+	session,
 }: ClipCandidatesScreenProps) {
 	const transcript = useSourceMediaTranscript(tenantId, sourceMediaId);
 	// The transcription and the candidate step share the media's processing state.
@@ -88,6 +92,8 @@ export function ClipCandidatesScreen({
 
 	return (
 		<ClipCandidatesView
+			canCreateCandidates={canOperate(session, "media", "register")}
+			canEditCandidates={canOperate(session, "clip_subtitle", "edit")}
 			state={candidates.state}
 			transcript={
 				transcript.state.status === "loaded"

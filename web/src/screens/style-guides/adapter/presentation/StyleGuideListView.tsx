@@ -25,6 +25,7 @@ export type StyleGuideCreateState = {
 };
 
 export type StyleGuideListViewProps = {
+	canCreate: boolean;
 	state: ResourceState<ReadonlyArray<StyleGuide>>;
 	onRetry: () => void;
 	create: StyleGuideCreateState;
@@ -57,6 +58,7 @@ const columns = (
 ];
 
 export function StyleGuideListView({
+	canCreate,
 	state,
 	onRetry,
 	create,
@@ -74,7 +76,11 @@ export function StyleGuideListView({
 	);
 	return (
 		<div className="flex flex-col gap-6 p-6">
-			<PageHeader breadcrumbs={[]} title="制作基準" action={createButton} />
+			<PageHeader
+				breadcrumbs={[]}
+				title="制作基準"
+				action={canCreate ? createButton : undefined}
+			/>
 			{state.status === "loading" ? <LoadingState /> : null}
 			{state.status === "failed" ? (
 				<ErrorState message={state.message} onRetry={onRetry} />
@@ -89,7 +95,7 @@ export function StyleGuideListView({
 						<EmptyState
 							title="制作基準はまだありません"
 							description="参考動画から、切り抜きの基準を作ります。"
-							action={createButton}
+							action={canCreate ? createButton : undefined}
 						/>
 					}
 				/>

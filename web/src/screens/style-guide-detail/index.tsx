@@ -1,3 +1,5 @@
+import type { SessionState } from "../../session/session";
+import { canOperate } from "../../session/session";
 import { navigateTo } from "../../routing/useLocation";
 import { routePaths } from "../../routing/routes";
 import {
@@ -7,6 +9,7 @@ import {
 import { useStyleGuideDetail } from "./adapter/repository/useStyleGuideDetail";
 
 export type StyleGuideDetailScreenProps = {
+	session: SessionState;
 	tenantId: string;
 	styleGuideId: string;
 	tab: StyleGuideDetailTab;
@@ -16,6 +19,7 @@ export function StyleGuideDetailScreen({
 	tenantId,
 	styleGuideId,
 	tab,
+	session,
 }: StyleGuideDetailScreenProps) {
 	const { guide, rules, referenceVideos, reloadAll } = useStyleGuideDetail(
 		tenantId,
@@ -27,6 +31,7 @@ export function StyleGuideDetailScreen({
 	);
 	return (
 		<StyleGuideDetailView
+			canEdit={canOperate(session, "style_guide", "edit")}
 			guide={guide.state}
 			rules={
 				rules.state.status === "loaded"

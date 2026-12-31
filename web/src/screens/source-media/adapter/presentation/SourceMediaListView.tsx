@@ -20,6 +20,7 @@ import {
 } from "../../domain/sourceMediaListRow";
 
 export type SourceMediaListViewProps = {
+	canRegister: boolean;
 	state: ResourceState<ReadonlyArray<SourceMediaListItem>>;
 	onRetry: () => void;
 	onRegister: () => void;
@@ -73,6 +74,7 @@ const columns = (
 ];
 
 export function SourceMediaListView({
+	canRegister,
 	state,
 	onRetry,
 	onRegister,
@@ -86,7 +88,11 @@ export function SourceMediaListView({
 	);
 	return (
 		<div className="flex flex-col gap-6">
-			<PageHeader breadcrumbs={[]} title="素材" action={registerButton} />
+			<PageHeader
+				breadcrumbs={[]}
+				title="素材"
+				action={canRegister ? registerButton : undefined}
+			/>
 			{state.status === "loading" ? <LoadingState /> : null}
 			{state.status === "failed" ? (
 				<ErrorState message={state.message} onRetry={onRetry} />
@@ -101,7 +107,7 @@ export function SourceMediaListView({
 						<EmptyState
 							title="素材はまだありません"
 							description="録画を登録すると、切り抜き候補を作れます。"
-							action={registerButton}
+							action={canRegister ? registerButton : undefined}
 						/>
 					}
 				/>

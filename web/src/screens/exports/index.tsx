@@ -1,3 +1,5 @@
+import type { SessionState } from "../../session/session";
+import { canOperate } from "../../session/session";
 import { useState } from "react";
 import { ApiError } from "../../api/apiClient";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
@@ -13,9 +15,10 @@ import {
 
 export type ExportsScreenProps = {
 	tenantId: string;
+	session: SessionState;
 };
 
-export function ExportsScreen({ tenantId }: ExportsScreenProps) {
+export function ExportsScreen({ tenantId, session }: ExportsScreenProps) {
 	const exports = useExports(tenantId);
 	const changes = useExportChanges(tenantId);
 	const [format, setFormat] = useState<ClipExportFormat>("srt");
@@ -46,6 +49,7 @@ export function ExportsScreen({ tenantId }: ExportsScreenProps) {
 
 	return (
 		<ExportsView
+			canExecute={canOperate(session, "export", "execute")}
 			state={exports.state}
 			format={format}
 			selectedIds={selectedIds}

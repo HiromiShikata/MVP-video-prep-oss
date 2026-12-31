@@ -58,8 +58,11 @@ describe("registerStyleGuideReferenceVideo", () => {
 		expect(paths.some((path) => path.includes("draft-rules"))).toBe(false);
 		expect(vi.mocked(captureFirstFrame)).toHaveBeenCalledWith(file);
 		const frameCall = request.mock.calls.at(-1)?.[0];
-		expect(frameCall?.rawBody).toBeInstanceOf(Blob);
-		expect((frameCall?.rawBody as Blob).type).toBe("image/png");
+		if (frameCall === undefined) {
+			throw new Error("No request was sent");
+		}
+		expect(frameCall.rawBody).toBeInstanceOf(Blob);
+		expect((frameCall.rawBody as Blob).type).toBe("image/png");
 	});
 });
 
