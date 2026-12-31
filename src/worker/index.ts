@@ -51,6 +51,11 @@ app.use("*", async (c, next) => {
 });
 app.route("/api/tenants/:tenantId", createContentRoutes(contentAiPorts));
 app.route("/api/tenants/:tenantId", clipRoutes);
+app.notFound((c) =>
+	c.req.path.startsWith("/api/tenants/")
+		? c.json({ error: { code: "not_found" } }, 404)
+		: c.text("404 Not Found", 404),
+);
 
 export const CLIP_QUEUE_MAX_RETRIES = 3;
 
