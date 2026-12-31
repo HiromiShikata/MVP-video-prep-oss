@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type ProcessingEvent, type ProcessingState, transitionProcessingState } from "./processingState";
+import {
+	type ProcessingEvent,
+	type ProcessingState,
+	transitionProcessingState,
+} from "./processingState";
 
 const waiting: ProcessingState = { kind: "waiting" };
 const processing: ProcessingState = { kind: "processing" };
@@ -12,21 +16,71 @@ const cases: readonly {
 	event: ProcessingEvent;
 	expected: string;
 }[] = [
-	{ name: "start from waiting", state: waiting, event: { type: "start" }, expected: "processing" },
-	{ name: "complete from processing", state: processing, event: { type: "complete" }, expected: "completed" },
-	{ name: "fail from processing with a reason", state: processing, event: { type: "fail", reason: "limit_reached" }, expected: "failed:limit_reached" },
-	{ name: "fail with an empty reason", state: processing, event: { type: "fail", reason: " " }, expected: "failure_reason_empty" },
-	{ name: "retry from failed", state: failed, event: { type: "retry" }, expected: "waiting" },
-	{ name: "start from completed is invalid", state: completed, event: { type: "start" }, expected: "invalid_transition:completed:start" },
-	{ name: "retry from completed is invalid", state: completed, event: { type: "retry" }, expected: "invalid_transition:completed:retry" },
-	{ name: "complete from waiting is invalid", state: waiting, event: { type: "complete" }, expected: "invalid_transition:waiting:complete" },
-	{ name: "retry from processing is invalid", state: processing, event: { type: "retry" }, expected: "invalid_transition:processing:retry" },
+	{
+		name: "start from waiting",
+		state: waiting,
+		event: { type: "start" },
+		expected: "processing",
+	},
+	{
+		name: "complete from processing",
+		state: processing,
+		event: { type: "complete" },
+		expected: "completed",
+	},
+	{
+		name: "fail from processing with a reason",
+		state: processing,
+		event: { type: "fail", reason: "limit_reached" },
+		expected: "failed:limit_reached",
+	},
+	{
+		name: "fail with an empty reason",
+		state: processing,
+		event: { type: "fail", reason: " " },
+		expected: "failure_reason_empty",
+	},
+	{
+		name: "retry from failed",
+		state: failed,
+		event: { type: "retry" },
+		expected: "waiting",
+	},
+	{
+		name: "start from completed is invalid",
+		state: completed,
+		event: { type: "start" },
+		expected: "invalid_transition:completed:start",
+	},
+	{
+		name: "retry from completed is invalid",
+		state: completed,
+		event: { type: "retry" },
+		expected: "invalid_transition:completed:retry",
+	},
+	{
+		name: "complete from waiting is invalid",
+		state: waiting,
+		event: { type: "complete" },
+		expected: "invalid_transition:waiting:complete",
+	},
+	{
+		name: "retry from processing is invalid",
+		state: processing,
+		event: { type: "retry" },
+		expected: "invalid_transition:processing:retry",
+	},
 ];
 
-const describeResult = (state: ProcessingState, event: ProcessingEvent): string => {
+const describeResult = (
+	state: ProcessingState,
+	event: ProcessingEvent,
+): string => {
 	const result = transitionProcessingState(state, event);
 	if (result.ok) {
-		return result.value.kind === "failed" ? `failed:${result.value.reason}` : result.value.kind;
+		return result.value.kind === "failed"
+			? `failed:${result.value.reason}`
+			: result.value.kind;
 	}
 	if (result.error.reason === "failure_reason_empty") {
 		return "failure_reason_empty";
@@ -36,8 +90,11 @@ const describeResult = (state: ProcessingState, event: ProcessingEvent): string 
 
 describe("transitionProcessingState", () => {
 	it("moves only along waiting, processing, completed, failed and retry", () => {
-		expect(cases.map((c) => ({ name: c.name, result: describeResult(c.state, c.event) }))).toEqual(
-			cases.map((c) => ({ name: c.name, result: c.expected })),
-		);
+		expect(
+			cases.map((c) => ({
+				name: c.name,
+				result: describeResult(c.state, c.event),
+			})),
+		).toEqual(cases.map((c) => ({ name: c.name, result: c.expected })));
 	});
 });
