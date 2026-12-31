@@ -43,4 +43,55 @@ describe("allowed", () => {
 		expect(results).toHaveLength(permissionCases.length);
 		expect(results.every((result) => result === false)).toBe(true);
 	});
+	it.each([
+		{
+			name: "allows an organization overlap",
+			itemOrganizationIds: ["organization-a"],
+			grantOrganizationIds: ["organization-a", "organization-b"],
+			expected: true,
+		},
+		{
+			name: "refuses when organizations do not overlap",
+			itemOrganizationIds: ["organization-a"],
+			grantOrganizationIds: ["organization-b"],
+			expected: false,
+		},
+		{
+			name: "refuses an item without organizations for an organization grant",
+			itemOrganizationIds: [],
+			grantOrganizationIds: ["organization-a"],
+			expected: false,
+		},
+	])(
+		"$name",
+		async ({ itemOrganizationIds, grantOrganizationIds, expected }) => {
+			const organizationActor: PermissionActor = {
+				isSuperAdmin: false,
+				tenantId: "tenant-a",
+				tenantUserId: "user-a",
+				tenantUserStatus: "active",
+				grants: [
+					{
+						roleKind: "custom",
+						permissionCode: "style_guide",
+						operations: ["view"],
+						visibleScope: "organization",
+						roleOrganizationIds: grantOrganizationIds,
+					},
+				],
+			};
+
+			const result = await allowed(
+				organizationActor,
+				"tenant-a",
+				"style_guide",
+				"view",
+				{ findByTenantUser: async () => organizationActor.grants },
+				itemOrganizationIds,
+				null,
+			);
+
+			expect(result).toBe(expected);
+		},
+	);
 });
