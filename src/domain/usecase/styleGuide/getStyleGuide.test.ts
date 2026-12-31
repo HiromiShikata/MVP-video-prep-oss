@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getStyleGuide } from "./getStyleGuide";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 const actor: PermissionActor = {
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
@@ -25,7 +26,17 @@ describe("getStyleGuide", () => {
 	it("returns the guide", async () => {
 		const result = await getStyleGuide(
 			{
-				styleGuides: { findById: async () => guide },
+				styleGuides: {
+					findById: async () => guide,
+					findRules: async () => [],
+					save: async () => undefined,
+					saveRule: async () => undefined,
+					findRule: async () => null,
+					findAll: async () => [],
+					saveReferenceVideo: async () => undefined,
+					findReferenceVideos: async () => [],
+					findReferenceVideo: async () => null,
+				} satisfies StyleGuideRepository,
 				grants: { findByTenantUser: async () => actor.grants },
 			},
 			{ actor, tenantId: "tenant-a", styleGuideId: "guide-a" },
@@ -35,7 +46,17 @@ describe("getStyleGuide", () => {
 	it("hides another tenant", async () => {
 		const result = await getStyleGuide(
 			{
-				styleGuides: { findById: async () => null },
+				styleGuides: {
+					findById: async () => null,
+					findRules: async () => [],
+					save: async () => undefined,
+					saveRule: async () => undefined,
+					findRule: async () => null,
+					findAll: async () => [],
+					saveReferenceVideo: async () => undefined,
+					findReferenceVideos: async () => [],
+					findReferenceVideo: async () => null,
+				} satisfies StyleGuideRepository,
 				grants: { findByTenantUser: async () => actor.grants },
 			},
 			{ actor, tenantId: "tenant-a", styleGuideId: "guide-b" },

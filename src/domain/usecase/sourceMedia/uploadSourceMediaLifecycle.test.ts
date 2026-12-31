@@ -5,6 +5,8 @@ import { completeSourceMediaUpload } from "./completeSourceMediaUpload";
 import { abortSourceMediaUpload } from "./abortSourceMediaUpload";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { SourceMediaUploadSession } from "../adapter-interface/repository/SourceMediaRepository";
+import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
+import type { FileStorage } from "../adapter-interface/external/FileStorage";
 const actor: PermissionActor = {
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
@@ -22,7 +24,14 @@ const actor: PermissionActor = {
 const media = {
 	id: "media-a",
 	tenantId: "tenant-a",
+	name: "Example Recording",
 	fileKey: "tenants/tenant-a/source-media/media-a",
+	durationSeconds: 30,
+	processingState: { kind: "waiting" as const },
+	rightsConfirmedAt: "2026-01-01T00:00:00Z",
+	registeredByTenantUserId: "user-a",
+	registeredAt: "2026-01-01T00:00:00Z",
+	retentionExpiresAt: "2026-02-01T00:00:00Z",
 };
 const makeDeps = () => {
 	let session: SourceMediaUploadSession | null = null;
@@ -43,6 +52,9 @@ const makeDeps = () => {
 		delete: async () => {
 			calls.push("delete");
 		},
+		save: async () => undefined,
+		findExpired: async () => [],
+		findAll: async () => [],
 	};
 	const files = {
 		createMultipartUpload: async () => "upload-a",
@@ -59,8 +71,8 @@ const makeDeps = () => {
 		delete: async () => undefined,
 	};
 	return {
-		sourceMedia,
-		files,
+		sourceMedia: sourceMedia satisfies SourceMediaRepository,
+		files: files satisfies FileStorage,
 		grants: { findByTenantUser: async () => actor.grants },
 		calls,
 		getSession: () => session,

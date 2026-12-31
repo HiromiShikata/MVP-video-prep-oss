@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getSourceMedia } from "./getSourceMedia";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 const actor: PermissionActor = {
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
@@ -19,7 +20,16 @@ describe("getSourceMedia", () => {
 	it("returns not_found for another tenant", async () => {
 		const result = await getSourceMedia(
 			{
-				sourceMedia: { findById: async () => null },
+				sourceMedia: {
+					findById: async () => null,
+					findExpired: async () => [],
+					save: async () => undefined,
+					delete: async () => undefined,
+					findAll: async () => [],
+					findUploadSession: async () => null,
+					saveUploadSession: async () => undefined,
+					deleteUploadSession: async () => undefined,
+				} satisfies SourceMediaRepository,
 				grants: { findByTenantUser: async () => actor.grants },
 			},
 			{ actor, tenantId: "tenant-a", sourceMediaId: "media-b" },
