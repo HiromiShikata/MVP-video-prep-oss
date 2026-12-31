@@ -96,16 +96,16 @@ describe("SessionSummaryGetUseCase", () => {
 		});
 	});
 	it("returns no tenant or permissions for a suspended-only member", async () => {
-		tenantUsers[0] = { ...tenantUsers[0], status: "suspended" };
+		tenantUsers[0] = { ...tenantUsers[0], status: "suspended" as const };
 		const result = await create()({ user });
 		expect(result).toMatchObject({
 			ok: true,
 			value: { tenant: null, grantedPermissions: [] },
 		});
-		tenantUsers[0] = { ...tenantUsers[0], status: "active" };
+		tenantUsers[0] = { ...tenantUsers[0], status: "active" as const };
 	});
 	it("grants every defined operation to an owner", async () => {
-		grants[0] = { ...grants[0], roleKind: "owner" };
+		grants[0] = { ...grants[0], roleKind: "owner" as const };
 		const result = await create()({ user });
 		expect(result.ok && result.value.grantedPermissions).toEqual(
 			permissionCodes.map((permissionCode) => ({
