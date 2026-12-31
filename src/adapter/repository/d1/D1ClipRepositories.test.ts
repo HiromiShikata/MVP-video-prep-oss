@@ -95,26 +95,38 @@ describe("D1 clip repositories", () => {
 		expect(await repository.findByClipCandidate("tenant-b", "c-1")).toBeNull();
 	});
 
-	it("replaces checks per style guide and reads them back", async () => {
+	it("replaces the stored check run of a candidate and reads it back with its snapshots", async () => {
 		const repository = new D1ClipCandidateCheckRepository(local.env.DB);
-		const check = (id: string, verdict: "match" | "fix" | "undecided") => ({
-			id,
-			clipCandidateId: "c-1",
-			styleGuideId: "g-1",
-			itemCode: "duration" as const,
-			verdict,
+		const row = (id: string, verdict: "match" | "fix" | "undecided") => ({
+			check: {
+				id,
+				clipCandidateId: "c-1",
+				styleGuideId: "g-1",
+				itemCode: "duration" as const,
+				verdict,
+			},
+			rule: { itemCode: "duration" as const, targetSeconds: 10 },
+			observation: {
+				durationSeconds: 12,
+				subtitlePosition: null,
+				maxSubtitleCharsPerLine: null,
+			},
 		});
-		await repository.replaceForStyleGuide("tenant-a", "c-1", "g-1", [
-			check("k-1", "fix"),
-		]);
-		await repository.replaceForStyleGuide("tenant-a", "c-1", "g-1", [
-			check("k-2", "match"),
-		]);
+		await repository.replaceForClipCandidate("tenant-a", "c-1", {
+			styleGuide: { id: "g-1", name: "First" },
+			items: [row("k-1", "fix")],
+		});
+		await repository.replaceForClipCandidate("tenant-a", "c-1", {
+			styleGuide: { id: "g-1", name: "Renamed" },
+			items: [row("k-2", "match")],
+		});
+		expect(await repository.findRunByClipCandidate("tenant-a", "c-1")).toEqual({
+			styleGuide: { id: "g-1", name: "Renamed" },
+			items: [{ ...row("k-2", "match") }],
+		});
 		expect(
-			(await repository.findByClipCandidate("tenant-a", "c-1")).map(
-				(item) => item.verdict,
-			),
-		).toEqual(["match"]);
+			await repository.findRunByClipCandidate("tenant-b", "c-1"),
+		).toBeNull();
 	});
 
 	it("stores transcript segments per chunk and replaces a chunk without duplicates", async () => {

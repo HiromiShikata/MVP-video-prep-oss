@@ -150,8 +150,11 @@ beforeEach(async () => {
 	aiMode = "ok";
 	await local.env.DB.batch([
 		local.env.DB.prepare("DELETE FROM source_media"),
+		local.env.DB.prepare("DELETE FROM style_guide_rules"),
+		local.env.DB.prepare("DELETE FROM style_guides"),
 		local.env.DB.prepare("DELETE FROM clip_candidates"),
 		local.env.DB.prepare("DELETE FROM clip_candidate_checks"),
+		local.env.DB.prepare("DELETE FROM clip_check_runs"),
 		local.env.DB.prepare("DELETE FROM clip_subtitle_lines"),
 		local.env.DB.prepare("DELETE FROM clip_subtitle_drafts"),
 		local.env.DB.prepare("DELETE FROM transcript_segments"),
@@ -598,7 +601,12 @@ describe("Part A item 5: clip checks", () => {
 		await local.env.DB.prepare(
 			"INSERT INTO style_guide_rules (id, style_guide_id, status, value_json) VALUES (?,?,?,?)",
 		)
-			.bind("rule-d", "guide-new", "confirmed", JSON.stringify({ itemCode: "duration", targetSeconds: 10 }))
+			.bind(
+				"rule-d",
+				"guide-new",
+				"confirmed",
+				JSON.stringify({ itemCode: "duration", targetSeconds: 10 }),
+			)
 			.run();
 		const expected = {
 			items: [
@@ -628,5 +636,36 @@ describe("Part A item 5: clip checks", () => {
 		const listed = await request(checksPath, "full");
 		expect(listed.status).toBe(200);
 		expect(await listed.json()).toEqual(expected);
+	});
+
+	it("lists no rows before a check, with the style guide a check would use, and checks a named guide", async () => {
+		await seedCandidateAndGuides();
+		await insertGuide("guide-old", "Older guide", "2026-01-01T00:00:00.000Z");
+		await insertGuide("guide-new", "Newer guide", "2026-02-01T00:00:00.000Z");
+		const listedBefore = await request(checksPath, "full");
+		expect(listedBefore.status).toBe(200);
+		expect(await listedBefore.json()).toEqual({
+			items: [],
+			total: 0,
+			clipCandidate: expect.objectContaining({ id: "cand-c" }),
+			styleGuide: { id: "guide-new", name: "Newer guide" },
+		});
+		const named = await request(checksPath, "full", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ styleGuideId: "guide-old" }),
+		});
+		expect(named.status).toBe(200);
+		expect(await named.json()).toMatchObject({
+			total: 0,
+			styleGuide: { id: "guide-old", name: "Older guide" },
+		});
+	});
+
+	it("answers the listing with a null style guide when no guide exists", async () => {
+		await seedCandidateAndGuides();
+		const listed = await request(checksPath, "full");
+		expect(listed.status).toBe(200);
+		expect(await listed.json()).toMatchObject({ items: [], styleGuide: null });
 	});
 });

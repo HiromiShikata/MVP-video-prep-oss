@@ -1,4 +1,8 @@
-import type { StyleGuideRule, SubtitlePosition } from "./styleGuideRule";
+import type {
+	StyleGuideRule,
+	StyleRuleValue,
+	SubtitlePosition,
+} from "./styleGuideRule";
 
 export type CheckVerdict = "match" | "fix" | "undecided";
 
@@ -14,6 +18,19 @@ export type ClipCandidateCheck = {
 	styleGuideId: string;
 	itemCode: StyleGuideRule["value"]["itemCode"];
 	verdict: CheckVerdict;
+};
+
+/** One criterion of a check run: the rule as it was when checked, what the candidate showed, and the verdict. */
+export type ClipCheckRow = {
+	check: ClipCandidateCheck;
+	rule: StyleRuleValue;
+	observation: ClipObservation;
+};
+
+/** The stored result of the latest check run of a clip candidate. */
+export type ClipCheckRun = {
+	styleGuide: { id: string; name: string };
+	items: readonly ClipCheckRow[];
 };
 
 export const judgeCheckVerdict = (

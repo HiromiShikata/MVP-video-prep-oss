@@ -54,12 +54,12 @@ export const getClipDashboard = async (
 			(candidate) => candidate.status === "proposed",
 		).length;
 		for (const candidate of candidates) {
-			const checks = await deps.checks.findByClipCandidate(
+			const run = await deps.checks.findRunByClipCandidate(
 				input.tenantId,
 				candidate.id,
 			);
-			dashboard.itemsToFix += checks.filter(
-				(check) => check.verdict === "fix",
+			dashboard.itemsToFix += (run?.items ?? []).filter(
+				(item) => item.check.verdict === "fix",
 			).length;
 		}
 	}

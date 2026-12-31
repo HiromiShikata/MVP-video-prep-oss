@@ -212,10 +212,15 @@ describe("checks against the confirmed style guide rules", () => {
 				tenantId,
 				clipCandidateId: "candidate-a",
 				styleGuideId: "guide-a",
+				visibleStyleGuides: [...fakes.state.styleGuides.values()],
 			},
 		);
 		expect(
-			result.ok && result.value.map((check) => [check.itemCode, check.verdict]),
+			result.ok &&
+				result.value.items.map((item) => [
+					item.check.itemCode,
+					item.check.verdict,
+				]),
 		).toEqual([
 			["duration", "match"],
 			["subtitle_position", "match"],
@@ -254,11 +259,12 @@ describe("checks against the confirmed style guide rules", () => {
 				tenantId,
 				clipCandidateId: "candidate-a",
 				styleGuideId: "guide-a",
+				visibleStyleGuides: [...fakes.state.styleGuides.values()],
 			},
 		);
-		expect(result.ok && result.value.map((check) => check.verdict)).toEqual([
-			"undecided",
-		]);
+		expect(
+			result.ok && result.value.items.map((item) => item.check.verdict),
+		).toEqual(["undecided"]);
 	});
 });
 

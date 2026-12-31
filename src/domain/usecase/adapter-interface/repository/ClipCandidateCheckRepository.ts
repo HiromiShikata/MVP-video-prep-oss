@@ -1,14 +1,13 @@
-import type { ClipCandidateCheck } from "../../../entity/clipCandidateCheck";
+import type { ClipCheckRun } from "../../../entity/clipCandidateCheck";
 
 export interface ClipCandidateCheckRepository {
-	replaceForStyleGuide(
+	replaceForClipCandidate(
 		tenantId: string,
 		clipCandidateId: string,
-		styleGuideId: string,
-		checks: readonly ClipCandidateCheck[],
+		run: ClipCheckRun,
 	): Promise<void>;
-	findByClipCandidate(
+	findRunByClipCandidate(
 		tenantId: string,
 		clipCandidateId: string,
-	): Promise<readonly ClipCandidateCheck[]>;
+	): Promise<ClipCheckRun | null>;
 }

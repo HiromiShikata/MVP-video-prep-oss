@@ -30,7 +30,10 @@ import {
 import {
 	listClipChecks,
 	runClipChecks,
+	type ClipChecksView,
 } from "../../../domain/usecase/clip/clipChecks";
+import { listStyleGuides } from "../../../domain/usecase/styleGuide/listStyleGuides";
+import { D1TenantUserOrganizationRepository } from "../../repository/d1/D1TenantUserOrganizationRepository";
 import {
 	downloadExport,
 	getExport,
@@ -86,12 +89,30 @@ const statusOf = (reason: ClipUseCaseError["reason"]): ContentfulStatusCode => {
 		case "already_in_status":
 		case "already_running":
 		case "candidates_exist":
+		case "style_guide_missing":
 			return 409;
 		case "service_failed":
 		case "limit_reached":
 			return 502;
 	}
 };
+
+/** The style guides the request's actor may view; the actor already carries its grants. */
+const visibleStyleGuides = (
+	env: WorkerEnv,
+	actor: PermissionActor,
+	tenantId: string,
+) =>
+	listStyleGuides(
+		{
+			styleGuides: createClipDependencies(env).styleGuideRecords,
+			grants: {
+				findByTenantUser: () => Promise.resolve(actor.grants),
+			},
+			tenantUserOrganizations: new D1TenantUserOrganizationRepository(env.DB),
+		},
+		{ actor, tenantId },
+	);
 
 const respond = <Value>(
 	c: RouteContext,
@@ -403,32 +424,47 @@ clipRoutes.put("/clip-candidates/:clipCandidateId/subtitles", async (c) => {
 		200,
 	);
 });
+const checksBody = (view: ClipChecksView) => ({
+	items: view.items,
+	total: view.items.length,
+	clipCandidate: view.clipCandidate,
+	styleGuide: view.styleGuide,
+});
+
 clipRoutes.post("/clip-candidates/:clipCandidateId/checks", async (c) => {
 	const body = await readJson(c.req);
-	if (!isRecord(body) || typeof body.styleGuideId !== "string") {
+	const styleGuideId = isRecord(body) ? body.styleGuideId : undefined;
+	if (styleGuideId !== undefined && typeof styleGuideId !== "string") {
 		return invalid(c, "style_guide_id");
+	}
+	const listed = await visibleStyleGuides(c.env, actorOf(c), tenantIdOf(c));
+	if (!listed.ok) {
+		return respond(c, listed, 200);
 	}
 	const result = await runClipChecks(createClipDependencies(c.env), {
 		actor: actorOf(c),
 		tenantId: tenantIdOf(c),
 		clipCandidateId: pathParam(c, "clipCandidateId"),
-		styleGuideId: body.styleGuideId,
+		styleGuideId,
+		visibleStyleGuides: listed.value,
 	});
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json(listOf(result.value), 200);
+	return c.json(checksBody(result.value), 200);
 });
 clipRoutes.get("/clip-candidates/:clipCandidateId/checks", async (c) => {
+	const listed = await visibleStyleGuides(c.env, actorOf(c), tenantIdOf(c));
 	const result = await listClipChecks(createClipDependencies(c.env), {
 		actor: actorOf(c),
 		tenantId: tenantIdOf(c),
 		clipCandidateId: pathParam(c, "clipCandidateId"),
+		visibleStyleGuides: listed.ok ? listed.value : [],
 	});
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json(listOf(result.value), 200);
+	return c.json(checksBody(result.value), 200);
 });
 
 clipRoutes.get("/exports", async (c) => {
