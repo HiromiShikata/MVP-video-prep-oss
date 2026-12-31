@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { getPlatformProxy } from "wrangler";
+import { D1SourceMediaRepository } from "./D1SourceMediaRepository";
+
+describe("D1SourceMediaRepository", () => {
+	it("round-trips media, upload sessions, expiry queries, and deletion", async () => {
+		const { env, dispose } = await getPlatformProxy({ persist: false });
+		try {
+			const repository = new D1SourceMediaRepository(env.DB);
+			const media = {
+				id: "media-a",
+				tenantId: "tenant-a",
+				name: "Example Recording",
+				fileKey: "tenants/tenant-a/source-media/media-a",
+				durationSeconds: 30,
+				processingState: { kind: "waiting" as const },
+				rightsConfirmedAt: "2026-01-01T00:00:00Z",
+				registeredByTenantUserId: "user-a",
+				registeredAt: "2026-01-01T00:00:00Z",
+				retentionExpiresAt: "2026-02-01T00:00:00.000Z",
+			};
+			await repository.save(media);
+			await repository.saveUploadSession("tenant-a", "media-a", {
+				storageUploadId: "upload-a",
+				uploadedParts: [{ partNumber: 1, etag: "etag-1" }],
+			});
+			expect(await repository.findById("tenant-a", "media-a")).toEqual(media);
+			expect(await repository.findById("tenant-b", "media-a")).toBeNull();
+			expect(await repository.findAll("tenant-a")).toEqual([media]);
+			expect(await repository.findUploadSession("tenant-a", "media-a")).toEqual(
+				{
+					storageUploadId: "upload-a",
+					uploadedParts: [{ partNumber: 1, etag: "etag-1" }],
+				},
+			);
+			expect(
+				(await repository.findExpired("2026-02-01T00:00:00Z")).map(
+					(item) => item.id,
+				),
+			).toEqual(["media-a"]);
+			await repository.deleteUploadSession("tenant-a", "media-a");
+			expect(
+				await repository.findUploadSession("tenant-a", "media-a"),
+			).toBeNull();
+			await repository.delete("media-a");
+			expect(await repository.findById("tenant-a", "media-a")).toBeNull();
+		} finally {
+			await dispose();
+		}
+	});
+});

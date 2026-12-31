@@ -1,0 +1,258 @@
+import { describe, expect, it } from "vitest";
+import { Hono } from "hono";
+import { getPlatformProxy } from "wrangler";
+import { contentRoutes } from "./contentRoutes";
+import type { Env } from "../../../worker/env";
+import type { PermissionActor } from "../../../domain/entity/permissionDecision";
+
+const app = new Hono<{
+	Bindings: Env;
+	Variables: { actor: PermissionActor | undefined };
+}>();
+app.use("/api/tenants/:tenantId/*", async (c, next) => {
+	c.set(
+		"actor",
+		c.req.header("x-test-actor")
+			? JSON.parse(c.req.header("x-test-actor") as string)
+			: undefined,
+	);
+	await next();
+});
+app.route("/api/tenants/:tenantId", contentRoutes);
+const actor = (
+	operations: readonly ("view" | "create" | "edit" | "register" | "delete")[],
+): PermissionActor => ({
+	tenantId: "tenant-a",
+	tenantUserId: "user-a",
+	tenantUserStatus: "active",
+	grants: [
+		{
+			roleKind: "custom",
+			permissionCode: "style_guide",
+			operations,
+			visibleScope: "tenant",
+			roleOrganizationIds: [],
+		},
+		{
+			roleKind: "custom",
+			permissionCode: "media",
+			operations,
+			visibleScope: "tenant",
+			roleOrganizationIds: [],
+		},
+	],
+});
+const request = (
+	path: string,
+	init: RequestInit = {},
+	currentActor: PermissionActor | undefined = actor([
+		"view",
+		"create",
+		"edit",
+		"register",
+		"delete",
+	]),
+	env?: Env,
+) =>
+	app.request(
+		path,
+		{
+			...init,
+			headers: {
+				...(init.headers ?? {}),
+				...(currentActor
+					? { "x-test-actor": JSON.stringify(currentActor) }
+					: {}),
+			},
+		},
+		env,
+	);
+
+describe("contentRoutes", () => {
+	it("returns unauthenticated for every route without an actor", async () => {
+		const paths = [
+			"/api/tenants/tenant-a/style-guides",
+			"/api/tenants/tenant-a/style-guides/guide-a",
+			"/api/tenants/tenant-a/style-guides/guide-a/rules",
+			"/api/tenants/tenant-a/style-guides/guide-a/reference-videos",
+			"/api/tenants/tenant-a/source-media",
+			"/api/tenants/tenant-a/source-media/media-a",
+			"/api/tenants/tenant-a/source-media/media-a/upload-parts",
+			"/api/tenants/tenant-a/source-media/media-a/upload-parts/1",
+			"/api/tenants/tenant-a/source-media/media-a/upload-parts/complete",
+		];
+		const results = await Promise.all(
+			paths.map(async (path) => (await request(path, {}, undefined)).status),
+		);
+		expect(results).toEqual(paths.map(() => 401));
+	});
+	it("creates and reads a style guide and rule", async () => {
+		const { env, dispose } = await getPlatformProxy({ persist: false });
+		try {
+			const createResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				actor(["create", "view", "edit"]),
+				env,
+			);
+			expect(createResponse.status).toBe(201);
+			const guide = (await createResponse.json()) as { id: string };
+			const ruleResponse = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/rules`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						status: "draft",
+						value: { itemCode: "duration", targetSeconds: 30 },
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				actor(["edit", "view"]),
+				env,
+			);
+			expect(ruleResponse.status).toBe(201);
+			expect(
+				await (
+					await request(
+						`/api/tenants/tenant-a/style-guides/${guide.id}/rules`,
+						{},
+						actor(["view"]),
+						env,
+					)
+				).json(),
+			).toHaveLength(1);
+		} finally {
+			await dispose();
+		}
+	});
+	it("maps forbidden, cross-tenant, and missing rights to the specified responses", async () => {
+		const { env, dispose } = await getPlatformProxy({ persist: false });
+		try {
+			expect(
+				(
+					await request(
+						"/api/tenants/tenant-a/style-guides",
+						{},
+						actor([]),
+						env,
+					)
+				).status,
+			).toBe(403);
+			expect(
+				(
+					await request(
+						"/api/tenants/tenant-b/style-guides/guide-a",
+						{},
+						actor(["view"]),
+						env,
+					)
+				).status,
+			).toBe(404);
+			const response = await request(
+				"/api/tenants/tenant-a/source-media",
+				{
+					method: "POST",
+					body: JSON.stringify({
+						name: "Example Recording",
+						durationSeconds: 10,
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				actor(["register"]),
+				env,
+			);
+			expect(response.status).toBe(400);
+			expect(await response.json()).toEqual({ error: "rights_not_confirmed" });
+		} finally {
+			await dispose();
+		}
+	});
+	it("registers multipart media, reads it from storage, and aborts it", async () => {
+		const { env, dispose } = await getPlatformProxy({ persist: false });
+		try {
+			const currentActor = actor(["view", "register", "delete"]);
+			const registered = await request(
+				"/api/tenants/tenant-a/source-media",
+				{
+					method: "POST",
+					body: JSON.stringify({
+						name: "Example Recording",
+						durationSeconds: 10,
+						rightsConfirmed: true,
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			expect(registered.status).toBe(201);
+			const media = (await registered.json()) as {
+				id: string;
+				fileKey: string;
+			};
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/source-media/${media.id}/upload-parts`,
+						{ method: "POST" },
+						currentActor,
+						env,
+					)
+				).status,
+			).toBe(201);
+			const first = await request(
+				`/api/tenants/tenant-a/source-media/${media.id}/upload-parts/1`,
+				{
+					method: "PUT",
+					body: new Uint8Array([1, 2]),
+					headers: { "content-type": "application/octet-stream" },
+				},
+				currentActor,
+				env,
+			);
+			expect(first.status).toBe(200);
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/source-media/${media.id}/upload-parts/complete`,
+						{ method: "POST" },
+						currentActor,
+						env,
+					)
+				).status,
+			).toBe(200);
+			expect(
+				Array.from(
+					(await env.MEDIA.get(media.fileKey))?.arrayBuffer
+						? new Uint8Array(
+								await (await env.MEDIA.get(media.fileKey))?.arrayBuffer(),
+							)
+						: [],
+				),
+			).toEqual([1, 2]);
+			const aborted = await request(
+				`/api/tenants/tenant-a/source-media/${media.id}/upload-parts`,
+				{ method: "DELETE" },
+				currentActor,
+				env,
+			);
+			expect(aborted.status).toBe(204);
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/source-media/${media.id}`,
+						{},
+						currentActor,
+						env,
+					)
+				).status,
+			).toBe(404);
+		} finally {
+			await dispose();
+		}
+	});
+});
