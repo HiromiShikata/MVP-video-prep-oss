@@ -1,6 +1,5 @@
 import { type DomainResult, fail, succeed } from "../result";
 import { parseCsv } from "../csv";
-import type { DisplayLanguage } from "./user";
 import type { Timestamp } from "./timestamp";
 
 export type UserOrganizationImport = {
@@ -21,7 +20,6 @@ export type ImportRowError = {
 		| "name_duplicated"
 		| "email_invalid"
 		| "email_duplicated"
-		| "display_language_invalid"
 		| "organization_not_found";
 };
 
@@ -31,22 +29,22 @@ export type UserImportRow = {
 	rowNumber: number;
 	email: string;
 	name: string;
-	displayLanguage: DisplayLanguage;
 	organizationName: string;
 };
 
 export type ImportValidationError = { rowErrors: readonly ImportRowError[] };
 
 export const organizationImportHeader = ["name"] as const;
-export const userImportHeader = [
+export const userImportHeader = ["email", "name", "organizationName"] as const;
+
+const maxNameLength = 100;
+const emailPattern = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
+const legacyUserImportHeader = [
 	"email",
 	"name",
 	"displayLanguage",
 	"organizationName",
 ] as const;
-
-const maxNameLength = 100;
-const emailPattern = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
 const sameHeader = (
 	cells: readonly string[],
@@ -120,9 +118,12 @@ export const validateUserImportCsv = (
 ): DomainResult<readonly UserImportRow[], ImportValidationError> => {
 	const records = parseCsv(text);
 	const [headerRecord, ...body] = records;
+	const legacyHeader =
+		headerRecord !== undefined &&
+		sameHeader(headerRecord.cells, legacyUserImportHeader);
 	if (
 		headerRecord === undefined ||
-		!sameHeader(headerRecord.cells, userImportHeader)
+		(!sameHeader(headerRecord.cells, userImportHeader) && !legacyHeader)
 	) {
 		return fail({
 			rowErrors: [
@@ -137,19 +138,18 @@ export const validateUserImportCsv = (
 	const errors: ImportRowError[] = [];
 	const emails = new Set<string>();
 	for (const record of body) {
-		if (record.cells.length !== userImportHeader.length) {
+		if (record.cells.length !== (legacyHeader ? 4 : userImportHeader.length)) {
 			errors.push({
 				rowNumber: record.rowNumber,
 				reason: "column_count_mismatch",
 			});
 			continue;
 		}
-		const [
-			rawEmail = "",
-			rawName = "",
-			rawLanguage = "",
-			rawOrganization = "",
-		] = record.cells.map((cell) => cell.trim());
+		const [rawEmail = "", rawName = "", rawOrganization = ""] = legacyHeader
+			? [record.cells[0], record.cells[1], record.cells[3]].map((cell) =>
+					(cell ?? "").trim(),
+				)
+			: record.cells.map((cell) => cell.trim());
 		const email = rawEmail.toLowerCase();
 		const nameError = validateName(rawName);
 		if (!emailPattern.test(email)) {
@@ -167,13 +167,6 @@ export const validateUserImportCsv = (
 			errors.push({ rowNumber: record.rowNumber, reason: nameError });
 			continue;
 		}
-		if (rawLanguage !== "ja" && rawLanguage !== "en") {
-			errors.push({
-				rowNumber: record.rowNumber,
-				reason: "display_language_invalid",
-			});
-			continue;
-		}
 		if (!existingOrganizationNames.includes(rawOrganization)) {
 			errors.push({
 				rowNumber: record.rowNumber,
@@ -186,7 +179,6 @@ export const validateUserImportCsv = (
 			rowNumber: record.rowNumber,
 			email,
 			name: rawName,
-			displayLanguage: rawLanguage,
 			organizationName: rawOrganization,
 		});
 	}

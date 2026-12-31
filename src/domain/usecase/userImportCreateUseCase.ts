@@ -170,7 +170,7 @@ export const UserImportCreateUseCase =
 					id: d.idGenerator.generate(),
 					email: row.email,
 					name: row.name.trim(),
-					displayLanguage: row.displayLanguage,
+					displayLanguage: "ja",
 					passwordHash: null,
 					accountKind: "member" as const,
 				};

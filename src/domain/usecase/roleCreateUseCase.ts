@@ -25,6 +25,7 @@ export type RoleView = {
 	kind: "owner" | "custom";
 	permissions: RoleInputPermission[];
 	organizationIds: string[];
+	memberCount?: number;
 };
 const build = async (
 	d: {
