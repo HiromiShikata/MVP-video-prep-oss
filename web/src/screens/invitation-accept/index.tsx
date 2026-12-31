@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../../api/apiClient";
 import { PRODUCT_NAME } from "../../../../src/domain/product";
 import type { SessionState } from "../../session/session";
 import type { ResourceState } from "../../api/resourceState";
 import {
 	hasInvitationAcceptErrors,
+	invitationAcceptFailureMessage,
 	invitationUnusableMessage,
 	validateInvitationAccept,
 	type InvitationAcceptErrors,
@@ -24,11 +24,6 @@ const NO_ERRORS: InvitationAcceptErrors = {
 	password: null,
 	passwordConfirmation: null,
 };
-
-const acceptFailureMessage = (error: unknown): string =>
-	error instanceof ApiError && error.status === 0
-		? "通信できませんでした。時間をおいて再度お試しください。"
-		: "登録できませんでした。入力内容を確認して再度お試しください。";
 
 export function InvitationAcceptScreen({
 	token,
@@ -87,7 +82,7 @@ export function InvitationAcceptScreen({
 			(session) => onAccepted(session),
 			(error: unknown) => {
 				setIsSubmitting(false);
-				setSubmitErrorMessage(acceptFailureMessage(error));
+				setSubmitErrorMessage(invitationAcceptFailureMessage(error));
 			},
 		);
 	};
