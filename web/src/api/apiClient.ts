@@ -40,6 +40,13 @@ export type ApiRequest = {
 	path: string;
 	body?: unknown;
 	/**
+	 * Sent as the raw request body instead of `body`. A Blob is sent as an
+	 * octet stream, and FormData keeps the multipart boundary the browser sets.
+	 */
+	rawBody?: Blob | FormData;
+	/** Aborts the request; the promise then rejects with a network error. */
+	signal?: AbortSignal;
+	/**
 	 * Authentication endpoints answer 401 for a wrong password or an unusable
 	 * invitation. Those answers belong to the screen that sent the request, so
 	 * they must not send the user back to the login screen.
@@ -80,18 +87,36 @@ const parseErrorBody = (
 	};
 };
 
+const requestHeaders = (request: ApiRequest): Record<string, string> => {
+	if (request.rawBody instanceof Blob) {
+		return {
+			Accept: "application/json",
+			"Content-Type": "application/octet-stream",
+		};
+	}
+	if (request.rawBody !== undefined || request.body === undefined) {
+		return { Accept: "application/json" };
+	}
+	return { Accept: "application/json", "Content-Type": "application/json" };
+};
+
 export const createApiClient = (options: ApiClientOptions): ApiClient => ({
 	async request<T>(request: ApiRequest): Promise<T> {
 		const hasBody = request.body !== undefined;
+		const rawBody = request.rawBody;
 		let response: Response;
 		try {
 			response = await options.fetchFunction(request.path, {
 				method: request.method,
 				credentials: "same-origin",
-				headers: hasBody
-					? { Accept: "application/json", "Content-Type": "application/json" }
-					: { Accept: "application/json" },
-				body: hasBody ? JSON.stringify(request.body) : undefined,
+				headers: requestHeaders(request),
+				body:
+					rawBody !== undefined
+						? rawBody
+						: hasBody
+							? JSON.stringify(request.body)
+							: undefined,
+				signal: request.signal,
 			});
 		} catch {
 			throw new ApiError(0, "network_error");

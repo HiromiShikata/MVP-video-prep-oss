@@ -1,0 +1,124 @@
+import { Upload } from "lucide-react";
+import { Button } from "../../../../components/ui/Button";
+import {
+	PageHeader,
+	type Breadcrumb,
+} from "../../../../components/ui/PageHeader";
+import { SelectField } from "../../../../components/ui/SelectField";
+import { TextField } from "../../../../components/ui/TextField";
+import { videoFileInputAccept } from "../../../../format/videoFile";
+import type {
+	ReferenceVideoForm,
+	ReferenceVideoFormErrors,
+} from "../../domain/referenceVideoForm";
+
+export type ReferenceVideoRegistrationViewProps = {
+	breadcrumbs: ReadonlyArray<Breadcrumb>;
+	form: ReferenceVideoForm;
+	errors: ReferenceVideoFormErrors;
+	isSaving: boolean;
+	failureMessage: string | null;
+	onSelectFile: (file: File | null) => void;
+	onChangeDuration: (durationText: string) => void;
+	onSubmit: () => void;
+	onCancel: () => void;
+};
+
+const kindOptions = [{ value: "finished", label: "完成版" }];
+
+export function ReferenceVideoRegistrationView({
+	breadcrumbs,
+	form,
+	errors,
+	isSaving,
+	failureMessage,
+	onSelectFile,
+	onChangeDuration,
+	onSubmit,
+	onCancel,
+}: ReferenceVideoRegistrationViewProps) {
+	return (
+		<div className="flex flex-col gap-6 p-6">
+			<PageHeader
+				breadcrumbs={breadcrumbs}
+				title="参考動画の登録"
+				action={
+					isSaving ? (
+						<Button variant="secondary" onClick={onCancel}>
+							送信を取りやめる
+						</Button>
+					) : (
+						<Button onClick={onSubmit}>
+							<Upload aria-hidden="true" size={18} />
+							登録
+						</Button>
+					)
+				}
+			/>
+			<section className="flex flex-col gap-4 rounded-lg border border-border bg-background p-6">
+				<h2 className="text-xl font-bold text-foreground">動画</h2>
+				<div className="flex flex-col gap-1">
+					<span className="text-sm font-bold text-foreground">
+						動画のファイル
+					</span>
+					<div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border p-6">
+						<Upload
+							aria-hidden="true"
+							size={24}
+							className="text-muted-foreground"
+						/>
+						<label className="inline-flex min-h-10 cursor-pointer items-center rounded-md border border-border bg-background px-4 text-base font-bold text-foreground hover:bg-muted">
+							ファイルを選ぶ
+							<input
+								type="file"
+								name="file"
+								accept={videoFileInputAccept}
+								disabled={isSaving}
+								className="sr-only"
+								onChange={(event) =>
+									onSelectFile(event.target.files?.item(0) ?? null)
+								}
+							/>
+						</label>
+						<span className="text-sm text-muted-foreground">MP4、MOV</span>
+					</div>
+					<p className="text-base text-foreground">
+						{form.file === null ? "未選択" : form.file.name}
+					</p>
+					{errors.file === null ? null : (
+						<p className="text-sm text-danger">{errors.file}</p>
+					)}
+				</div>
+				<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+					<SelectField
+						id="reference-video-kind"
+						label="種類"
+						value={form.kind}
+						options={kindOptions}
+						onChange={() => {}}
+						disabled={isSaving}
+					/>
+					<TextField
+						id="reference-video-duration"
+						label="尺（00:00:00 の形）"
+						value={form.durationText}
+						onChange={onChangeDuration}
+						required
+						disabled={isSaving}
+						error={errors.duration}
+					/>
+				</div>
+			</section>
+			{isSaving ? (
+				<p role="status" className="text-base text-muted-foreground">
+					送信しています。
+				</p>
+			) : null}
+			{failureMessage === null ? null : (
+				<p role="alert" className="text-base text-danger">
+					{failureMessage}
+				</p>
+			)}
+		</div>
+	);
+}

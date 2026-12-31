@@ -147,3 +147,61 @@ describe("createApiClient", () => {
 		).rejects.toMatchObject({ status: 0, code: "network_error" });
 	});
 });
+
+describe("createApiClient raw bodies", () => {
+	it("sends a Blob as an octet stream with the abort signal", async () => {
+		const fetchFunction = vi.fn(async () => jsonResponse(200, {}));
+		const client = createApiClient({ fetchFunction, onUnauthorized: () => {} });
+		const bytes = new Blob([new Uint8Array([1, 2, 3])]);
+		const controller = new AbortController();
+		await client.request({
+			method: "PUT",
+			path: "/api/tenants/t1/source-media/m1/upload-parts/1",
+			rawBody: bytes,
+			signal: controller.signal,
+		});
+		expect(fetchFunction).toHaveBeenCalledWith(
+			"/api/tenants/t1/source-media/m1/upload-parts/1",
+			{
+				method: "PUT",
+				credentials: "same-origin",
+				headers: {
+					Accept: "application/json",
+					"Content-Type": "application/octet-stream",
+				},
+				body: bytes,
+				signal: controller.signal,
+			},
+		);
+	});
+
+	it("sends FormData without a Content-Type so the browser sets the boundary", async () => {
+		const fetchFunction = vi.fn<typeof fetch>(async () =>
+			jsonResponse(201, {}),
+		);
+		const client = createApiClient({ fetchFunction, onUnauthorized: () => {} });
+		const form = new FormData();
+		form.append("durationSeconds", "12");
+		await client.request({
+			method: "POST",
+			path: "/api/tenants/t1/style-guides/g1/reference-videos",
+			rawBody: form,
+		});
+		const init = fetchFunction.mock.calls[0]?.[1];
+		expect(init?.body).toBe(form);
+		expect(init?.headers).toEqual({ Accept: "application/json" });
+	});
+
+	it("rejects with a network error when the request is aborted", async () => {
+		const fetchFunction = vi.fn(async () => {
+			throw new DOMException("aborted", "AbortError");
+		});
+		const client = createApiClient({ fetchFunction, onUnauthorized: () => {} });
+		await expect(
+			client.request({
+				method: "DELETE",
+				path: "/api/tenants/t1/source-media/m1/upload-parts",
+			}),
+		).rejects.toMatchObject({ status: 0, code: "network_error" });
+	});
+});

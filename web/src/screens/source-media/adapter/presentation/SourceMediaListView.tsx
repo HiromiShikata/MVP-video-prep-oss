@@ -1,0 +1,97 @@
+import { Plus } from "lucide-react";
+import type { ResourceState } from "../../../../api/resourceState";
+import { Button } from "../../../../components/ui/Button";
+import {
+	DataTable,
+	type DataTableColumn,
+} from "../../../../components/ui/DataTable";
+import { PageHeader } from "../../../../components/ui/PageHeader";
+import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import {
+	EmptyState,
+	ErrorState,
+	LoadingState,
+} from "../../../../components/ui/StateViews";
+import { formatTimecode } from "../../../../format/timecode";
+import { formatUtcDate } from "../../../../format/date";
+import type { SourceMedia } from "../../../../../../src/domain/entity/sourceMedia";
+import { processingStateView } from "../../domain/sourceMediaListRow";
+
+export type SourceMediaListViewProps = {
+	state: ResourceState<ReadonlyArray<SourceMedia>>;
+	onRetry: () => void;
+	onRegister: () => void;
+	onOpen: (sourceMediaId: string) => void;
+};
+
+const columns = (
+	onOpen: (sourceMediaId: string) => void,
+): ReadonlyArray<DataTableColumn<SourceMedia>> => [
+	{ key: "name", header: "名前", render: (row) => row.name },
+	{
+		key: "duration",
+		header: "尺",
+		render: (row) => formatTimecode(row.durationSeconds),
+	},
+	{
+		key: "state",
+		header: "状態",
+		render: (row) => {
+			const view = processingStateView(row.processingState);
+			return <StatusBadge tone={view.tone} label={view.label} />;
+		},
+	},
+	{
+		key: "registeredAt",
+		header: "登録日",
+		render: (row) => formatUtcDate(row.registeredAt),
+	},
+	{
+		key: "action",
+		header: "操作",
+		align: "end",
+		render: (row) => (
+			<Button variant="secondary" onClick={() => onOpen(row.id)}>
+				開く
+			</Button>
+		),
+	},
+];
+
+export function SourceMediaListView({
+	state,
+	onRetry,
+	onRegister,
+	onOpen,
+}: SourceMediaListViewProps) {
+	const registerButton = (
+		<Button onClick={onRegister}>
+			<Plus aria-hidden="true" size={18} />
+			素材を登録
+		</Button>
+	);
+	return (
+		<div className="flex flex-col gap-6 p-6">
+			<PageHeader breadcrumbs={[]} title="素材" action={registerButton} />
+			{state.status === "loading" ? <LoadingState /> : null}
+			{state.status === "failed" ? (
+				<ErrorState message={state.message} onRetry={onRetry} />
+			) : null}
+			{state.status === "loaded" ? (
+				<DataTable
+					caption="素材の一覧"
+					columns={columns(onOpen)}
+					rows={state.data}
+					getRowKey={(row) => row.id}
+					emptyState={
+						<EmptyState
+							title="素材はまだありません"
+							description="録画を登録すると、切り抜き候補を作れます。"
+							action={registerButton}
+						/>
+					}
+				/>
+			) : null}
+		</div>
+	);
+}
