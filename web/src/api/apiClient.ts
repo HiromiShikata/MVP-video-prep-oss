@@ -7,6 +7,7 @@ export type ApiErrorBody = {
 	error: {
 		code: string;
 		rows?: ReadonlyArray<ApiRowError>;
+		reason?: string;
 	};
 };
 
@@ -19,17 +20,20 @@ export class ApiError extends Error {
 	readonly status: number;
 	readonly code: string;
 	readonly rows: ReadonlyArray<ApiRowError>;
+	readonly reason: string | null;
 
 	constructor(
 		status: number,
 		code: string,
 		rows: ReadonlyArray<ApiRowError> = [],
+		reason: string | null = null,
 	) {
 		super(`API request failed with status ${status}: ${code}`);
 		this.name = "ApiError";
 		this.status = status;
 		this.code = code;
 		this.rows = rows;
+		this.reason = reason;
 	}
 }
 
@@ -65,7 +69,11 @@ export type ApiClientOptions = {
 
 const parseErrorBody = (
 	payload: unknown,
-): { code: string; rows: ReadonlyArray<ApiRowError> } | null => {
+): {
+	code: string;
+	rows: ReadonlyArray<ApiRowError>;
+	reason: string | null;
+} | null => {
 	if (
 		typeof payload !== "object" ||
 		payload === null ||
@@ -77,13 +85,18 @@ const parseErrorBody = (
 	if (typeof error !== "object" || error === null || !("code" in error)) {
 		return null;
 	}
-	const { code, rows } = error as { code: unknown; rows?: unknown };
+	const { code, rows, reason } = error as {
+		code: unknown;
+		rows?: unknown;
+		reason?: unknown;
+	};
 	if (typeof code !== "string") {
 		return null;
 	}
 	return {
 		code,
 		rows: Array.isArray(rows) ? (rows as ReadonlyArray<ApiRowError>) : [],
+		reason: typeof reason === "string" ? reason : null,
 	};
 };
 
@@ -131,6 +144,7 @@ export const createApiClient = (options: ApiClientOptions): ApiClient => ({
 				response.status,
 				parsed?.code ?? "unknown_error",
 				parsed?.rows ?? [],
+				parsed?.reason ?? null,
 			);
 		}
 		if (response.status === 204) {
