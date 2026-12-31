@@ -81,4 +81,38 @@ describe("RoleUpdateUseCase", () => {
 		})({ actor: { ...actor, grants: [] }, roleId: "custom", name: "Updated" });
 		expect(denied).toEqual({ ok: false, error: { reason: "not_granted" } });
 	});
+	it("rejects a replacement permission wider than the actor's grant", async () => {
+		const limitedActor: PermissionActor = {
+			...actor,
+			grants: [
+				...actor.grants,
+				{
+					roleKind: "custom",
+					permissionCode: "user_invitation",
+					operations: ["view"],
+					visibleScope: "organization",
+					roleOrganizationIds: ["org-a"],
+				},
+			],
+		};
+		const result = await RoleUpdateUseCase({
+			roleRepository: new Roles(),
+			organizationRepository: new Organizations(),
+		})({
+			actor: limitedActor,
+			roleId: "custom",
+			permissions: [
+				{
+					permissionCode: "user_invitation",
+					operations: ["view"],
+					visibleScope: "tenant",
+				},
+			],
+			organizationIds: [],
+		});
+		expect(result).toEqual({
+			ok: false,
+			error: { reason: "wider_than_own_permission" },
+		});
+	});
 });
