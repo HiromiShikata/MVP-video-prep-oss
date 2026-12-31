@@ -7,6 +7,7 @@ import {
 	type InvitationState,
 	resolveInvitationState,
 } from "../entity/invitation";
+import type { TimestampError } from "../entity/timestamp";
 import { type DomainResult, fail, succeed } from "../result";
 
 export type InvitationGetUseCaseDependencies = {
@@ -26,7 +27,8 @@ export type InvitationGetOutput = {
 
 export type InvitationGetError =
 	| { reason: "invitation_not_found" | "tenant_not_found" | "tenant_suspended" }
-	| { reason: Exclude<InvitationState, "valid"> };
+	| { reason: Exclude<InvitationState, "valid"> }
+	| TimestampError;
 
 export const InvitationGetUseCase =
 	(dependencies: InvitationGetUseCaseDependencies) =>
@@ -43,8 +45,11 @@ export const InvitationGetUseCase =
 			record.invitation,
 			dependencies.clock.now(),
 		);
-		if (state !== "valid") {
-			return fail({ reason: state });
+		if (!state.ok) {
+			return fail(state.error);
+		}
+		if (state.value !== "valid") {
+			return fail({ reason: state.value });
 		}
 		const tenant = await dependencies.tenantRepository.findById(
 			record.invitation.tenantId,

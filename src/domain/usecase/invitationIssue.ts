@@ -31,13 +31,17 @@ export const issueInvitation = async (
 ): Promise<IssuedInvitation> => {
 	const now = dependencies.clock.now();
 	const token = dependencies.tokenGenerator.generate();
+	const expiresAt = addSecondsToTimestamp(now, invitationLifetimeSeconds);
+	if (!expiresAt.ok) {
+		throw new Error(expiresAt.error.reason);
+	}
 	const record: InvitationRecord = {
 		invitation: {
 			id: dependencies.idGenerator.generate(),
 			tenantId: input.tenantId,
 			email: input.email,
 			tokenHash: await dependencies.tokenHasher.hash(token),
-			expiresAt: addSecondsToTimestamp(now, invitationLifetimeSeconds),
+			expiresAt: expiresAt.value,
 			cancelledAt: null,
 			usedAt: null,
 		},

@@ -39,6 +39,7 @@ export const PermissionActorGetUseCase =
 		if (tenant === null) {
 			return fail({ reason: "tenant_not_found" });
 		}
+		const isSuperAdmin = input.user.accountKind === "superAdmin";
 		const membership = await dependencies.tenantUserRepository.findByUser(
 			input.tenantId,
 			input.user.id,
@@ -46,6 +47,7 @@ export const PermissionActorGetUseCase =
 		if (input.user.accountKind === "superAdmin") {
 			// A SuperAdmin may act on any tenant; a suspended membership still blocks.
 			return succeed({
+				isSuperAdmin,
 				tenantId: input.tenantId,
 				tenantUserId: membership?.id ?? "",
 				tenantUserStatus: membership?.status ?? "active",
@@ -61,6 +63,7 @@ export const PermissionActorGetUseCase =
 				membership.id,
 			);
 		return succeed({
+			isSuperAdmin,
 			tenantId: input.tenantId,
 			tenantUserId: membership.id,
 			tenantUserStatus: membership.status,

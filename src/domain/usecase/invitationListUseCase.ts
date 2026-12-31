@@ -11,6 +11,7 @@ import {
 	type InvitationState,
 	resolveInvitationState,
 } from "../entity/invitation";
+import type { TimestampError } from "../entity/timestamp";
 import { type DomainResult, fail, succeed } from "../result";
 import { requirePermission } from "./permissionRequire";
 
@@ -31,7 +32,7 @@ export const InvitationListUseCase =
 	): Promise<
 		DomainResult<
 			readonly InvitationListItem[],
-			{ reason: PermissionDenialReason }
+			{ reason: PermissionDenialReason } | TimestampError
 		>
 	> => {
 		const permission = requirePermission(actor, {
@@ -46,10 +47,13 @@ export const InvitationListUseCase =
 		const records = await dependencies.invitationRepository.findByTenant(
 			actor.tenantId,
 		);
-		return succeed(
-			records.map((record) => ({
-				record,
-				state: resolveInvitationState(record.invitation, now),
-			})),
-		);
+		const items: InvitationListItem[] = [];
+		for (const record of records) {
+			const state = resolveInvitationState(record.invitation, now);
+			if (!state.ok) {
+				return fail(state.error);
+			}
+			items.push({ record, state: state.value });
+		}
+		return succeed(items);
 	};
