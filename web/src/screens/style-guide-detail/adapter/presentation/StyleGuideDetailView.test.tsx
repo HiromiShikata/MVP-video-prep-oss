@@ -60,6 +60,14 @@ describe("StyleGuideDetailView", () => {
 		expect(markup).toContain("参考動画を登録");
 	});
 
+	it("shows an empty state with the next steps instead of blank rows when the guide has no rules", () => {
+		const markup = render({ rules: { status: "loaded", data: [] } });
+		expect(markup).not.toContain("—");
+		expect(markup).toContain("項目がありません");
+		expect(markup).toContain("参考動画を登録");
+		expect(markup).toContain("項目を入力");
+	});
+
 	it("lists a registered reference video with its length", () => {
 		const markup = render({
 			tab: "reference-videos",
