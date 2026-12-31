@@ -54,6 +54,9 @@ export const invitationRoutes = new Hono<ApiEnvironment>()
 		if (!result.ok) {
 			return failureResponse(c, result.error.reason);
 		}
+		const summary = await buildApiUseCases(c.env.DB).sessionSummaryGet({
+			user: result.value.user,
+		});
 		setCookie(c, sessionCookieName, result.value.token, {
 			httpOnly: true,
 			secure: true,
@@ -61,5 +64,8 @@ export const invitationRoutes = new Hono<ApiEnvironment>()
 			path: "/",
 			maxAge: sessionLifetimeSeconds,
 		});
-		return c.json({ user: userView(result.value.user) }, 201);
+		return c.json(
+			{ ...summary.value, user: userView(summary.value.user) },
+			201,
+		);
 	});
