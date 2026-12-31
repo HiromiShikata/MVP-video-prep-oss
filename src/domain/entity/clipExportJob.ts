@@ -12,6 +12,8 @@ export type ClipExportFormat = "srt" | "csv";
 export type ClipExportJob = {
 	id: string;
 	tenantId: string;
+	sourceMediaId: string;
+	clipCandidateId: string | null;
 	format: ClipExportFormat;
 	status: ProcessingState;
 	fileKey: string | null;
