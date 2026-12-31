@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import { parseRoute, routePaths } from "./routes";
+
+describe("parseRoute", () => {
+	it.each<{
+		name: string;
+		pathname: string;
+		search: string;
+		expected: ReturnType<typeof parseRoute>;
+	}>([
+		{ name: "root", pathname: "/", search: "", expected: { kind: "root" } },
+		{
+			name: "login",
+			pathname: "/login",
+			search: "",
+			expected: { kind: "login" },
+		},
+		{
+			name: "tenant list with a trailing slash",
+			pathname: "/tenants/",
+			search: "",
+			expected: { kind: "tenants" },
+		},
+		{
+			name: "tenant creation is not a tenant id",
+			pathname: "/tenants/new",
+			search: "",
+			expected: { kind: "tenantCreate" },
+		},
+		{
+			name: "tenant dashboard decodes the id",
+			pathname: "/tenants/t%201",
+			search: "",
+			expected: { kind: "tenantDashboard", tenantId: "t 1" },
+		},
+		{
+			name: "invitation token is read from the query",
+			pathname: "/invitations/accept",
+			search: "?token=abc",
+			expected: { kind: "invitationAccept", token: "abc" },
+		},
+		{
+			name: "invitation without a token has a null token",
+			pathname: "/invitations/accept",
+			search: "",
+			expected: { kind: "invitationAccept", token: null },
+		},
+		{
+			name: "clip candidates of a source media",
+			pathname: "/tenants/t1/source-media/m1/clip-candidates",
+			search: "",
+			expected: { kind: "clipCandidates", tenantId: "t1", sourceMediaId: "m1" },
+		},
+		{
+			name: "subtitles of a clip candidate",
+			pathname: "/tenants/t1/clip-candidates/c1/subtitles",
+			search: "",
+			expected: {
+				kind: "clipSubtitles",
+				tenantId: "t1",
+				clipCandidateId: "c1",
+			},
+		},
+		{
+			name: "checks of a clip candidate",
+			pathname: "/tenants/t1/clip-candidates/c1/checks",
+			search: "",
+			expected: { kind: "clipChecks", tenantId: "t1", clipCandidateId: "c1" },
+		},
+		{
+			name: "exports of a tenant",
+			pathname: "/tenants/t1/exports",
+			search: "",
+			expected: { kind: "exports", tenantId: "t1" },
+		},
+		{
+			name: "profile",
+			pathname: "/profile",
+			search: "",
+			expected: { kind: "profile" },
+		},
+		{
+			name: "logout",
+			pathname: "/logout",
+			search: "",
+			expected: { kind: "logout" },
+		},
+		{
+			name: "unknown path",
+			pathname: "/nowhere",
+			search: "",
+			expected: { kind: "notFound" },
+		},
+		{
+			name: "a malformed percent sequence is not found",
+			pathname: "/tenants/%E0%A4%A",
+			search: "",
+			expected: { kind: "notFound" },
+		},
+	])("$name", ({ pathname, search, expected }) => {
+		expect(parseRoute(pathname, search)).toEqual(expected);
+	});
+});
+
+describe("routePaths", () => {
+	it.each<{ name: string; build: () => string; expected: string }>([
+		{
+			name: "invitation link encodes the token",
+			build: () => routePaths.invitationAccept("a b&c"),
+			expected: "/invitations/accept?token=a%20b%26c",
+		},
+		{
+			name: "tenant section keeps the tenant id encoded",
+			build: () => routePaths.tenantSection("t/1", "style-guides"),
+			expected: "/tenants/t%2F1/style-guides",
+		},
+		{
+			name: "tenant dashboard",
+			build: () => routePaths.tenantDashboard("t1"),
+			expected: "/tenants/t1",
+		},
+	])("$name", ({ build, expected }) => {
+		expect(build()).toBe(expected);
+	});
+
+	it("paths built by routePaths parse back to the same route", () => {
+		const tenantPath = routePaths.tenantDashboard("t 1");
+		expect(parseRoute(tenantPath, "")).toEqual({
+			kind: "tenantDashboard",
+			tenantId: "t 1",
+		});
+		const invitationPath = routePaths.invitationAccept("x+y");
+		const [pathname, search] = invitationPath.split("?");
+		expect(parseRoute(pathname ?? "", search ?? "")).toEqual({
+			kind: "invitationAccept",
+			token: "x+y",
+		});
+	});
+});

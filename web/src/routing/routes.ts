@@ -1,0 +1,110 @@
+export type Route =
+	| { kind: "root" }
+	| { kind: "login" }
+	| { kind: "tenants" }
+	| { kind: "tenantCreate" }
+	| { kind: "invitationAccept"; token: string | null }
+	| { kind: "profile" }
+	| { kind: "logout" }
+	| { kind: "tenantDashboard"; tenantId: string }
+	| { kind: "clipCandidates"; tenantId: string; sourceMediaId: string }
+	| { kind: "clipSubtitles"; tenantId: string; clipCandidateId: string }
+	| { kind: "clipChecks"; tenantId: string; clipCandidateId: string }
+	| { kind: "exports"; tenantId: string }
+	| { kind: "notFound" };
+
+const normalizePath = (pathname: string): string => {
+	const trimmed = pathname.replace(/\/+$/, "");
+	return trimmed === "" ? "/" : trimmed;
+};
+
+const decodeSegment = (segment: string): string | null => {
+	try {
+		return decodeURIComponent(segment);
+	} catch {
+		return null;
+	}
+};
+
+export const parseRoute = (pathname: string, search: string): Route => {
+	const path = normalizePath(pathname);
+	if (path === "/") {
+		return { kind: "root" };
+	}
+	if (path === "/login") {
+		return { kind: "login" };
+	}
+	if (path === "/tenants") {
+		return { kind: "tenants" };
+	}
+	if (path === "/tenants/new") {
+		return { kind: "tenantCreate" };
+	}
+	if (path === "/profile") {
+		return { kind: "profile" };
+	}
+	if (path === "/logout") {
+		return { kind: "logout" };
+	}
+	if (path === "/invitations/accept") {
+		const token = new URLSearchParams(search).get("token");
+		return { kind: "invitationAccept", token: token === "" ? null : token };
+	}
+	const tenantMatch = /^\/tenants\/([^/]+)$/.exec(path);
+	if (tenantMatch !== null) {
+		const tenantId = decodeSegment(tenantMatch[1] ?? "");
+		if (tenantId !== null) {
+			return { kind: "tenantDashboard", tenantId };
+		}
+	}
+	const clipCandidatesMatch =
+		/^\/tenants\/([^/]+)\/source-media\/([^/]+)\/clip-candidates$/.exec(path);
+	if (clipCandidatesMatch !== null) {
+		const tenantId = decodeSegment(clipCandidatesMatch[1] ?? "");
+		const sourceMediaId = decodeSegment(clipCandidatesMatch[2] ?? "");
+		if (tenantId !== null && sourceMediaId !== null) {
+			return { kind: "clipCandidates", tenantId, sourceMediaId };
+		}
+	}
+	const clipSubtitlesMatch =
+		/^\/tenants\/([^/]+)\/clip-candidates\/([^/]+)\/(subtitles|checks)$/.exec(
+			path,
+		);
+	if (clipSubtitlesMatch !== null) {
+		const tenantId = decodeSegment(clipSubtitlesMatch[1] ?? "");
+		const clipCandidateId = decodeSegment(clipSubtitlesMatch[2] ?? "");
+		if (tenantId !== null && clipCandidateId !== null) {
+			return clipSubtitlesMatch[3] === "subtitles"
+				? { kind: "clipSubtitles", tenantId, clipCandidateId }
+				: { kind: "clipChecks", tenantId, clipCandidateId };
+		}
+	}
+	const exportsMatch = /^\/tenants\/([^/]+)\/exports$/.exec(path);
+	if (exportsMatch !== null) {
+		const tenantId = decodeSegment(exportsMatch[1] ?? "");
+		if (tenantId !== null) {
+			return { kind: "exports", tenantId };
+		}
+	}
+	return { kind: "notFound" };
+};
+
+export const routePaths = {
+	login: (): string => "/login",
+	tenants: (): string => "/tenants",
+	tenantCreate: (): string => "/tenants/new",
+	profile: (): string => "/profile",
+	logout: (): string => "/logout",
+	invitationAccept: (token: string): string =>
+		`/invitations/accept?token=${encodeURIComponent(token)}`,
+	tenantDashboard: (tenantId: string): string =>
+		`/tenants/${encodeURIComponent(tenantId)}`,
+	tenantSection: (tenantId: string, section: string): string =>
+		`/tenants/${encodeURIComponent(tenantId)}/${section}`,
+	clipCandidates: (tenantId: string, sourceMediaId: string): string =>
+		`/tenants/${encodeURIComponent(tenantId)}/source-media/${encodeURIComponent(sourceMediaId)}/clip-candidates`,
+	clipSubtitles: (tenantId: string, clipCandidateId: string): string =>
+		`/tenants/${encodeURIComponent(tenantId)}/clip-candidates/${encodeURIComponent(clipCandidateId)}/subtitles`,
+	clipChecks: (tenantId: string, clipCandidateId: string): string =>
+		`/tenants/${encodeURIComponent(tenantId)}/clip-candidates/${encodeURIComponent(clipCandidateId)}/checks`,
+};
