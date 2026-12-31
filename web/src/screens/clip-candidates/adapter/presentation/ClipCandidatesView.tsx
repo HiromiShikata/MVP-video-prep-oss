@@ -24,6 +24,8 @@ import type {
 } from "../../../../../../src/domain/entity/clipCandidate";
 import type { TranscriptSegment } from "../../../../../../src/domain/entity/sourceMediaTranscript";
 import type { SourceMediaSummary } from "../../domain/api";
+import type { ProcessingState } from "../../../../../../src/domain/entity/processingState";
+import { processingFailureReason } from "../../../../domain/processingFailure";
 import {
 	clipCandidateDecisions,
 	clipCandidateStatusBadge,
@@ -60,6 +62,9 @@ export type ClipCandidatesViewProps = {
 	onOpenSubtitles: (clipCandidateId: string) => void;
 	/** Opens the check of an adopted candidate against the style guide. */
 	onOpenChecks: (clipCandidateId: string) => void;
+	processingState?: ProcessingState;
+	canRerun?: boolean;
+	onRerun?: () => void;
 };
 
 const emptyTitle: Record<ClipCandidateStatus, string> = {
@@ -251,6 +256,9 @@ export function ClipCandidatesView({
 	onPlayCandidate,
 	onOpenSubtitles,
 	onOpenChecks,
+	processingState,
+	canRerun = true,
+	onRerun = () => {},
 }: ClipCandidatesViewProps) {
 	const header = (action?: ReactNode) => (
 		<PageHeader
@@ -294,6 +302,19 @@ export function ClipCandidatesView({
 					{notice}
 				</p>
 			)}
+			{processingState?.kind === "failed" ? (
+				<div
+					role="alert"
+					className="flex items-center gap-3 rounded-md bg-danger-background p-3 text-base text-danger"
+				>
+					<span>{processingFailureReason(processingState)}</span>
+					{canRerun ? (
+						<Button variant="secondary" onClick={onRerun}>
+							再実行
+						</Button>
+					) : null}
+				</div>
+			) : null}
 			<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 				<SourceVideoPlayer
 					src={sourceMediaUrl}

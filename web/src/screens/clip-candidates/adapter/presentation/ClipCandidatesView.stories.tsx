@@ -77,8 +77,23 @@ export const RefusedTime: Story = {
 	args: { notice: "終了は開始より後にします。" },
 };
 export const ProcessingFailed: Story = {
-	args: { notice: "AI サービスで処理に失敗しました。再実行できます。" },
+	args: {
+		processingState: {
+			kind: "failed",
+			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
+		},
+		canRerun: true,
+		onRerun: () => {},
+	},
 };
 export const ProcessingFailedWithoutPermission: Story = {
-	args: { notice: "AI サービスで処理に失敗しました。" },
+	args: {
+		processingState: {
+			kind: "failed",
+			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
+		},
+		canRerun: false,
+	},
 };

@@ -1,4 +1,5 @@
 import { browserApiClient } from "../../../../api/browserApiClient";
+import { rerunSourceMediaTranscript } from "../../../../api/sourceMediaTranscript";
 import { useApiResource } from "../../../../api/useApiResource";
 import type { ClipCandidate } from "../../../../../../src/domain/entity/clipCandidate";
 import { isProcessingActive } from "../../../../../../src/domain/entity/processingState";
@@ -61,6 +62,7 @@ export const useClipCandidateChanges = (
 			path: clipCandidatePath(tenantId, clipCandidateId),
 			body: decisionBody(decision),
 		}),
+	rerunTranscript: () => rerunSourceMediaTranscript(tenantId, sourceMediaId),
 	reviseCandidateRange: (
 		clipCandidateId: string,
 		range: { startSeconds: number; endSeconds: number },
