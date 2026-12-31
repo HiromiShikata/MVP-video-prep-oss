@@ -4,6 +4,7 @@ import type { PermissionGrantRepository } from "../adapter-interface/repository/
 import type { TranscriptionService } from "../adapter-interface/external/TranscriptionService";
 import type { ImageReader } from "../adapter-interface/external/ImageReader";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import type { TranscriptSegment } from "../../entity/sourceMediaTranscript";
 export const createDraftRulesFromReferenceVideo = async (
 	d: {
 		styleGuides: Pick<
@@ -49,9 +50,9 @@ export const createDraftRulesFromReferenceVideo = async (
 		atSeconds: 0,
 	});
 	if (!o.ok) return fail({ reason: "service_failed" as const });
-	const longest = t.value.reduce(
-		(a, b) => (b.text.length > a.text.length ? b : a),
-		t.value[0],
+	const longest = t.value.reduce<TranscriptSegment | null>(
+		(a, b) => (!a || b.text.length > a.text.length ? b : a),
+		null,
 	);
 	const rules = [
 		{ itemCode: "duration" as const, targetSeconds: o.value.durationSeconds },
