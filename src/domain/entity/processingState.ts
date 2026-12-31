@@ -1,12 +1,26 @@
 import { type DomainResult, fail, succeed } from "../result";
 
 export type ProcessingStage = "transcript" | "candidates";
+export type ProcessingFailureCode =
+	| "stale"
+	| "job_failed"
+	| "usage_limit"
+	| "service_failed"
+	| "invalid_transcription"
+	| "audio_incomplete"
+	| "export_storage_failed"
+	| "unknown";
 
 export type ProcessingState =
 	| { kind: "waiting" }
 	| { kind: "processing"; queuedAt?: string; stage?: ProcessingStage }
 	| { kind: "completed" }
-	| { kind: "failed"; reason: string; stage?: ProcessingStage };
+	| {
+			kind: "failed";
+			reason: string;
+			reasonCode?: ProcessingFailureCode;
+			stage?: ProcessingStage;
+	  };
 
 /** True while the queue still works on the state, so a screen showing it reads it again. */
 export const isProcessingActive = (state: ProcessingState): boolean =>
@@ -15,7 +29,7 @@ export const isProcessingActive = (state: ProcessingState): boolean =>
 export type ProcessingEvent =
 	| { type: "start" }
 	| { type: "complete" }
-	| { type: "fail"; reason: string }
+	| { type: "fail"; reason: string; reasonCode?: ProcessingFailureCode }
 	| { type: "retry" };
 
 export type ProcessingTransitionError =
@@ -25,6 +39,40 @@ export type ProcessingTransitionError =
 			event: ProcessingEvent["type"];
 	  }
 	| { reason: "failure_reason_empty" };
+
+const failureCodeOf = (
+	reason: string,
+	provided: ProcessingFailureCode | undefined,
+): ProcessingFailureCode => {
+	if (provided !== undefined) return provided;
+	if (reason.includes("limit")) return "usage_limit";
+	if (reason.includes("service")) return "service_failed";
+	return "job_failed";
+};
+
+export const decodeProcessingState = (value: unknown): ProcessingState => {
+	if (typeof value !== "object" || value === null) return { kind: "waiting" };
+	const state = value as Record<string, unknown>;
+	if (state.kind !== "failed") return value as ProcessingState;
+	const codes: readonly ProcessingFailureCode[] = [
+		"stale",
+		"job_failed",
+		"usage_limit",
+		"service_failed",
+		"invalid_transcription",
+		"audio_incomplete",
+		"export_storage_failed",
+		"unknown",
+	];
+	return {
+		...state,
+		kind: "failed",
+		reason: typeof state.reason === "string" ? state.reason : "",
+		reasonCode: codes.includes(state.reasonCode as ProcessingFailureCode)
+			? (state.reasonCode as ProcessingFailureCode)
+			: "unknown",
+	} as ProcessingState;
+};
 
 export const transitionProcessingState = (
 	state: ProcessingState,
@@ -42,8 +90,17 @@ export const transitionProcessingState = (
 		}
 		return succeed(
 			state.stage === undefined
-				? { kind: "failed", reason: event.reason }
-				: { kind: "failed", reason: event.reason, stage: state.stage },
+				? {
+						kind: "failed",
+						reason: event.reason,
+						reasonCode: failureCodeOf(event.reason, event.reasonCode),
+					}
+				: {
+						kind: "failed",
+						reason: event.reason,
+						reasonCode: failureCodeOf(event.reason, event.reasonCode),
+						stage: state.stage,
+					},
 		);
 	}
 	if (state.kind === "failed" && event.type === "retry") {

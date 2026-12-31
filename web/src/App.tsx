@@ -182,6 +182,7 @@ const renderSignedIn = (
 				<ClipCandidatesScreen
 					tenantId={route.tenantId}
 					sourceMediaId={route.sourceMediaId}
+					session={session}
 				/>,
 			);
 		case "clipSubtitles":
@@ -206,7 +207,7 @@ const renderSignedIn = (
 			return withShell(
 				session,
 				pathname,
-				<SourceMediaScreen tenantId={route.tenantId} />,
+				<SourceMediaScreen tenantId={route.tenantId} session={session} />,
 			);
 		case "sourceMediaNew":
 			return withShell(
@@ -246,13 +247,14 @@ const renderSignedIn = (
 				<ReferenceVideoRegistrationScreen
 					tenantId={route.tenantId}
 					styleGuideId={route.styleGuideId}
+					session={session}
 				/>,
 			);
 		case "exports":
 			return withShell(
 				session,
 				pathname,
-				<ExportsScreen tenantId={route.tenantId} />,
+				<ExportsScreen tenantId={route.tenantId} session={session} />,
 			);
 		case "profile":
 			return withShell(

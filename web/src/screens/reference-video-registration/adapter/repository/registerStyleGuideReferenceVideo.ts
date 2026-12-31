@@ -61,6 +61,16 @@ export const registerStyleGuideReferenceVideo = async (
 	return created;
 };
 
+export const draftRulesFromReferenceVideo = (
+	tenantId: string,
+	styleGuideId: string,
+	referenceVideoId: string,
+) =>
+	browserApiClient.request({
+		method: "POST",
+		path: `/api/tenants/${encodeURIComponent(tenantId)}/style-guides/${encodeURIComponent(styleGuideId)}/reference-videos/${encodeURIComponent(referenceVideoId)}/draft-rules`,
+	});
+
 const uploadAudioChunk = async (
 	videoPath: string,
 	chunk: AudioChunkPlan,

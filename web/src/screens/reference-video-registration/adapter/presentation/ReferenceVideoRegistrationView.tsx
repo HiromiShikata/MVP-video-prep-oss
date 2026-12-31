@@ -11,6 +11,8 @@ import type {
 	ReferenceVideoForm,
 	ReferenceVideoFormErrors,
 } from "../../domain/referenceVideoForm";
+import type { ProcessingFailureCode } from "../../../../../../src/domain/entity/processingState";
+import { processingFailureReason } from "../../../../domain/processingFailure";
 
 export type ReferenceVideoRegistrationViewProps = {
 	breadcrumbs: ReadonlyArray<Breadcrumb>;
@@ -21,6 +23,9 @@ export type ReferenceVideoRegistrationViewProps = {
 	onSelectFile: (file: File | null) => void;
 	onSubmit: () => void;
 	onCancel: () => void;
+	failureReasonCode?: ProcessingFailureCode;
+	canRerun?: boolean;
+	onRerun?: () => void;
 };
 
 const kindOptions = [{ value: "finished", label: "完成版" }];
@@ -48,6 +53,9 @@ export function ReferenceVideoRegistrationView({
 	onSelectFile,
 	onSubmit,
 	onCancel,
+	failureReasonCode,
+	canRerun = true,
+	onRerun = () => {},
 }: ReferenceVideoRegistrationViewProps) {
 	return (
 		<div className="flex flex-col gap-6">
@@ -127,9 +135,25 @@ export function ReferenceVideoRegistrationView({
 				</p>
 			) : null}
 			{failureMessage === null ? null : (
-				<p role="alert" className="text-base text-danger">
-					{failureMessage}
-				</p>
+				<div
+					role="alert"
+					className="flex items-center gap-3 text-base text-danger"
+				>
+					<span>
+						{failureReasonCode
+							? processingFailureReason({
+									kind: "failed",
+									reason: failureMessage,
+									reasonCode: failureReasonCode,
+								})
+							: failureMessage}
+					</span>
+					{failureReasonCode && canRerun ? (
+						<Button variant="secondary" onClick={onRerun}>
+							再実行
+						</Button>
+					) : null}
+				</div>
 			)}
 		</div>
 	);

@@ -53,6 +53,44 @@ afterAll(async () => {
 });
 
 describe("D1SourceMediaRepository", () => {
+	it("decodes a failed row written before failure reason codes as unknown", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyMigration(env.DB);
+			await env.DB.prepare(
+				"INSERT INTO source_media (id, tenant_id, name, file_key, duration_seconds, processing_state_json, rights_confirmed_at, registered_by_tenant_user_id, registered_at, retention_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			)
+				.bind(
+					"media-old-failure",
+					"tenant-a",
+					"Old failure",
+					"source/old-failure",
+					60,
+					JSON.stringify({ kind: "failed", reason: "old English reason" }),
+					"2026-01-01T00:00:00Z",
+					"user-a",
+					"2026-01-01T00:00:00Z",
+					"2026-02-01T00:00:00Z",
+				)
+				.run();
+			const media = await new D1SourceMediaRepository(env.DB).findById(
+				"tenant-a",
+				"media-old-failure",
+			);
+			expect(media?.processingState).toEqual({
+				kind: "failed",
+				reason: "old English reason",
+				reasonCode: "unknown",
+			});
+		} finally {
+			await dispose();
+		}
+	});
+
 	it("round-trips media, upload sessions, expiry queries, and deletion", async () => {
 		if (platform === undefined) throw new Error("Platform was not started");
 		const env = toEnv(platform.env as Record<string, unknown>);

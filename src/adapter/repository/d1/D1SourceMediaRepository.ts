@@ -4,6 +4,7 @@ import type {
 } from "../../../domain/usecase/adapter-interface/repository/SourceMediaRepository";
 import type { SourceMedia } from "../../../domain/entity/sourceMedia";
 import type { Timestamp } from "../../../domain/entity/timestamp";
+import { decodeProcessingState } from "../../../domain/entity/processingState";
 export class D1SourceMediaRepository implements SourceMediaRepository {
 	constructor(private readonly db: D1Database) {}
 	private map(r: Record<string, unknown>): SourceMedia {
@@ -13,7 +14,9 @@ export class D1SourceMediaRepository implements SourceMediaRepository {
 			name: String(r.name),
 			fileKey: String(r.file_key),
 			durationSeconds: Number(r.duration_seconds),
-			processingState: JSON.parse(String(r.processing_state_json)),
+			processingState: decodeProcessingState(
+				JSON.parse(String(r.processing_state_json)),
+			),
 			rightsConfirmedAt: String(r.rights_confirmed_at),
 			registeredByTenantUserId: String(r.registered_by_tenant_user_id),
 			registeredAt: String(r.registered_at),

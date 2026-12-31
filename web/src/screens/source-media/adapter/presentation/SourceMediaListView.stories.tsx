@@ -25,6 +25,7 @@ const rows = [
 		processingState: {
 			kind: "failed" as const,
 			reason: "transcription_failed",
+			reasonCode: "service_failed" as const,
 		},
 		rightsConfirmedAt: "2026-12-31T01:00:00Z",
 		registeredByTenantUserId: "u1",
@@ -56,4 +57,14 @@ export const Failed: Story = {
 	args: {
 		state: { status: "failed", message: "素材を読み込めませんでした。" },
 	},
+};
+export const FailedWithPermission: Story = {
+	args: {
+		state: { status: "loaded", data: rows.slice(1) },
+		canRerun: true,
+		onRerun: () => {},
+	},
+};
+export const FailedWithoutPermission: Story = {
+	args: { state: { status: "loaded", data: rows.slice(1) }, canRerun: false },
 };

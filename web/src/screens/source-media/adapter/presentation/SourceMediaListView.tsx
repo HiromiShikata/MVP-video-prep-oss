@@ -14,6 +14,7 @@ import {
 } from "../../../../components/ui/StateViews";
 import { formatTimecode } from "../../../../format/timecode";
 import { formatLocalDateTime } from "../../../../format/date";
+import { processingFailureReason } from "../../../../domain/processingFailure";
 import {
 	type SourceMediaListItem,
 	processingStateView,
@@ -24,10 +25,14 @@ export type SourceMediaListViewProps = {
 	onRetry: () => void;
 	onRegister: () => void;
 	onOpen: (sourceMediaId: string) => void;
+	canRerun?: boolean;
+	onRerun?: (sourceMediaId: string) => void;
 };
 
 const columns = (
 	onOpen: (sourceMediaId: string) => void,
+	canRerun: boolean,
+	onRerun: (sourceMediaId: string) => void,
 ): ReadonlyArray<DataTableColumn<SourceMediaListItem>> => [
 	{ key: "name", header: "名前", render: (row) => row.name },
 	{
@@ -40,7 +45,16 @@ const columns = (
 		header: "状態",
 		render: (row) => {
 			const view = processingStateView(row.processingState);
-			return <StatusBadge tone={view.tone} label={view.label} />;
+			return (
+				<div className="flex flex-col gap-1">
+					<StatusBadge tone={view.tone} label={view.label} />
+					{row.processingState.kind === "failed" ? (
+						<span className="text-sm text-danger">
+							{processingFailureReason(row.processingState)}
+						</span>
+					) : null}
+				</div>
+			);
 		},
 	},
 	{
@@ -65,9 +79,16 @@ const columns = (
 		header: "操作",
 		align: "end",
 		render: (row) => (
-			<Button variant="secondary" onClick={() => onOpen(row.id)}>
-				開く
-			</Button>
+			<div className="flex gap-2">
+				<Button variant="secondary" onClick={() => onOpen(row.id)}>
+					開く
+				</Button>
+				{canRerun && row.processingState.kind === "failed" ? (
+					<Button variant="secondary" onClick={() => onRerun(row.id)}>
+						再実行
+					</Button>
+				) : null}
+			</div>
 		),
 	},
 ];
@@ -77,6 +98,8 @@ export function SourceMediaListView({
 	onRetry,
 	onRegister,
 	onOpen,
+	canRerun = false,
+	onRerun = () => {},
 }: SourceMediaListViewProps) {
 	const registerButton = (
 		<Button onClick={onRegister}>
@@ -94,7 +117,7 @@ export function SourceMediaListView({
 			{state.status === "loaded" ? (
 				<DataTable
 					caption="素材の一覧"
-					columns={columns(onOpen)}
+					columns={columns(onOpen, canRerun, onRerun)}
 					rows={state.data}
 					getRowKey={(row) => row.id}
 					emptyState={

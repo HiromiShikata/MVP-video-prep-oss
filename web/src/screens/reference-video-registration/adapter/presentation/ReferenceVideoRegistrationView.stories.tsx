@@ -55,3 +55,18 @@ export const Failed: Story = {
 			"参考動画を登録できませんでした。ファイルと尺を確認して再度お試しください。",
 	},
 };
+export const FailedWithPermission: Story = {
+	args: {
+		failureMessage: "AI サービスで処理に失敗しました。再実行できます。",
+		failureReasonCode: "service_failed",
+		canRerun: true,
+		onRerun: () => {},
+	},
+};
+export const FailedWithoutPermission: Story = {
+	args: {
+		failureMessage: "AI サービスで処理に失敗しました。再実行できます。",
+		failureReasonCode: "service_failed",
+		canRerun: false,
+	},
+};

@@ -3,7 +3,12 @@ import { ApiError } from "../../api/apiClient";
 import { routePaths } from "../../routing/routes";
 import { navigateTo } from "../../routing/useLocation";
 import { ReferenceVideoRegistrationView } from "./adapter/presentation/ReferenceVideoRegistrationView";
-import { registerStyleGuideReferenceVideo } from "./adapter/repository/registerStyleGuideReferenceVideo";
+import {
+	draftRulesFromReferenceVideo,
+	registerStyleGuideReferenceVideo,
+} from "./adapter/repository/registerStyleGuideReferenceVideo";
+import { canOperate, type SessionState } from "../../session/session";
+import type { ProcessingFailureCode } from "../../../../src/domain/entity/processingState";
 import { readVideoDurationSeconds } from "./adapter/repository/readVideoDuration";
 import {
 	hasReferenceVideoFormErrors,
@@ -18,6 +23,7 @@ import {
 export type ReferenceVideoRegistrationScreenProps = {
 	tenantId: string;
 	styleGuideId: string;
+	session: SessionState;
 };
 
 const registrationFailureMessage = (error: unknown): string => {
@@ -30,6 +36,7 @@ const registrationFailureMessage = (error: unknown): string => {
 export function ReferenceVideoRegistrationScreen({
 	tenantId,
 	styleGuideId,
+	session,
 }: ReferenceVideoRegistrationScreenProps) {
 	const [form, setForm] = useState<ReferenceVideoForm>(
 		initialReferenceVideoForm,
@@ -39,6 +46,10 @@ export function ReferenceVideoRegistrationScreen({
 	);
 	const [isSaving, setIsSaving] = useState(false);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const [failureReasonCode, setFailureReasonCode] = useState<
+		ProcessingFailureCode | undefined
+	>();
+	const referenceVideoIdRef = useRef<string | null>(null);
 	const controllerRef = useRef<AbortController | null>(null);
 	const chosenFileRef = useRef<File | null>(null);
 	const base = routePaths.tenantSection(
@@ -67,7 +78,23 @@ export function ReferenceVideoRegistrationScreen({
 			{ file: form.file, durationSeconds: seconds },
 			controller.signal,
 		).then(
-			() => navigateTo(base),
+			(created) => {
+				referenceVideoIdRef.current = created.id;
+				draftRulesFromReferenceVideo(tenantId, styleGuideId, created.id).then(
+					() => navigateTo(base),
+					(error: unknown) => {
+						setIsSaving(false);
+						setFailureReasonCode(
+							error instanceof ApiError
+								? (error.code as ProcessingFailureCode)
+								: "unknown",
+						);
+						setFailureMessage(
+							"参考動画の項目提案に失敗しました。再実行できます。",
+						);
+					},
+				);
+			},
 			(error: unknown) => {
 				controllerRef.current = null;
 				setIsSaving(false);
@@ -76,6 +103,7 @@ export function ReferenceVideoRegistrationScreen({
 						? "送信を取りやめました。"
 						: registrationFailureMessage(error),
 				);
+				setFailureReasonCode(undefined);
 			},
 		);
 	};
@@ -120,6 +148,29 @@ export function ReferenceVideoRegistrationScreen({
 			onSelectFile={selectFile}
 			onSubmit={submit}
 			onCancel={() => controllerRef.current?.abort()}
+			failureReasonCode={failureReasonCode}
+			canRerun={canOperate(session, "style_guide", "edit")}
+			onRerun={() => {
+				if (referenceVideoIdRef.current === null) return;
+				setFailureMessage(null);
+				draftRulesFromReferenceVideo(
+					tenantId,
+					styleGuideId,
+					referenceVideoIdRef.current,
+				).then(
+					() => navigateTo(base),
+					(error: unknown) => {
+						setFailureReasonCode(
+							error instanceof ApiError
+								? (error.code as ProcessingFailureCode)
+								: "unknown",
+						);
+						setFailureMessage(
+							"参考動画の項目提案に失敗しました。再実行できます。",
+						);
+					},
+				);
+			}}
 		/>
 	);
 }

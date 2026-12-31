@@ -7,6 +7,7 @@ import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import { routePaths } from "../../routing/routes";
 import { navigateTo } from "../../routing/useLocation";
 import type { ClipCandidateStatus } from "../../../../src/domain/entity/clipCandidate";
+import { canOperate, type SessionState } from "../../session/session";
 import { ClipCandidatesView } from "./adapter/presentation/ClipCandidatesView";
 import {
 	useClipCandidateChanges,
@@ -18,11 +19,13 @@ import { parseClipRangeText, type ClipRangeText } from "./domain/clipRangeText";
 export type ClipCandidatesScreenProps = {
 	tenantId: string;
 	sourceMediaId: string;
+	session: SessionState;
 };
 
 export function ClipCandidatesScreen({
 	tenantId,
 	sourceMediaId,
+	session,
 }: ClipCandidatesScreenProps) {
 	const transcript = useSourceMediaTranscript(tenantId, sourceMediaId);
 	// The transcription and the candidate step share the media's processing state.
@@ -121,6 +124,18 @@ export function ClipCandidatesScreen({
 			}
 			onOpenChecks={(clipCandidateId) =>
 				navigateTo(routePaths.clipChecks(tenantId, clipCandidateId))
+			}
+			processingState={
+				transcript.state.status === "loaded"
+					? transcript.state.data.processingState
+					: undefined
+			}
+			canRerun={canOperate(session, "media", "register")}
+			onRerun={() =>
+				changes.rerunTranscript().then(() => {
+					transcript.reload();
+					candidates.reload();
+				})
 			}
 		/>
 	);
