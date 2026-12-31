@@ -135,6 +135,41 @@ describe("createApiClient", () => {
 		},
 	);
 
+	it.each<{
+		name: string;
+		payload: unknown;
+		expectedReason: string | null;
+	}>([
+		{
+			name: "a 422 names the reason the API refused the input for",
+			payload: {
+				error: {
+					code: "validation_failed",
+					reason: "organization_scope_empty",
+				},
+			},
+			expectedReason: "organization_scope_empty",
+		},
+		{
+			name: "an error body without a reason has no reason",
+			payload: { error: { code: "permission_denied" } },
+			expectedReason: null,
+		},
+	])("$name", async ({ payload, expectedReason }) => {
+		const client = createApiClient({
+			fetchFunction: async () => jsonResponse(422, payload),
+			onUnauthorized: () => {},
+		});
+		const failure = await client
+			.request({ method: "PATCH", path: "/api/tenants/t1/roles/r1" })
+			.then(
+				() => null,
+				(error: unknown) => error,
+			);
+		expect(failure).toBeInstanceOf(ApiError);
+		expect((failure as ApiError).reason).toBe(expectedReason);
+	});
+
 	it("maps a network failure to a network_error ApiError", async () => {
 		const client = createApiClient({
 			fetchFunction: async () => {
