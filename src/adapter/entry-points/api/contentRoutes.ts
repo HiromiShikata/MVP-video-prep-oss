@@ -247,8 +247,6 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 			},
 		);
 		if (!rulesResult.ok) {
-			if (rulesResult.error.reason === "forbidden")
-				return c.json({ items: [], total: 0 }, 200);
 			return result(c, rulesResult, 200);
 		}
 		return c.json(

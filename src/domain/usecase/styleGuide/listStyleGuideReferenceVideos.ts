@@ -25,13 +25,13 @@ export const listStyleGuideReferenceVideos = async (
 		!(await allowed(
 			input.actor,
 			input.tenantId,
-			"media",
+			"style_guide",
 			"view",
 			dependencies.grants,
 			styleGuide.createdByTenantUserId ?? null,
 		))
 	)
-		return succeed([] as const);
+		return fail({ reason: "forbidden" as const });
 	return succeed(
 		await dependencies.styleGuides.findReferenceVideos(styleGuide.id),
 	);
