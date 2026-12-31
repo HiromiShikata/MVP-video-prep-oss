@@ -4,6 +4,7 @@ import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleGuideReferenceVideo } from "../../entity/styleGuideReferenceVideo";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
 const actor: PermissionActor = {
+	isSuperAdmin: false,
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
 	tenantUserStatus: "active",
@@ -18,7 +19,7 @@ const actor: PermissionActor = {
 	],
 };
 describe("registerStyleGuideReferenceVideo", () => {
-	it("stores bytes at the canonical key and registers the video", async () => {
+	it("registers metadata before multipart bytes are uploaded", async () => {
 		const stored: unknown[] = [];
 		const result = await registerStyleGuideReferenceVideo(
 			{
@@ -59,6 +60,6 @@ describe("registerStyleGuideReferenceVideo", () => {
 			fileKey: "tenants/tenant-a/reference-videos/video-a",
 			durationSeconds: 45,
 		});
-		expect(stored).toHaveLength(2);
+		expect(stored).toHaveLength(1);
 	});
 });

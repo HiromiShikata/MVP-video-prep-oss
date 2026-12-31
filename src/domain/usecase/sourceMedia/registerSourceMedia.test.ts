@@ -5,6 +5,7 @@ import type { SourceMediaRepository } from "../adapter-interface/repository/Sour
 import type { TenantRepository } from "../adapter-interface/repository/TenantRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
 const actor: PermissionActor = {
+	isSuperAdmin: false,
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
 	tenantUserStatus: "active",
@@ -97,5 +98,23 @@ describe("registerSourceMedia", () => {
 			now: "2026-01-01T00:00:00Z",
 		});
 		expect(result).toEqual({ ok: false, error: { reason: "not_found" } });
+	});
+});
+
+describe("registerSourceMedia permission boundaries", () => {
+	it("refuses suspended users before storing a record", async () => {
+		const saved: unknown[] = [];
+		const suspended = { ...actor, tenantUserStatus: "suspended" as const };
+		const result = await registerSourceMedia(deps(saved), {
+			actor: suspended,
+			tenantId: "tenant-a",
+			sourceMediaId: "media-a",
+			name: "Example Recording",
+			durationSeconds: 120,
+			rightsConfirmed: true,
+			now: "2026-01-01T00:00:00Z",
+		});
+		expect(result).toEqual({ ok: false, error: { reason: "forbidden" } });
+		expect(saved).toHaveLength(0);
 	});
 });

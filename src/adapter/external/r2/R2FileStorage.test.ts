@@ -66,4 +66,36 @@ describe("R2FileStorage", () => {
 			await dispose();
 		}
 	});
+	it("heads an object and opens full and ranged streams without changing bytes", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			const storage = new R2FileStorage(env.MEDIA) as R2FileStorage & {
+				head(fileKey: string): Promise<{ size: number } | null>;
+				openStream(
+					fileKey: string,
+					range: { offset: number; length: number } | null,
+				): Promise<ReadableStream<Uint8Array> | null>;
+			};
+			const key = "tenants/tenant-a/source-media/media-a";
+			const bytes = new Uint8Array([0, 1, 2, 3, 4, 5, 6]);
+			await storage.put(key, bytes);
+			expect(await storage.head(key)).toEqual({ size: bytes.length });
+			const full = await storage.openStream(key, null);
+			expect(full).not.toBeNull();
+			expect(
+				Array.from(new Uint8Array(await new Response(full).arrayBuffer())),
+			).toEqual(Array.from(bytes));
+			const ranged = await storage.openStream(key, { offset: 2, length: 3 });
+			expect(ranged).not.toBeNull();
+			expect(
+				Array.from(new Uint8Array(await new Response(ranged).arrayBuffer())),
+			).toEqual([2, 3, 4]);
+		} finally {
+			await dispose();
+		}
+	});
 });

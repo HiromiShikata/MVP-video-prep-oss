@@ -3,6 +3,7 @@ import { getSourceMedia } from "./getSourceMedia";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 const actor: PermissionActor = {
+	isSuperAdmin: false,
 	tenantId: "tenant-a",
 	tenantUserId: "user-a",
 	tenantUserStatus: "active",
