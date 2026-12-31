@@ -23,6 +23,7 @@ import {
 	externalFailureReason,
 	failedProcessingState,
 } from "./transcriptionFailure";
+import { nowIso, queuedProcessingState } from "./staleProcessing";
 import { splitTranscriptWindows } from "./transcriptWindows";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 
@@ -88,7 +89,16 @@ const normalizeProposalCandidates = (input: {
 			reason: proposal.reason,
 			sourceDurationSeconds: input.sourceDurationSeconds,
 		});
-		return created.ok ? [created.value] : [];
+		if (created.ok) {
+			return [created.value];
+		}
+		console.warn("clip proposal dropped as invalid", {
+			sourceMediaId: input.sourceMediaId,
+			windowIndex: input.windowIndex,
+			proposalIndex,
+			reason: created.error.reason,
+		});
+		return [];
 	});
 
 const saveMediaState = async (
@@ -112,15 +122,17 @@ const failMedia = async (
 	return "failed";
 };
 
-const sendContinue = (
+const sendContinue = async (
 	deps: ContinueTranscriptionDependencies,
 	media: SourceMedia,
-): Promise<void> =>
-	deps.queue.send({
+): Promise<void> => {
+	await saveMediaState(deps, media, queuedProcessingState(nowIso()));
+	await deps.queue.send({
 		kind: "continue",
 		tenantId: media.tenantId,
 		sourceMediaId: media.id,
 	});
+};
 
 const failChunk = async (
 	deps: ContinueTranscriptionDependencies,

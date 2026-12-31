@@ -28,7 +28,10 @@ queue = "stylecut-clip-jobs"
 [[queues.consumers]]
 queue = "stylecut-clip-jobs"
 max_retries = 3
+# A message that still fails after max_retries is kept here instead of being dropped.
+dead_letter_queue = "stylecut-clip-jobs-dead-letter"
 
 [triggers]
-# Daily retention deletion of expired source media (criterion 11), 00:00 UTC.
+# Daily work at 00:00 UTC: retention deletion of expired source media (criterion 11)
+# and marking processing that made no progress as failed.
 crons = ["0 0 * * *"]

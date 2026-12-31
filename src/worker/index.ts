@@ -12,6 +12,7 @@ import type { ClipJobMessage } from "../domain/usecase/clip/ClipJobMessage";
 import { continueTranscription } from "../domain/usecase/clip/continueTranscription";
 import { deleteExpiredSourceMedia } from "../domain/usecase/clip/deleteExpiredSourceMedia";
 import { failClipJob } from "../domain/usecase/clip/failClipJob";
+import { failStaleProcessing } from "../domain/usecase/clip/staleProcessing";
 import {
 	createClipDependencies,
 	createContentAiPorts,
@@ -107,6 +108,26 @@ export const handleRetentionSchedule = async (
 	}
 };
 
+export const handleDailySchedules = async (
+	env: WorkerEnv,
+	now: string,
+): Promise<void> => {
+	const deps = createClipDependencies(env);
+	const results = await Promise.allSettled([
+		failStaleProcessing(
+			{ sourceMedia: deps.sourceMedia, stale: deps.stale },
+			{ now },
+		),
+		handleRetentionSchedule(env, now),
+	]);
+	const failures = results.flatMap((result) =>
+		result.status === "rejected" ? [result.reason] : [],
+	);
+	if (failures.length > 0) {
+		throw new AggregateError(failures, "Daily clip schedule failed");
+	}
+};
+
 export default Object.assign(app, {
 	queue: (batch: MessageBatch<ClipJobMessage>, env: WorkerEnv) =>
 		handleClipJobBatch(batch, env),
@@ -114,5 +135,5 @@ export default Object.assign(app, {
 		_controller: ScheduledController,
 		env: WorkerEnv,
 		ctx: ExecutionContext,
-	) => ctx.waitUntil(handleRetentionSchedule(env, new Date().toISOString())),
+	) => ctx.waitUntil(handleDailySchedules(env, new Date().toISOString())),
 });

@@ -46,6 +46,7 @@ describe("startTranscription", () => {
 		const result = await run(fakes, fullClipActor());
 		expect(result.ok && result.value.processingState).toEqual({
 			kind: "processing",
+			queuedAt: expect.any(String),
 		});
 		expect(fakes.state.queue).toEqual([
 			{ kind: "continue", tenantId, sourceMediaId: "media-a" },
@@ -102,6 +103,7 @@ describe("startTranscription", () => {
 		const restarted = await run(failed, fullClipActor());
 		expect(restarted.ok && restarted.value.processingState).toEqual({
 			kind: "processing",
+			queuedAt: expect.any(String),
 		});
 
 		const completed = setup({ processingState: { kind: "completed" } });

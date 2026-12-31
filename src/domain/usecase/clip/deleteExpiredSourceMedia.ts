@@ -37,10 +37,13 @@ export const deleteExpiredSourceMedia = async (
 			await deps.sourceMedia.delete(media.id);
 			deletedSourceMediaIds.push(media.id);
 		} catch (error) {
-			errors.push({
+			const message = error instanceof Error ? error.message : String(error);
+			console.error("source media retention deletion failed", {
 				sourceMediaId: media.id,
-				message: error instanceof Error ? error.message : String(error),
+				tenantId: media.tenantId,
+				message,
 			});
+			errors.push({ sourceMediaId: media.id, message });
 		}
 	}
 	return errors.length > 0

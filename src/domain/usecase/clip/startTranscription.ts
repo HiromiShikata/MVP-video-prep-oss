@@ -9,6 +9,11 @@ import type { SourceMediaRepository } from "../adapter-interface/repository/Sour
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { isAudioChunkSetComplete } from "./audioChunkSet";
 import { permitMediaAccess } from "./permitMediaAccess";
+import {
+	expireStaleMedia,
+	nowIso,
+	queuedProcessingState,
+} from "./staleProcessing";
 
 export const startTranscription = async (
 	deps: {
@@ -16,8 +21,14 @@ export const startTranscription = async (
 		audioChunks: SourceMediaAudioChunkRepository;
 		queue: ClipJobQueue;
 	},
-	input: { actor: PermissionActor; tenantId: string; sourceMediaId: string },
+	input: {
+		actor: PermissionActor;
+		tenantId: string;
+		sourceMediaId: string;
+		now?: string;
+	},
 ): Promise<DomainResult<SourceMedia, ClipUseCaseError>> => {
+	const now = input.now ?? nowIso();
 	const media = await deps.sourceMedia.findById(
 		input.tenantId,
 		input.sourceMediaId,
@@ -35,25 +46,31 @@ export const startTranscription = async (
 	if (!allowed) {
 		return fail({ reason: "forbidden" });
 	}
+	const current = expireStaleMedia(media, now);
 	const continueJob = () =>
 		deps.queue.send({
 			kind: "continue",
-			tenantId: media.tenantId,
-			sourceMediaId: media.id,
+			tenantId: current.tenantId,
+			sourceMediaId: current.id,
 		});
-	if (media.processingState.kind === "processing") {
+	if (current.processingState.kind === "processing") {
+		const touched: SourceMedia = {
+			...current,
+			processingState: queuedProcessingState(now),
+		};
+		await deps.sourceMedia.save(touched);
 		await continueJob();
-		return succeed(media);
+		return succeed(touched);
 	}
-	const chunks = await deps.audioChunks.findAll(media.tenantId, media.id);
-	if (!isAudioChunkSetComplete(chunks, media.durationSeconds)) {
+	const chunks = await deps.audioChunks.findAll(current.tenantId, current.id);
+	if (!isAudioChunkSetComplete(chunks, current.durationSeconds)) {
 		return fail({ reason: "audio_incomplete" });
 	}
-	const started = startedState(media.processingState);
+	const started = startedState(current.processingState, now);
 	if (!started.ok) {
 		return fail({ reason: "not_processable" });
 	}
-	const next: SourceMedia = { ...media, processingState: started.value };
+	const next: SourceMedia = { ...current, processingState: started.value };
 	await deps.sourceMedia.save(next);
 	await continueJob();
 	return succeed(next);
@@ -61,6 +78,7 @@ export const startTranscription = async (
 
 const startedState = (
 	state: ProcessingState,
+	now: string,
 ): DomainResult<ProcessingState, { reason: "invalid_transition" }> => {
 	const retried =
 		state.kind === "failed"
@@ -71,6 +89,6 @@ const startedState = (
 	}
 	const started = transitionProcessingState(retried.value, { type: "start" });
 	return started.ok
-		? succeed(started.value)
+		? succeed(queuedProcessingState(now))
 		: fail({ reason: "invalid_transition" });
 };
