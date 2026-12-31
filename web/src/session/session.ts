@@ -43,3 +43,16 @@ export const hasViewPermission = (
 
 export const isSuperAdmin = (session: SessionState): boolean =>
 	session.user.accountKind === "superAdmin";
+
+/** A SuperAdmin may do every operation; a member needs the granted operation. */
+export const canOperate = (
+	session: SessionState,
+	permissionCode: PermissionCode,
+	operation: PermissionOperation,
+): boolean =>
+	isSuperAdmin(session) ||
+	session.grantedPermissions.some(
+		(granted) =>
+			granted.permissionCode === permissionCode &&
+			granted.operations.includes(operation),
+	);

@@ -55,6 +55,14 @@ export const decideRouteDecision = (
 			}
 			return { kind: "render" };
 		case "tenantDashboard":
+		case "tenantUsers":
+		case "tenantUserImport":
+		case "tenantOrganizations":
+		case "tenantOrganizationImport":
+		case "tenantInvitations":
+		case "tenantRoles":
+		case "tenantRoleDetail":
+		case "tenantSettings":
 		case "profile":
 			return state.status === "signedOut"
 				? { kind: "redirect", path: routePaths.login() }

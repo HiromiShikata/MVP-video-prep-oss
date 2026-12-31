@@ -7,6 +7,13 @@ import { LoginScreen } from "./screens/login";
 import { ProfileScreen } from "./screens/profile";
 import { TenantCreateScreen } from "./screens/tenant-create";
 import { TenantsScreen } from "./screens/tenants";
+import { InvitationsScreen } from "./screens/invitations";
+import { OrganizationsScreen } from "./screens/organizations";
+import { RoleDetailScreen } from "./screens/role-detail";
+import { RolesScreen } from "./screens/roles";
+import { TenantSettingsScreen } from "./screens/tenant-settings";
+import { UserImportScreen } from "./screens/user-imports";
+import { UsersScreen } from "./screens/users";
 import { homePath, decideRouteDecision } from "./routing/redirect";
 import {
 	internalLinkPath,
@@ -77,6 +84,66 @@ const renderSignedIn = (
 			return withShell(session, pathname, <TenantCreateScreen />);
 		case "tenantDashboard":
 			return withShell(session, pathname, <DashboardScreen />);
+		case "tenantUsers":
+			return withShell(
+				session,
+				pathname,
+				<UsersScreen tenantId={route.tenantId} session={session} />,
+			);
+		case "tenantUserImport":
+			return withShell(
+				session,
+				pathname,
+				<UserImportScreen
+					tenantId={route.tenantId}
+					kind="users"
+					session={session}
+				/>,
+			);
+		case "tenantOrganizations":
+			return withShell(
+				session,
+				pathname,
+				<OrganizationsScreen tenantId={route.tenantId} session={session} />,
+			);
+		case "tenantOrganizationImport":
+			return withShell(
+				session,
+				pathname,
+				<UserImportScreen
+					tenantId={route.tenantId}
+					kind="organizations"
+					session={session}
+				/>,
+			);
+		case "tenantInvitations":
+			return withShell(
+				session,
+				pathname,
+				<InvitationsScreen tenantId={route.tenantId} session={session} />,
+			);
+		case "tenantRoles":
+			return withShell(
+				session,
+				pathname,
+				<RolesScreen tenantId={route.tenantId} session={session} />,
+			);
+		case "tenantRoleDetail":
+			return withShell(
+				session,
+				pathname,
+				<RoleDetailScreen
+					tenantId={route.tenantId}
+					roleId={route.roleId}
+					session={session}
+				/>,
+			);
+		case "tenantSettings":
+			return withShell(
+				session,
+				pathname,
+				<TenantSettingsScreen tenantId={route.tenantId} session={session} />,
+			);
 		case "profile":
 			return withShell(
 				session,
