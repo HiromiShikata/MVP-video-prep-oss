@@ -36,6 +36,12 @@ pnpm install
 | `pnpm storybook` | Run Storybook on port 6006 |
 | `pnpm test:e2e` | Playwright end-to-end tests against the built web app |
 
+### Test groups
+
+`vitest.workspace.ts` defines two groups. The `workers-runtime` group lists the test files that start a Workers runtime (Miniflare or the wrangler platform proxy, which runs workerd). The `unit` group holds every other test file. The two groups together are every test file: `pnpm test` runs both, and the CI `unit-test` check runs the changed tests of both.
+
+The pre-push hook runs lint, typecheck, and the changed tests of the `unit` group only (`--project unit`). Starting a workerd runtime per test file reaches the time limits on a loaded shared machine, so the hook skips that group. This is a local-only choice: the time limits are unchanged, and no test is skipped in CI. A new test file that starts a runtime should be added to the `workers-runtime` list; until it is, the hook still runs it in the `unit` group.
+
 The Worker runs locally with `pnpm exec wrangler dev --local`. The D1 database ID in `wrangler.toml` is a placeholder; production IDs are supplied at deploy time and never committed.
 
 ### First SuperAdmin in the local D1
