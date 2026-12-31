@@ -5,12 +5,15 @@ import {
 } from "../../entity/permissionDecision";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
+import { organizationIdsFor } from "../helpers";
 
 export const streamStyleGuideReferenceVideoContent = async (
 	d: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {
@@ -22,6 +25,9 @@ export const streamStyleGuideReferenceVideoContent = async (
 	},
 ) => {
 	const guide = await d.styleGuides.findById(i.tenantId, i.styleGuideId);
+	const organizationIds = await organizationIdsFor(d.tenantUserOrganizations, [
+		guide?.createdByTenantUserId ?? "",
+	]);
 	const video = await d.styleGuides.findReferenceVideo(
 		i.styleGuideId,
 		i.referenceVideoId,
@@ -47,7 +53,7 @@ export const streamStyleGuideReferenceVideoContent = async (
 			operation: "view",
 			target: {
 				tenantId: i.tenantId,
-				organizationIds: [],
+				organizationIds: organizationIds.get(creator ?? "") ?? [],
 				createdByTenantUserId: creator,
 			},
 		}).allowed ||

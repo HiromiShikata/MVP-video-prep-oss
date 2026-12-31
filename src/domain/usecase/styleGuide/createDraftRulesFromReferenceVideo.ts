@@ -5,8 +5,10 @@ import type { TranscriptSegment } from "../../entity/sourceMediaTranscript";
 import type { ImageReader } from "../adapter-interface/external/ImageReader";
 import type { TranscriptionService } from "../adapter-interface/external/TranscriptionService";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
+import { organizationIdsFor } from "../helpers";
 import { allowed } from "../helpers";
 
 export const createDraftRulesFromReferenceVideo = async (
@@ -18,6 +20,7 @@ export const createDraftRulesFromReferenceVideo = async (
 			findRules?: StyleGuideRepository["findRules"];
 		};
 		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
 		transcription: TranscriptionService;
 		imageReader: ImageReader;
 		files?: Pick<FileStorage, "head">;
@@ -31,6 +34,9 @@ export const createDraftRulesFromReferenceVideo = async (
 	},
 ) => {
 	const guide = await d.styleGuides.findById(i.tenantId, i.styleGuideId);
+	const organizationIds = await organizationIdsFor(d.tenantUserOrganizations, [
+		guide?.createdByTenantUserId ?? "",
+	]);
 	const video = await d.styleGuides.findReferenceVideo(
 		i.styleGuideId,
 		i.referenceVideoId,
@@ -43,6 +49,7 @@ export const createDraftRulesFromReferenceVideo = async (
 			"style_guide",
 			"edit",
 			d.grants,
+			organizationIds.get(guide?.createdByTenantUserId ?? "") ?? [],
 			guide.createdByTenantUserId ?? null,
 		))
 	)

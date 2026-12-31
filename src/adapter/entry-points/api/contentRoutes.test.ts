@@ -4,6 +4,8 @@ import { getPlatformProxy } from "wrangler";
 import { readFileSync } from "node:fs";
 import { createContentRoutes } from "./contentRoutes";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
+import { D1StyleGuideRepository } from "../../repository/d1/D1StyleGuideRepository";
+import { D1TenantUserOrganizationRepository } from "../../repository/d1/D1TenantUserOrganizationRepository";
 import type { Env } from "../../../worker/env";
 import type { PermissionActor } from "../../../domain/entity/permissionDecision";
 import type { ImageReader } from "../../../domain/usecase/adapter-interface/external/ImageReader";
@@ -59,6 +61,21 @@ const applyDatabaseSetup = async (db: D1Database) => {
 			"active",
 			30,
 			"2026-01-01T00:00:00Z",
+		)
+		.run();
+	await db
+		.prepare(
+			"CREATE TABLE organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL)",
+		)
+		.run();
+	await db
+		.prepare(
+			"CREATE TABLE tenant_users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL)",
+		)
+		.run();
+	await db
+		.prepare(
+			"CREATE TABLE tenant_user_organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, tenant_user_id TEXT NOT NULL, organization_id TEXT NOT NULL)",
 		)
 		.run();
 };
@@ -264,6 +281,46 @@ describe("contentRoutes", () => {
 				],
 				total: 1,
 			});
+		} finally {
+			await dispose();
+		}
+	});
+	it("fails the list when a rules read fails", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor(["create", "view", "edit"]);
+			const created = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			expect(created.status).toBe(201);
+
+			const findRulesFailure = vi
+				.spyOn(D1StyleGuideRepository.prototype, "findRules")
+				.mockRejectedValueOnce(new Error("rules repository failure"));
+			try {
+				const response = await request(
+					"/api/tenants/tenant-a/style-guides",
+					{},
+					actor(["view"]),
+					env,
+				);
+				expect(response.status).toBe(500);
+				expect(response.status).not.toBe(200);
+			} finally {
+				findRulesFailure.mockRestore();
+			}
 		} finally {
 			await dispose();
 		}
@@ -1105,6 +1162,237 @@ describe("contentRoutes", () => {
 					)
 				).status,
 			).toBe(200);
+		} finally {
+			await dispose();
+		}
+	});
+	it("scopes style guides by the creator membership for item and mixed-list reads", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			await env.DB.batch([
+				env.DB.prepare(
+					"INSERT INTO organizations (id, tenant_id, name, status) VALUES (?, ?, ?, ?), (?, ?, ?, ?)",
+				).bind(
+					"organization-in",
+					"tenant-a",
+					"Example Inside",
+					"active",
+					"organization-out",
+					"tenant-a",
+					"Example Outside",
+					"active",
+				),
+				env.DB.prepare(
+					"INSERT INTO tenant_users (id, tenant_id, user_id, status) VALUES (?, ?, ?, ?), (?, ?, ?, ?)",
+				).bind(
+					"creator-in",
+					"tenant-a",
+					"user-in",
+					"active",
+					"creator-out",
+					"tenant-a",
+					"user-out",
+					"active",
+				),
+			]);
+			const memberships = new D1TenantUserOrganizationRepository(env.DB);
+			await memberships.save({
+				id: "membership-in",
+				tenantId: "tenant-a",
+				tenantUserId: "creator-in",
+				organizationId: "organization-in",
+			});
+			await memberships.save({
+				id: "membership-out",
+				tenantId: "tenant-a",
+				tenantUserId: "creator-out",
+				organizationId: "organization-out",
+			});
+			const creator = actor(["create", "view", "edit"], {
+				tenantUserId: "creator-in",
+			});
+			const insideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Inside Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				creator,
+				env,
+			);
+			const insideGuide = (await insideResponse.json()) as { id: string };
+			const outsideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Outside Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				actor(["create", "view", "edit"], { tenantUserId: "creator-out" }),
+				env,
+			);
+			const outsideGuide = (await outsideResponse.json()) as { id: string };
+			const organizationActor = actor(["view"], {
+				visibleScope: "organization",
+			});
+			organizationActor.grants = organizationActor.grants.map((grant) => ({
+				...grant,
+				roleOrganizationIds: ["organization-in"],
+			}));
+
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/style-guides/${insideGuide.id}`,
+						{},
+						organizationActor,
+						env,
+					)
+				).status,
+			).toBe(200);
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/style-guides/${outsideGuide.id}`,
+						{},
+						organizationActor,
+						env,
+					)
+				).status,
+			).toBe(403);
+			const list = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{},
+				organizationActor,
+				env,
+			);
+			expect(list.status).toBe(200);
+			expect(await list.json()).toMatchObject({
+				total: 1,
+				items: [expect.objectContaining({ id: insideGuide.id })],
+			});
+		} finally {
+			await dispose();
+		}
+	});
+	it("scopes source media by the registrant membership for item and mixed-list reads", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			await env.DB.batch([
+				env.DB.prepare(
+					"INSERT INTO organizations (id, tenant_id, name, status) VALUES (?, ?, ?, ?), (?, ?, ?, ?)",
+				).bind(
+					"organization-in",
+					"tenant-a",
+					"Example Inside",
+					"active",
+					"organization-out",
+					"tenant-a",
+					"Example Outside",
+					"active",
+				),
+				env.DB.prepare(
+					"INSERT INTO tenant_users (id, tenant_id, user_id, status) VALUES (?, ?, ?, ?), (?, ?, ?, ?)",
+				).bind(
+					"registrant-in",
+					"tenant-a",
+					"user-in",
+					"active",
+					"registrant-out",
+					"tenant-a",
+					"user-out",
+					"active",
+				),
+			]);
+			const memberships = new D1TenantUserOrganizationRepository(env.DB);
+			await memberships.save({
+				id: "membership-in",
+				tenantId: "tenant-a",
+				tenantUserId: "registrant-in",
+				organizationId: "organization-in",
+			});
+			await memberships.save({
+				id: "membership-out",
+				tenantId: "tenant-a",
+				tenantUserId: "registrant-out",
+				organizationId: "organization-out",
+			});
+			const register = async (tenantUserId: string, name: string) => {
+				const response = await request(
+					"/api/tenants/tenant-a/source-media",
+					{
+						method: "POST",
+						body: JSON.stringify({
+							name,
+							durationSeconds: 30,
+							rightsConfirmed: true,
+							contentType: "video/mp4",
+						}),
+						headers: { "content-type": "application/json" },
+					},
+					actor(["register"], { tenantUserId }),
+					env,
+				);
+				return (await response.json()) as { id: string };
+			};
+			const insideMedia = await register(
+				"registrant-in",
+				"Example Inside Media",
+			);
+			const outsideMedia = await register(
+				"registrant-out",
+				"Example Outside Media",
+			);
+			const organizationActor = actor(["view"], {
+				visibleScope: "organization",
+			});
+			organizationActor.grants = organizationActor.grants.map((grant) => ({
+				...grant,
+				roleOrganizationIds: ["organization-in"],
+			}));
+
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/source-media/${insideMedia.id}`,
+						{},
+						organizationActor,
+						env,
+					)
+				).status,
+			).toBe(200);
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/source-media/${outsideMedia.id}`,
+						{},
+						organizationActor,
+						env,
+					)
+				).status,
+			).toBe(403);
+			const list = await request(
+				"/api/tenants/tenant-a/source-media",
+				{},
+				organizationActor,
+				env,
+			);
+			expect(list.status).toBe(200);
+			expect(await list.json()).toMatchObject({
+				total: 1,
+				items: [expect.objectContaining({ id: insideMedia.id })],
+			});
 		} finally {
 			await dispose();
 		}

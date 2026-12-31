@@ -5,12 +5,14 @@ import {
 } from "../../entity/permissionDecision";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
 
 export const streamSourceMediaContent = async (
 	d: {
 		sourceMedia: SourceMediaRepository;
 		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {

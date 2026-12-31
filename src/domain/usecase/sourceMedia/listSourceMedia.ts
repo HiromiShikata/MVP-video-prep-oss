@@ -1,10 +1,15 @@
 import { succeed, fail } from "../../result";
-import { allowed, isTenantMismatch } from "../helpers";
+import { allowed, isTenantMismatch, organizationIdsFor } from "../helpers";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
 import type { PermissionActor } from "../../entity/permissionDecision";
 export const listSourceMedia = async (
-	d: { sourceMedia: SourceMediaRepository; grants: PermissionGrantRepository },
+	d: {
+		sourceMedia: SourceMediaRepository;
+		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
+	},
 	i: { actor: PermissionActor; tenantId: string },
 ) => {
 	if (isTenantMismatch(i.actor, i.tenantId))
@@ -22,6 +27,10 @@ export const listSourceMedia = async (
 	)
 		return fail({ reason: "forbidden" as const });
 	const all = await d.sourceMedia.findAll(i.tenantId);
+	const organizations = await organizationIdsFor(
+		d.tenantUserOrganizations,
+		all.map((sourceMedia) => sourceMedia.registeredByTenantUserId),
+	);
 	const visibility = await Promise.all(
 		all.map((sourceMedia) =>
 			allowed(
@@ -30,6 +39,7 @@ export const listSourceMedia = async (
 				"media",
 				"view",
 				d.grants,
+				organizations.get(sourceMedia.registeredByTenantUserId) ?? [],
 				sourceMedia.registeredByTenantUserId,
 			),
 		),

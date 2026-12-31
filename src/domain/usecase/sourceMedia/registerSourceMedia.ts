@@ -1,15 +1,18 @@
 import { succeed, fail } from "../../result";
 import { registerSourceMedia as make } from "../../entity/sourceMedia";
+import { organizationIdsFor } from "../helpers";
 import { allowed, isTenantMismatch } from "../helpers";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { TenantRepository } from "../adapter-interface/repository/TenantRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { PermissionActor } from "../../entity/permissionDecision";
 export const registerSourceMedia = async (
 	d: {
 		sourceMedia: SourceMediaRepository;
 		tenants: TenantRepository;
 		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
 	},
 	i: {
 		actor: PermissionActor;
@@ -24,7 +27,20 @@ export const registerSourceMedia = async (
 ) => {
 	if (isTenantMismatch(i.actor, i.tenantId))
 		return fail({ reason: "not_found" as const });
-	if (!(await allowed(i.actor, i.tenantId, "media", "register", d.grants)))
+	const organizationIds = await organizationIdsFor(d.tenantUserOrganizations, [
+		i.actor.tenantUserId,
+	]);
+	if (
+		!(await allowed(
+			i.actor,
+			i.tenantId,
+			"media",
+			"register",
+			d.grants,
+			organizationIds.get(i.actor.tenantUserId) ?? [],
+			i.actor.tenantUserId,
+		))
+	)
 		return fail({ reason: "forbidden" as const });
 	const t = await d.tenants.findById(i.tenantId);
 	if (!t) return fail({ reason: "not_found" as const });

@@ -7,6 +7,9 @@ export interface TenantUserOrganizationRepository {
 		tenantId: string,
 		tenantUserId: string,
 	): Promise<readonly TenantUserOrganization[]>;
+	findByTenantUserIds?(
+		tenantUserIds: readonly string[],
+	): Promise<readonly TenantUserOrganization[]>;
 	replaceForTenantUser?(
 		tenantId: string,
 		tenantUserId: string,

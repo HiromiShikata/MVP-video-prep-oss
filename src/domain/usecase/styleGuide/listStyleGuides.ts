@@ -1,10 +1,15 @@
 import { succeed, fail } from "../../result";
-import { allowed, isTenantMismatch } from "../helpers";
+import { allowed, isTenantMismatch, organizationIdsFor } from "../helpers";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
 import type { PermissionActor } from "../../entity/permissionDecision";
 export const listStyleGuides = async (
-	d: { styleGuides: StyleGuideRepository; grants: PermissionGrantRepository },
+	d: {
+		styleGuides: StyleGuideRepository;
+		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
+	},
 	i: { actor: PermissionActor; tenantId: string },
 ) => {
 	if (isTenantMismatch(i.actor, i.tenantId))
@@ -23,6 +28,10 @@ export const listStyleGuides = async (
 	)
 		return fail({ reason: "forbidden" as const });
 	const all = await d.styleGuides.findAll(i.tenantId);
+	const organizations = await organizationIdsFor(
+		d.tenantUserOrganizations,
+		all.flatMap((styleGuide) => styleGuide.createdByTenantUserId ?? []),
+	);
 	const visibility = await Promise.all(
 		all.map((styleGuide) =>
 			allowed(
@@ -31,6 +40,7 @@ export const listStyleGuides = async (
 				"style_guide",
 				"view",
 				d.grants,
+				organizations.get(styleGuide.createdByTenantUserId ?? "") ?? [],
 				styleGuide.createdByTenantUserId ?? null,
 			),
 		),

@@ -1,13 +1,16 @@
 import { fail, succeed } from "../../result";
+import { organizationIdsFor } from "../helpers";
 import { allowed } from "../helpers";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
 export const uploadStyleGuideReferenceVideoPart = async (
 	d: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
+		tenantUserOrganizations?: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {
@@ -24,6 +27,9 @@ export const uploadStyleGuideReferenceVideoPart = async (
 			i.styleGuideId,
 			i.referenceVideoId,
 		);
+	const organizationIds = await organizationIdsFor(d.tenantUserOrganizations, [
+		guide?.createdByTenantUserId ?? "",
+	]);
 	if (!guide || !video) return fail({ reason: "not_found" as const });
 	if (
 		!(await allowed(
@@ -32,6 +38,7 @@ export const uploadStyleGuideReferenceVideoPart = async (
 			"media",
 			"register",
 			d.grants,
+			organizationIds.get(guide?.createdByTenantUserId ?? "") ?? [],
 			guide.createdByTenantUserId ?? null,
 		))
 	)
