@@ -6,6 +6,7 @@ export type StyleGuide = {
 	tenantId: string;
 	name: string;
 	updatedAt: Timestamp;
+	createdByTenantUserId?: string;
 };
 
 export const createStyleGuide = (

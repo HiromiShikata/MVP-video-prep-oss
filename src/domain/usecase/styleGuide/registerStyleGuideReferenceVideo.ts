@@ -16,7 +16,7 @@ export const registerStyleGuideReferenceVideo = async (
 		tenantId: string;
 		styleGuideId: string;
 		referenceVideoId: string;
-		bytes: Uint8Array;
+		bytes?: Uint8Array;
 		durationSeconds: number;
 	},
 ) => {
@@ -33,7 +33,9 @@ export const registerStyleGuideReferenceVideo = async (
 	});
 	if (!v.ok)
 		return fail({ reason: "invalid_input" as const, detail: v.error.reason });
-	await d.files.put(v.value.fileKey, i.bytes);
-	await d.styleGuides.saveReferenceVideo(v.value);
-	return succeed(v.value);
+	await d.styleGuides.saveReferenceVideo({
+		...v.value,
+		createdByTenantUserId: i.actor.tenantUserId,
+	} as typeof v.value);
+	return succeed({ ...v.value, createdByTenantUserId: i.actor.tenantUserId });
 };

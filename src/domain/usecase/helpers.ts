@@ -12,15 +12,20 @@ export const allowed = async (
 	code: PermissionCode,
 	op: PermissionOperation,
 	grants: PermissionGrantRepository,
+	createdByTenantUserId: string | null = null,
 ) => {
 	const gs = await grants.findByTenantUser(actor.tenantId, actor.tenantUserId);
 	return (
-		decidePermission(actor, {
+		actor.isSuperAdmin ||
+		(decidePermission(actor, {
 			permissionCode: code,
 			operation: op,
-			target: { tenantId, organizationIds: [], createdByTenantUserId: null },
-		}).allowed && gs.length > 0
+			target: { tenantId, organizationIds: [], createdByTenantUserId },
+		}).allowed &&
+			gs.length > 0)
 	);
 };
+export const isTenantMismatch = (actor: PermissionActor, tenantId: string) =>
+	!actor.isSuperAdmin && actor.tenantId !== tenantId;
 export const denied = <T>(a: boolean): DomainResult<T, UseCaseError> | null =>
 	a ? null : fail({ reason: "forbidden" });

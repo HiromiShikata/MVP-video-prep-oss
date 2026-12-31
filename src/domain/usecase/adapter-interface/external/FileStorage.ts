@@ -15,4 +15,9 @@ export interface FileStorage {
 		parts: readonly { partNumber: number; etag: string }[],
 	): Promise<void>;
 	abortMultipartUpload(fileKey: string, storageUploadId: string): Promise<void>;
+	head?(fileKey: string): Promise<{ size: number } | null>;
+	openStream?(
+		fileKey: string,
+		range: { offset: number; length: number } | null,
+	): Promise<ReadableStream<Uint8Array> | null>;
 }

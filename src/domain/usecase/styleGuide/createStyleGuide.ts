@@ -22,6 +22,7 @@ export const createStyleGuide = async (
 		tenantId: i.tenantId,
 		name: i.name,
 		updatedAt: i.now,
+		createdByTenantUserId: i.actor.tenantUserId,
 	});
 	if (!r.ok)
 		return fail<UseCaseError>({

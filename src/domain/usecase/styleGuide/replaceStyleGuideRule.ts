@@ -36,10 +36,19 @@ export const replaceStyleGuideRule = async (
 		value: unknown;
 	},
 ) => {
-	if (!(await allowed(i.actor, i.tenantId, "style_guide", "edit", d.grants)))
+	const guide = await d.styleGuides.findById(i.tenantId, i.styleGuideId);
+	if (!guide) return fail({ reason: "not_found" as const });
+	if (
+		!(await allowed(
+			i.actor,
+			i.tenantId,
+			"style_guide",
+			"edit",
+			d.grants,
+			guide.createdByTenantUserId ?? null,
+		))
+	)
 		return fail({ reason: "forbidden" as const });
-	if (!(await d.styleGuides.findById(i.tenantId, i.styleGuideId)))
-		return fail({ reason: "not_found" as const });
 	const old = await d.styleGuides.findRule(i.styleGuideId, i.ruleId);
 	if (!old) return fail({ reason: "not_found" as const });
 	if (!isStyleRuleValue(i.value))
@@ -49,5 +58,7 @@ export const replaceStyleGuideRule = async (
 		return fail({ reason: "invalid_input" as const, detail: v.error.reason });
 	const r = { ...old, status: i.status, value: v.value };
 	await d.styleGuides.saveRule(r);
+	if ("save" in d.styleGuides && typeof d.styleGuides.save === "function")
+		await d.styleGuides.save({ ...guide, updatedAt: new Date().toISOString() });
 	return succeed(r);
 };
