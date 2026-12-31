@@ -19,5 +19,5 @@ export const processingFailureReason = (
 	state: ProcessingState,
 ): string | null =>
 	state.kind === "failed"
-		? messages[state.reasonCode ?? "unknown"] ?? messages.unknown
+		? (messages[state.reasonCode ?? "unknown"] ?? messages.unknown)
 		: null;

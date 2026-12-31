@@ -41,6 +41,7 @@ export type ExportsViewProps = {
 	onToggleCandidate: (candidateId: string) => void;
 	onStartExport: () => void;
 	onRerun: (job: ExportHistoryItem) => void;
+	canRerun?: boolean;
 };
 
 function CandidateSelection({
@@ -124,11 +125,13 @@ function HistoryTable({
 	isBusy,
 	downloadPath,
 	onRerun,
+	canRerun,
 }: {
 	history: ReadonlyArray<ExportHistoryItem>;
 	isBusy: boolean;
 	downloadPath: (exportId: string) => string;
 	onRerun: (job: ExportHistoryItem) => void;
+	canRerun: boolean;
 }) {
 	const columns: ReadonlyArray<DataTableColumn<ExportHistoryItem>> = [
 		{
@@ -186,7 +189,7 @@ function HistoryTable({
 					);
 				}
 				if (job.status.kind === "failed") {
-					return (
+					return canRerun ? (
 						<Button
 							variant="secondary"
 							disabled={isBusy}
@@ -194,7 +197,7 @@ function HistoryTable({
 						>
 							再実行
 						</Button>
-					);
+					) : null;
 				}
 				return "—";
 			},
@@ -228,6 +231,7 @@ export function ExportsView({
 	onToggleCandidate,
 	onStartExport,
 	onRerun,
+	canRerun = true,
 }: ExportsViewProps) {
 	const header = (action?: ReactNode) => (
 		<PageHeader breadcrumbs={[]} title="書き出し" action={action} />
@@ -289,6 +293,7 @@ export function ExportsView({
 					isBusy={isBusy}
 					downloadPath={downloadPath}
 					onRerun={onRerun}
+					canRerun={canRerun}
 				/>
 			</Card>
 		</div>

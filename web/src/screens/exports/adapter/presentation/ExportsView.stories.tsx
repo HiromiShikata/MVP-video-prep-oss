@@ -73,5 +73,30 @@ export const Failed: Story = {
 export const RerunRefused: Story = {
 	args: { notice: "再実行できませんでした。" },
 };
-export const FailedWithPermission: Story = { args: { notice: "書き出しファイルの保存に失敗しました。再実行できます。" } };
-export const FailedWithoutPermission: Story = { args: { notice: "書き出しファイルの保存に失敗しました。" } };
+export const FailedWithPermission: Story = {
+	args: {
+		canRerun: true,
+		state: {
+			status: "loaded",
+			data: {
+				...response,
+				history: response.history.map((job) =>
+					job.id === "e2"
+						? {
+								...job,
+								status: {
+									kind: "failed" as const,
+									reason:
+										"Export file could not be stored. Run the export again.",
+									reasonCode: "export_storage_failed" as const,
+								},
+							}
+						: job,
+				),
+			},
+		},
+	},
+};
+export const FailedWithoutPermission: Story = {
+	args: { canRerun: false },
+};

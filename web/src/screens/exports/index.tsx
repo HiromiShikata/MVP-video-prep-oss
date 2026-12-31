@@ -10,12 +10,14 @@ import {
 	exportFailureNotice,
 	toggleExportCandidate,
 } from "./domain/exportJob";
+import { canOperate, type SessionState } from "../../session/session";
 
 export type ExportsScreenProps = {
 	tenantId: string;
+	session: SessionState;
 };
 
-export function ExportsScreen({ tenantId }: ExportsScreenProps) {
+export function ExportsScreen({ tenantId, session }: ExportsScreenProps) {
 	const exports = useExports(tenantId);
 	const changes = useExportChanges(tenantId);
 	const [format, setFormat] = useState<ClipExportFormat>("srt");
@@ -69,6 +71,7 @@ export function ExportsScreen({ tenantId }: ExportsScreenProps) {
 					"再実行できませんでした。",
 				)
 			}
+			canRerun={canOperate(session, "export", "execute")}
 		/>
 	);
 }
