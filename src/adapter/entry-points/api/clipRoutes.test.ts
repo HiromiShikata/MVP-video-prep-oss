@@ -915,6 +915,9 @@ describe("Part A item 2: organization scope", () => {
 				"INSERT INTO clip_export_jobs VALUES ('job-in','tenant-a','media-in',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
 			),
 			local.env.DB.prepare(
+				"INSERT OR REPLACE INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES ('tenant-a','job-in','2026-01-01T00:00:00.000Z')",
+			),
+			local.env.DB.prepare(
 				"INSERT INTO clip_export_jobs VALUES ('job-out','tenant-a','media-out',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
 			),
 		]);
@@ -943,8 +946,10 @@ describe("Part A item 2: organization scope", () => {
 		);
 		expect(response.status).toBe(200);
 		expect(await response.json()).toMatchObject({
-			total: 1,
-			items: [{ id: "job-in" }],
+			adoptedCandidates: [
+				{ id: "cand-in", title: "Opening", startSeconds: 1, endSeconds: 9 },
+			],
+			history: [{ id: "job-in" }],
 		});
 	});
 });
