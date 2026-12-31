@@ -167,6 +167,12 @@ export class InMemoryOrganizationRepository implements OrganizationRepository {
 }
 
 export class InMemoryRoleRepository implements RoleRepository {
+	async findActiveMemberCountsByTenant(
+		_tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		return new Map();
+	}
+
 	readonly roles = new Map<string, Role>();
 
 	async findById(roleId: string): Promise<Role | null> {

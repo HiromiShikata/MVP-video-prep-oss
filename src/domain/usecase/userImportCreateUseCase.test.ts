@@ -64,6 +64,12 @@ class Tokens implements TokenGenerator {
 	}
 }
 class Roles implements RoleRepository {
+	async findActiveMemberCountsByTenant(
+		_tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		return new Map();
+	}
+
 	readonly role: Role = {
 		id: "role-member",
 		tenantId: "tenant-a",

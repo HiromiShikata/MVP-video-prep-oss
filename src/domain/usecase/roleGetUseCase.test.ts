@@ -25,6 +25,12 @@ const roles: Role[] = [
 	{ id: "role-b", tenantId: "tenant-b", name: "Other Role", kind: "custom" },
 ];
 class Roles implements RoleRepository {
+	async findActiveMemberCountsByTenant(
+		_tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		return new Map();
+	}
+
 	async findById(roleId: string) {
 		return roles.find((role) => role.id === roleId) ?? null;
 	}
