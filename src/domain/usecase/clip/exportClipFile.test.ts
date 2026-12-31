@@ -112,6 +112,9 @@ const dependencies = (
 				completeMultipartUpload: async () => undefined,
 				abortMultipartUpload: async () => undefined,
 			},
+			tenantUserOrganizations: {
+				findByTenantUserIds: async () => [],
+			},
 		},
 		jobs,
 	};

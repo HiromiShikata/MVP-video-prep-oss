@@ -45,6 +45,7 @@ import { createClipDependencies } from "../../../worker/clipDependencies";
 import { isRecord } from "../../external/workersAi/workersAiRunner";
 import type { WorkerEnv } from "../../../worker/env";
 import { permitMediaAccess } from "../../../domain/usecase/clip/permitMediaAccess";
+import { organizationIdsOfMedia } from "../../../domain/usecase/clip/mediaOrganizations";
 
 type Variables = { actor: PermissionActor | undefined };
 type RouteContext = {
@@ -490,6 +491,7 @@ clipRoutes.get("/exports", async (c) => {
 				permissionCode: "export",
 				operation: "view",
 				createdByTenantUserId: media.registeredByTenantUserId,
+				organizationIds: await organizationIdsOfMedia(deps, media),
 			})
 		)
 			continue;
