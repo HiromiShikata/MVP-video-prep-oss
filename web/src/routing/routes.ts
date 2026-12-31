@@ -19,6 +19,17 @@ export type Route =
 	| { kind: "clipSubtitles"; tenantId: string; clipCandidateId: string }
 	| { kind: "clipChecks"; tenantId: string; clipCandidateId: string }
 	| { kind: "exports"; tenantId: string }
+	| { kind: "sourceMedia"; tenantId: string }
+	| { kind: "sourceMediaNew"; tenantId: string }
+	| { kind: "styleGuides"; tenantId: string }
+	| {
+			kind: "styleGuideDetail";
+			tenantId: string;
+			styleGuideId: string;
+			tab: "rules" | "reference-videos";
+	  }
+	| { kind: "styleGuideEdit"; tenantId: string; styleGuideId: string }
+	| { kind: "referenceVideoNew"; tenantId: string; styleGuideId: string }
 	| { kind: "notFound" };
 
 const normalizePath = (pathname: string): string => {
@@ -101,6 +112,7 @@ export const parseRoute = (pathname: string, search: string): Route => {
 			const section = parseUserAndRoleSection(
 				tenantId,
 				tenantSectionMatch[2] ?? "",
+				search,
 			);
 			if (section !== null) {
 				return section;
@@ -114,8 +126,15 @@ export const parseRoute = (pathname: string, search: string): Route => {
 const parseUserAndRoleSection = (
 	tenantId: string,
 	section: string,
+	search: string,
 ): Route | null => {
 	switch (section) {
+		case "source-media":
+			return { kind: "sourceMedia", tenantId };
+		case "source-media/new":
+			return { kind: "sourceMediaNew", tenantId };
+		case "style-guides":
+			return { kind: "styleGuides", tenantId };
 		case "users":
 			return { kind: "tenantUsers", tenantId };
 		case "users/imports/new":
@@ -131,6 +150,27 @@ const parseUserAndRoleSection = (
 		case "settings":
 			return { kind: "tenantSettings", tenantId };
 		default: {
+			const guideMatch =
+				/^style-guides\/([^/]+)(\/edit|\/reference-videos\/new)?$/.exec(
+					section,
+				);
+			if (guideMatch !== null) {
+				const styleGuideId = decodeSegment(guideMatch[1] ?? "");
+				if (styleGuideId === null) {
+					return null;
+				}
+				if (guideMatch[2] === "/edit") {
+					return { kind: "styleGuideEdit", tenantId, styleGuideId };
+				}
+				if (guideMatch[2] === "/reference-videos/new") {
+					return { kind: "referenceVideoNew", tenantId, styleGuideId };
+				}
+				const tab =
+					new URLSearchParams(search).get("tab") === "reference-videos"
+						? "reference-videos"
+						: "rules";
+				return { kind: "styleGuideDetail", tenantId, styleGuideId, tab };
+			}
 			const roleMatch = /^roles\/([^/]+)$/.exec(section);
 			const roleId =
 				roleMatch === null ? null : decodeSegment(roleMatch[1] ?? "");

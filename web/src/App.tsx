@@ -9,6 +9,12 @@ import { ExportsScreen } from "./screens/exports";
 import { InvitationAcceptScreen } from "./screens/invitation-accept";
 import { LoginScreen } from "./screens/login";
 import { ProfileScreen } from "./screens/profile";
+import { ReferenceVideoRegistrationScreen } from "./screens/reference-video-registration";
+import { SourceMediaRegistrationScreen } from "./screens/source-media-registration";
+import { SourceMediaScreen } from "./screens/source-media";
+import { StyleGuideDetailScreen } from "./screens/style-guide-detail";
+import { StyleGuideEditScreen } from "./screens/style-guide-edit";
+import { StyleGuidesScreen } from "./screens/style-guides";
 import { TenantCreateScreen } from "./screens/tenant-create";
 import { TenantsScreen } from "./screens/tenants";
 import { InvitationsScreen } from "./screens/invitations";
@@ -187,6 +193,52 @@ const renderSignedIn = (
 				<ClipChecksScreen
 					tenantId={route.tenantId}
 					clipCandidateId={route.clipCandidateId}
+				/>,
+			);
+		case "sourceMedia":
+			return withShell(
+				session,
+				pathname,
+				<SourceMediaScreen tenantId={route.tenantId} />,
+			);
+		case "sourceMediaNew":
+			return withShell(
+				session,
+				pathname,
+				<SourceMediaRegistrationScreen tenantId={route.tenantId} />,
+			);
+		case "styleGuides":
+			return withShell(
+				session,
+				pathname,
+				<StyleGuidesScreen tenantId={route.tenantId} />,
+			);
+		case "styleGuideDetail":
+			return withShell(
+				session,
+				pathname,
+				<StyleGuideDetailScreen
+					tenantId={route.tenantId}
+					styleGuideId={route.styleGuideId}
+					tab={route.tab}
+				/>,
+			);
+		case "styleGuideEdit":
+			return withShell(
+				session,
+				pathname,
+				<StyleGuideEditScreen
+					tenantId={route.tenantId}
+					styleGuideId={route.styleGuideId}
+				/>,
+			);
+		case "referenceVideoNew":
+			return withShell(
+				session,
+				pathname,
+				<ReferenceVideoRegistrationScreen
+					tenantId={route.tenantId}
+					styleGuideId={route.styleGuideId}
 				/>,
 			);
 		case "exports":

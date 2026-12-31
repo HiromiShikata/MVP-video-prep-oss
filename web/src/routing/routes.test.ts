@@ -74,6 +74,62 @@ describe("parseRoute", () => {
 			expected: { kind: "exports", tenantId: "t1" },
 		},
 		{
+			name: "source media list",
+			pathname: "/tenants/t1/source-media",
+			search: "",
+			expected: { kind: "sourceMedia", tenantId: "t1" },
+		},
+		{
+			name: "source media registration",
+			pathname: "/tenants/t1/source-media/new",
+			search: "",
+			expected: { kind: "sourceMediaNew", tenantId: "t1" },
+		},
+		{
+			name: "style guide list",
+			pathname: "/tenants/t1/style-guides",
+			search: "",
+			expected: { kind: "styleGuides", tenantId: "t1" },
+		},
+		{
+			name: "style guide detail shows its rules by default",
+			pathname: "/tenants/t1/style-guides/g1",
+			search: "",
+			expected: {
+				kind: "styleGuideDetail",
+				tenantId: "t1",
+				styleGuideId: "g1",
+				tab: "rules",
+			},
+		},
+		{
+			name: "style guide detail with the reference videos tab",
+			pathname: "/tenants/t1/style-guides/g1",
+			search: "?tab=reference-videos",
+			expected: {
+				kind: "styleGuideDetail",
+				tenantId: "t1",
+				styleGuideId: "g1",
+				tab: "reference-videos",
+			},
+		},
+		{
+			name: "style guide edit",
+			pathname: "/tenants/t1/style-guides/g1/edit",
+			search: "",
+			expected: { kind: "styleGuideEdit", tenantId: "t1", styleGuideId: "g1" },
+		},
+		{
+			name: "reference video registration",
+			pathname: "/tenants/t1/style-guides/g1/reference-videos/new",
+			search: "",
+			expected: {
+				kind: "referenceVideoNew",
+				tenantId: "t1",
+				styleGuideId: "g1",
+			},
+		},
+		{
 			name: "profile",
 			pathname: "/profile",
 			search: "",

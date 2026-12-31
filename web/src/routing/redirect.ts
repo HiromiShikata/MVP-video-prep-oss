@@ -67,6 +67,12 @@ export const decideRouteDecision = (
 		case "clipSubtitles":
 		case "clipChecks":
 		case "exports":
+		case "sourceMedia":
+		case "sourceMediaNew":
+		case "styleGuides":
+		case "styleGuideDetail":
+		case "styleGuideEdit":
+		case "referenceVideoNew":
 		case "profile":
 			return state.status === "signedOut"
 				? { kind: "redirect", path: routePaths.login() }
