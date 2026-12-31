@@ -122,9 +122,7 @@ describe("SubtitleEditorView", () => {
 	});
 
 	it("keeps each line's start, end, text and delete control in one row that wraps on a phone", () => {
-		const markup = renderToStaticMarkup(
-			<SubtitleEditorView {...baseProps} />,
-		);
+		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
 		const row =
 			markup
 				.split("<li")
@@ -142,9 +140,7 @@ describe("SubtitleEditorView", () => {
 	});
 
 	it("keeps the video in a pane that stays fixed beside the list on a wide screen", () => {
-		const markup = renderToStaticMarkup(
-			<SubtitleEditorView {...baseProps} />,
-		);
+		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
 		expect(markup).toContain("md:sticky");
 		expect(markup).toContain('aria-label="字幕の元の動画"');
 	});
