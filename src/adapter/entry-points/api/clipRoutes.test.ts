@@ -40,6 +40,7 @@ const actors: Record<string, PermissionActor> = {
 			grant("media", ["view", "register"]),
 			grant("clip_subtitle", ["view", "edit", "check"]),
 			grant("export", ["view", "execute"]),
+			grant("style_guide", ["view"]),
 		],
 	},
 	viewOnly: {
@@ -549,5 +550,83 @@ describe("Part A item 4: clip subtitle draft", () => {
 				expect.objectContaining({ startMs: 0, endMs: 1000, text: "edited" }),
 			],
 		});
+	});
+});
+
+describe("Part A item 5: clip checks", () => {
+	const seedCandidateAndGuides = async () => {
+		await new D1SourceMediaRepository(local.env.DB).save({
+			id: "media-c",
+			tenantId: "tenant-a",
+			name: "Recording",
+			fileKey: "tenants/tenant-a/source-media/media-c/original",
+			durationSeconds: 60,
+			processingState: { kind: "completed" },
+			rightsConfirmedAt: "2026-01-01T00:00:00.000Z",
+			registeredByTenantUserId: "user-a",
+			registeredAt: "2026-01-01T00:00:00.000Z",
+			retentionExpiresAt: "2026-02-01T00:00:00.000Z",
+		});
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind("cand-c", "tenant-a", "media-c", 1, 9, "Opening", "R", "adopted")
+			.run();
+	};
+	const insertGuide = async (id: string, name: string, updatedAt: string) => {
+		await local.env.DB.prepare(
+			"INSERT INTO style_guides (id, tenant_id, name, updated_at, created_by_tenant_user_id) VALUES (?,?,?,?,?)",
+		)
+			.bind(id, "tenant-a", name, updatedAt, "user-a")
+			.run();
+	};
+	const checksPath = "/api/tenants/tenant-a/clip-candidates/cand-c/checks";
+
+	it("refuses a check that names no style guide when none is visible, with 409 style_guide_missing", async () => {
+		await seedCandidateAndGuides();
+		const response = await request(checksPath, "full", { method: "POST" });
+		expect(response.status).toBe(409);
+		expect(await response.json()).toEqual({
+			error: { code: "style_guide_missing" },
+		});
+	});
+
+	it("checks against the latest updated style guide when none is named, and returns check, rule and observation rows", async () => {
+		await seedCandidateAndGuides();
+		await insertGuide("guide-old", "Older guide", "2026-01-01T00:00:00.000Z");
+		await insertGuide("guide-new", "Newer guide", "2026-02-01T00:00:00.000Z");
+		await local.env.DB.prepare(
+			"INSERT INTO style_guide_rules (id, style_guide_id, status, value_json) VALUES (?,?,?,?)",
+		)
+			.bind("rule-d", "guide-new", "confirmed", JSON.stringify({ itemCode: "duration", targetSeconds: 10 }))
+			.run();
+		const expected = {
+			items: [
+				{
+					check: {
+						id: expect.any(String),
+						clipCandidateId: "cand-c",
+						styleGuideId: "guide-new",
+						itemCode: "duration",
+						verdict: expect.any(String),
+					},
+					rule: { itemCode: "duration", targetSeconds: 10 },
+					observation: {
+						durationSeconds: 8,
+						subtitlePosition: null,
+						maxSubtitleCharsPerLine: null,
+					},
+				},
+			],
+			total: 1,
+			clipCandidate: expect.objectContaining({ id: "cand-c" }),
+			styleGuide: { id: "guide-new", name: "Newer guide" },
+		};
+		const posted = await request(checksPath, "full", { method: "POST" });
+		expect(posted.status).toBe(200);
+		expect(await posted.json()).toEqual(expected);
+		const listed = await request(checksPath, "full");
+		expect(listed.status).toBe(200);
+		expect(await listed.json()).toEqual(expected);
 	});
 });
