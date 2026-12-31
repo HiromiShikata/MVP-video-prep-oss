@@ -41,6 +41,12 @@ const cookieOf = (response: Response) =>
 	/stylecut_session=([^;]+)/.exec(
 		response.headers.get("set-cookie") ?? "",
 	)?.[1] ?? "";
+const count = async (table: string) =>
+	(
+		await database.db
+			.prepare(`SELECT COUNT(*) AS count FROM ${table}`)
+			.first<{ count: number }>()
+	)?.count ?? 0;
 
 beforeAll(async () => {
 	database = await createTestD1Database();
@@ -207,6 +213,79 @@ describe("role response shapes", () => {
 		expect(response.status).toBe(404);
 		expect(await response.json()).toEqual({
 			error: { code: "not_found", reason: "role_target_not_found" },
+		});
+	});
+});
+
+describe("user import dry-run response shapes", () => {
+	it("validates without changing identity tables and reports rowCount", async () => {
+		const before = await Promise.all([
+			count("users"),
+			count("invitations"),
+			count("user_organization_imports"),
+			count("organizations"),
+		]);
+		const response = await call(
+			"POST",
+			`/api/tenants/${tenantId}/user-imports`,
+			{ kind: "organizations", csv: "name\nExample Org\n", dryRun: true },
+			ownerCookie,
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ rowCount: 1 });
+		expect(
+			await Promise.all([
+				count("users"),
+				count("invitations"),
+				count("user_organization_imports"),
+				count("organizations"),
+			]),
+		).toEqual(before);
+	});
+	it("maps faulty import rows to rowNumber", async () => {
+		const response = await call(
+			"POST",
+			`/api/tenants/${tenantId}/user-imports`,
+			{
+				kind: "organizations",
+				csv: "name\nExisting\nExisting\n",
+				dryRun: true,
+			},
+			ownerCookie,
+		);
+		expect(response.status).toBe(422);
+		expect(await response.json()).toEqual({
+			error: {
+				code: "validation_failed",
+				reason: "csv_invalid",
+				rows: [{ rowNumber: 3, reason: "name_duplicated" }],
+			},
+		});
+	});
+	it("registers a non-dry-run import with rowCount", async () => {
+		const response = await call(
+			"POST",
+			`/api/tenants/${tenantId}/user-imports`,
+			{ kind: "organizations", csv: "name\nRegistered Org\n", dryRun: false },
+			ownerCookie,
+		);
+		expect(response.status).toBe(201);
+		expect(await response.json()).toMatchObject({
+			rowCount: 1,
+			import: { registeredCount: 1 },
+			invitations: [],
+		});
+	});
+	it("rejects a non-boolean dryRun", async () => {
+		const response = await call(
+			"POST",
+			`/api/tenants/${tenantId}/user-imports`,
+			{ kind: "organizations", csv: "name\nExample Invalid\n", dryRun: "true" },
+			ownerCookie,
+		);
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({
+			error: { code: "invalid_request" },
 		});
 	});
 });

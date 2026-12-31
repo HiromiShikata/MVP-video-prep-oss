@@ -7,6 +7,9 @@ export interface RoleRepository {
 	save(role: Role): Promise<void>;
 	delete(roleId: string): Promise<void>;
 	findByTenant?(tenantId: string): Promise<readonly Role[]>;
+	findActiveMemberCountsByTenant?(
+		tenantId: string,
+	): Promise<ReadonlyMap<string, number>>;
 	findPermissions?(roleId: string): Promise<readonly RolePermission[]>;
 	findRoleOrganizations?(roleId: string): Promise<readonly RoleOrganization[]>;
 	countAssignments?(roleId: string): Promise<number>;

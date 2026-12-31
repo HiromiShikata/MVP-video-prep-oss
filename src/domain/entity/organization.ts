@@ -5,4 +5,5 @@ export type Organization = {
 	tenantId: string;
 	name: string;
 	status: OrganizationStatus;
+	memberCount?: number;
 };

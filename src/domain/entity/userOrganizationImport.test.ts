@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
 	validateOrganizationImportCsv,
 	validateUserImportCsv,
+	userImportHeader,
 } from "./userOrganizationImport";
 
-const userHeader = "email,name,displayLanguage,organizationName";
+const userHeader = "email,name,organizationName";
 const existing = ["Team A"];
 
 describe("validateOrganizationImportCsv", () => {
@@ -47,45 +48,46 @@ describe("validateOrganizationImportCsv", () => {
 });
 
 describe("validateUserImportCsv", () => {
+	it("defines the users CSV columns without display language", () => {
+		expect(userImportHeader).toEqual(["email", "name", "organizationName"]);
+	});
+
 	it("accepts valid rows and reports each invalid row with its line number", () => {
 		const cases = [
 			{
 				name: "valid rows",
-				text: `${userHeader}\nuser-1@example.com,User 1,ja,Team A\n`,
+				text: `${userHeader}\nuser-1@example.com,User 1,Team A\n`,
 				expectedErrors: [],
 			},
 			{
 				name: "invalid email",
-				text: `${userHeader}\nnot-an-email,User 1,ja,Team A\n`,
+				text: `${userHeader}\nnot-an-email,User 1,Team A\n`,
 				expectedErrors: [{ rowNumber: 2, reason: "email_invalid" }],
 			},
 			{
 				name: "duplicated email ignoring case",
-				text: `${userHeader}\nuser-1@example.com,User 1,ja,Team A\nUSER-1@example.com,User 2,en,Team A\n`,
+				text: `${userHeader}\nuser-1@example.com,User 1,Team A\nUSER-1@example.com,User 2,Team A\n`,
 				expectedErrors: [{ rowNumber: 3, reason: "email_duplicated" }],
 			},
 			{
-				name: "unsupported display language",
-				text: `${userHeader}\nuser-1@example.com,User 1,fr,Team A\n`,
-				expectedErrors: [{ rowNumber: 2, reason: "display_language_invalid" }],
+				name: "removed display language column",
+				text: "email,name,displayLanguage,organizationName\nuser-1@example.com,User 1,ja,Team A\n",
+				expectedErrors: [{ rowNumber: 1, reason: "header_mismatch" }],
 			},
 			{
 				name: "organization not found",
-				text: `${userHeader}\nuser-1@example.com,User 1,ja,Team Z\n`,
+				text: `${userHeader}\nuser-1@example.com,User 1,Team Z\n`,
 				expectedErrors: [{ rowNumber: 2, reason: "organization_not_found" }],
 			},
 			{
 				name: "name longer than the limit",
-				text: `${userHeader}\nuser-1@example.com,${"n".repeat(101)},ja,Team A\n`,
+				text: `${userHeader}\nuser-1@example.com,${"n".repeat(101)},Team A\n`,
 				expectedErrors: [{ rowNumber: 2, reason: "name_too_long" }],
 			},
 			{
 				name: "several invalid rows keep every line number",
-				text: `${userHeader}\nbad,User 1,ja,Team A\nuser-2@example.com,User 2,xx,Team A\n`,
-				expectedErrors: [
-					{ rowNumber: 2, reason: "email_invalid" },
-					{ rowNumber: 3, reason: "display_language_invalid" },
-				],
+				text: `${userHeader}\nbad,User 1,Team A\nuser-2@example.com,User 2,Team A\n`,
+				expectedErrors: [{ rowNumber: 2, reason: "email_invalid" }],
 			},
 		];
 		const results = cases.map((c) => {
@@ -99,7 +101,7 @@ describe("validateUserImportCsv", () => {
 
 	it("returns the valid rows when every row is valid", () => {
 		const result = validateUserImportCsv(
-			`${userHeader}\nuser-1@example.com,User 1,en,Team A\n`,
+			`${userHeader}\nuser-1@example.com,User 1,Team A\n`,
 			existing,
 		);
 		expect(result).toEqual({
@@ -109,7 +111,6 @@ describe("validateUserImportCsv", () => {
 					rowNumber: 2,
 					email: "user-1@example.com",
 					name: "User 1",
-					displayLanguage: "en",
 					organizationName: "Team A",
 				},
 			],

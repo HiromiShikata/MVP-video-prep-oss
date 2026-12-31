@@ -24,7 +24,7 @@ import {
 	type InvitationAcceptanceError,
 } from "../entity/invitation";
 import type { TenantUser } from "../entity/tenantUser";
-import type { DisplayLanguage, User } from "../entity/user";
+import type { User } from "../entity/user";
 import { addSecondsToTimestamp } from "../entity/timestamp";
 import { type DomainResult, fail, succeed } from "../result";
 import {
@@ -53,7 +53,6 @@ export type InvitationAcceptanceCreateInput = {
 	token: string;
 	name: string;
 	password: string;
-	displayLanguage: DisplayLanguage;
 };
 export type InvitationAcceptanceCreateOutput = {
 	session: {
@@ -149,7 +148,7 @@ export const InvitationAcceptanceCreateUseCase =
 				id: d.idGenerator.generate(),
 				email: invitation.email,
 				name,
-				displayLanguage: input.displayLanguage,
+				displayLanguage: "ja",
 				passwordHash,
 				accountKind: "member",
 			};

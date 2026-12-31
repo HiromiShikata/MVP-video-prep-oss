@@ -1,6 +1,5 @@
 import { type DomainResult, fail, succeed } from "../result";
 import { parseCsv } from "../csv";
-import type { DisplayLanguage } from "./user";
 import type { Timestamp } from "./timestamp";
 
 export type UserOrganizationImport = {
@@ -21,7 +20,6 @@ export type ImportRowError = {
 		| "name_duplicated"
 		| "email_invalid"
 		| "email_duplicated"
-		| "display_language_invalid"
 		| "organization_not_found";
 };
 
@@ -31,19 +29,13 @@ export type UserImportRow = {
 	rowNumber: number;
 	email: string;
 	name: string;
-	displayLanguage: DisplayLanguage;
 	organizationName: string;
 };
 
 export type ImportValidationError = { rowErrors: readonly ImportRowError[] };
 
 export const organizationImportHeader = ["name"] as const;
-export const userImportHeader = [
-	"email",
-	"name",
-	"displayLanguage",
-	"organizationName",
-] as const;
+export const userImportHeader = ["email", "name", "organizationName"] as const;
 
 const maxNameLength = 100;
 const emailPattern = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
@@ -144,12 +136,8 @@ export const validateUserImportCsv = (
 			});
 			continue;
 		}
-		const [
-			rawEmail = "",
-			rawName = "",
-			rawLanguage = "",
-			rawOrganization = "",
-		] = record.cells.map((cell) => cell.trim());
+		const [rawEmail = "", rawName = "", rawOrganization = ""] =
+			record.cells.map((cell) => cell.trim());
 		const email = rawEmail.toLowerCase();
 		const nameError = validateName(rawName);
 		if (!emailPattern.test(email)) {
@@ -167,13 +155,6 @@ export const validateUserImportCsv = (
 			errors.push({ rowNumber: record.rowNumber, reason: nameError });
 			continue;
 		}
-		if (rawLanguage !== "ja" && rawLanguage !== "en") {
-			errors.push({
-				rowNumber: record.rowNumber,
-				reason: "display_language_invalid",
-			});
-			continue;
-		}
 		if (!existingOrganizationNames.includes(rawOrganization)) {
 			errors.push({
 				rowNumber: record.rowNumber,
@@ -186,7 +167,6 @@ export const validateUserImportCsv = (
 			rowNumber: record.rowNumber,
 			email,
 			name: rawName,
-			displayLanguage: rawLanguage,
 			organizationName: rawOrganization,
 		});
 	}

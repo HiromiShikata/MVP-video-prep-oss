@@ -318,8 +318,23 @@ describe("contentRoutes", () => {
 				);
 				expect(response.status).toBe(500);
 				expect(response.status).not.toBe(200);
-			} finally {
 				findRulesFailure.mockRestore();
+				const findByIdFailure = vi
+					.spyOn(D1StyleGuideRepository.prototype, "findById")
+					.mockResolvedValueOnce(null);
+				const missingResponse = await request(
+					"/api/tenants/tenant-a/style-guides",
+					{},
+					actor(["view"]),
+					env,
+				);
+				expect(missingResponse.status).toBe(404);
+				const missingBody = await missingResponse.json();
+				expect(missingBody).toEqual({ error: { code: "not_found" } });
+				expect(missingBody).not.toHaveProperty("items");
+				findByIdFailure.mockRestore();
+			} finally {
+				vi.restoreAllMocks();
 			}
 		} finally {
 			await dispose();
