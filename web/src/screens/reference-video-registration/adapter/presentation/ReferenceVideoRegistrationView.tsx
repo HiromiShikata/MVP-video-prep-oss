@@ -12,15 +12,25 @@ import type {
 	ReferenceVideoFormErrors,
 } from "../../domain/referenceVideoForm";
 
+/** The draft of the style guide rules, which starts once the video is registered. */
+export type ReferenceVideoDraftState =
+	| { status: "idle" }
+	| { status: "drafting" }
+	| { status: "failed"; message: string };
+
 export type ReferenceVideoRegistrationViewProps = {
 	breadcrumbs: ReadonlyArray<Breadcrumb>;
 	form: ReferenceVideoForm;
 	errors: ReferenceVideoFormErrors;
 	isSaving: boolean;
 	failureMessage: string | null;
+	draft: ReferenceVideoDraftState;
 	onSelectFile: (file: File | null) => void;
 	onSubmit: () => void;
 	onCancel: () => void;
+	/** Starts the draft again for the video that is already registered. */
+	onRetryDraft: () => void;
+	onOpenStyleGuide: () => void;
 };
 
 const kindOptions = [{ value: "finished", label: "完成版" }];
@@ -45,9 +55,12 @@ export function ReferenceVideoRegistrationView({
 	errors,
 	isSaving,
 	failureMessage,
+	draft,
 	onSelectFile,
 	onSubmit,
 	onCancel,
+	onRetryDraft,
+	onOpenStyleGuide,
 }: ReferenceVideoRegistrationViewProps) {
 	return (
 		<div className="flex flex-col gap-6">
@@ -131,6 +144,28 @@ export function ReferenceVideoRegistrationView({
 					{failureMessage}
 				</p>
 			)}
+			{draft.status === "drafting" ? (
+				<p role="status" className="text-base text-muted-foreground">
+					案を作成しています。
+				</p>
+			) : null}
+			{draft.status === "failed" ? (
+				<section
+					role="alert"
+					className="flex flex-col gap-3 rounded-lg border border-border bg-background p-6"
+				>
+					<p className="text-base text-danger">{draft.message}</p>
+					<p className="text-base text-foreground">
+						参考動画は登録されています。
+					</p>
+					<div className="flex flex-wrap gap-3">
+						<Button onClick={onRetryDraft}>案を作り直す</Button>
+						<Button variant="secondary" onClick={onOpenStyleGuide}>
+							制作基準を開く
+						</Button>
+					</div>
+				</section>
+			) : null}
 		</div>
 	);
 }

@@ -2,8 +2,14 @@ import { useRef, useState } from "react";
 import { ApiError } from "../../api/apiClient";
 import { routePaths } from "../../routing/routes";
 import { navigateTo } from "../../routing/useLocation";
-import { ReferenceVideoRegistrationView } from "./adapter/presentation/ReferenceVideoRegistrationView";
-import { registerStyleGuideReferenceVideo } from "./adapter/repository/registerStyleGuideReferenceVideo";
+import {
+	ReferenceVideoRegistrationView,
+	type ReferenceVideoDraftState,
+} from "./adapter/presentation/ReferenceVideoRegistrationView";
+import {
+	registerStyleGuideReferenceVideo,
+	startStyleGuideDraftRules,
+} from "./adapter/repository/registerStyleGuideReferenceVideo";
 import { readVideoDurationSeconds } from "./adapter/repository/readVideoDuration";
 import {
 	hasReferenceVideoFormErrors,
@@ -27,6 +33,16 @@ const registrationFailureMessage = (error: unknown): string => {
 	return "参考動画を登録できませんでした。ファイルと尺を確認して再度お試しください。";
 };
 
+const draftFailureMessage = (error: unknown): string => {
+	if (error instanceof ApiError && error.status === 0) {
+		return "通信できませんでした。時間をおいて再度お試しください。";
+	}
+	if (error instanceof ApiError && error.code === "limit_reached") {
+		return "AI の利用上限に達したため、案を作成できませんでした。時間をおいて作り直してください。";
+	}
+	return "案を作成できませんでした。作り直してください。";
+};
+
 export function ReferenceVideoRegistrationScreen({
 	tenantId,
 	styleGuideId,
@@ -39,6 +55,12 @@ export function ReferenceVideoRegistrationScreen({
 	);
 	const [isSaving, setIsSaving] = useState(false);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
+	const [draft, setDraft] = useState<ReferenceVideoDraftState>({
+		status: "idle",
+	});
+	const [registeredVideoId, setRegisteredVideoId] = useState<string | null>(
+		null,
+	);
 	const controllerRef = useRef<AbortController | null>(null);
 	const chosenFileRef = useRef<File | null>(null);
 	const base = routePaths.tenantSection(
@@ -67,7 +89,12 @@ export function ReferenceVideoRegistrationScreen({
 			{ file: form.file, durationSeconds: seconds },
 			controller.signal,
 		).then(
-			() => navigateTo(base),
+			(created) => {
+				controllerRef.current = null;
+				setIsSaving(false);
+				setRegisteredVideoId(created.id);
+				runDraft(created.id);
+			},
 			(error: unknown) => {
 				controllerRef.current = null;
 				setIsSaving(false);
@@ -77,6 +104,25 @@ export function ReferenceVideoRegistrationScreen({
 						: registrationFailureMessage(error),
 				);
 			},
+		);
+	};
+
+	/**
+	 * Starts the draft of the style guide rules for a registered video. Success
+	 * opens the style guide, where the draft rules are marked 案; a failure keeps
+	 * the video registered and offers to run the draft again.
+	 */
+	const runDraft = (referenceVideoId: string) => {
+		setDraft({ status: "drafting" });
+		startStyleGuideDraftRules(
+			tenantId,
+			styleGuideId,
+			referenceVideoId,
+			new AbortController().signal,
+		).then(
+			() => navigateTo(base),
+			(error: unknown) =>
+				setDraft({ status: "failed", message: draftFailureMessage(error) }),
 		);
 	};
 
@@ -117,9 +163,16 @@ export function ReferenceVideoRegistrationScreen({
 			errors={errors}
 			isSaving={isSaving}
 			failureMessage={failureMessage}
+			draft={draft}
 			onSelectFile={selectFile}
 			onSubmit={submit}
 			onCancel={() => controllerRef.current?.abort()}
+			onRetryDraft={() => {
+				if (registeredVideoId !== null) {
+					runDraft(registeredVideoId);
+				}
+			}}
+			onOpenStyleGuide={() => navigateTo(base)}
 		/>
 	);
 }
