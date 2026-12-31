@@ -393,7 +393,6 @@ describe("contentRoutes", () => {
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
-			// Dropping the real local D1 tenants table makes the repository lookup throw.
 			await env.DB.prepare("DROP TABLE tenants").run();
 			const response = await request(
 				"/api/tenants/tenant-a/source-media",
