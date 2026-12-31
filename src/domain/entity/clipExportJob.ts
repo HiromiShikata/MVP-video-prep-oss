@@ -52,7 +52,7 @@ export const buildSubtitleSrt = (
 	return succeed(blocks.length === 0 ? "" : `${blocks.join("\n\n")}\n`);
 };
 
-const spreadsheetFormulaPattern = /^\s*[=+\-@]/;
+const spreadsheetFormulaPattern = /^[=+\-@\t\r]/;
 
 export const neutralizeSpreadsheetFormula = (value: string): string => {
 	return spreadsheetFormulaPattern.test(value) ? `'${value}` : value;
