@@ -52,13 +52,17 @@ export const clipRoutes = new Hono<{
 	Variables: Variables;
 }>();
 
-const errorBody = (code: string, message?: string) =>
-	message === undefined ? { error: { code } } : { error: { code, message } };
+const errorBody = (code: string, detail?: string) =>
+	detail === undefined ? { error: { code } } : { error: { code, detail } };
 
 const listOf = <Item>(items: readonly Item[]) => ({
 	items,
 	total: items.length,
 });
+
+clipRoutes.notFound((c) => c.json(errorBody("not_found"), 404));
+
+clipRoutes.onError((_error, c) => c.json(errorBody("internal_error"), 500));
 
 clipRoutes.use(async (c, next) => {
 	if (!c.get("actor")) {

@@ -168,4 +168,19 @@ describe("worker clip route flow", () => {
 		const unauthenticated = await request(`/api/tenants/${tenantId}/dashboard`);
 		expect(unauthenticated.status).toBe(401);
 	});
+
+	it("answers an unknown clip path under a tenant with the JSON error envelope", async () => {
+		const session = await request("/api/session", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ email, password }),
+		});
+		const response = await request(
+			`/api/tenants/${tenantId}/does-not-exist`,
+			{},
+			cookieFrom(session),
+		);
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: { code: "not_found" } });
+	});
 });
