@@ -4,7 +4,10 @@ import { D1SourceMediaRepository } from "./D1SourceMediaRepository";
 
 describe("D1SourceMediaRepository", () => {
 	it("round-trips media, upload sessions, expiry queries, and deletion", async () => {
-		const { env, dispose } = await getPlatformProxy({ persist: false });
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
 		try {
 			const repository = new D1SourceMediaRepository(env.DB);
 			const media = {

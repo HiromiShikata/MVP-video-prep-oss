@@ -4,7 +4,10 @@ import { R2FileStorage } from "./R2FileStorage";
 
 describe("R2FileStorage", () => {
 	it("uploads three multipart parts and reads the exact bytes", async () => {
-		const { env, dispose } = await getPlatformProxy({ persist: false });
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
 		try {
 			const storage = new R2FileStorage(env.MEDIA);
 			const key = "tenants/tenant-a/source-media/media-a";
@@ -29,7 +32,10 @@ describe("R2FileStorage", () => {
 		}
 	});
 	it("aborts a multipart upload without leaving an object", async () => {
-		const { env, dispose } = await getPlatformProxy({ persist: false });
+		const { env, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
 		try {
 			const storage = new R2FileStorage(env.MEDIA);
 			const key = "tenants/tenant-a/source-media/media-a";
