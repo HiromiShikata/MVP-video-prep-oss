@@ -1,4 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { memberSession, mockApi, respondJson } from "./support/apiMock";
+
+test.beforeEach(async ({ page }) => {
+	await mockApi(page, {
+		"GET /api/session": (route) => respondJson(route, 200, memberSession),
+	});
+});
 
 test("the app shell shows the product name and the dashboard heading", async ({
 	page,
