@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { Env } from "../../../worker/env";
 import type { PermissionActor } from "../../../domain/entity/permissionDecision";
+import { D1ClipCandidateCheckRepository } from "../../repository/d1/D1ClipCandidateCheckRepository";
+import { D1ClipCandidateRepository } from "../../repository/d1/D1ClipCandidateRepository";
 import { D1StyleGuideRepository } from "../../repository/d1/D1StyleGuideRepository";
 import { D1SourceMediaRepository } from "../../repository/d1/D1SourceMediaRepository";
 import { D1TenantRepository } from "../../repository/d1/D1TenantRepository";
@@ -141,6 +143,8 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 		return {
 			styleGuides: new D1StyleGuideRepository(c.env.DB),
 			sourceMedia: new D1SourceMediaRepository(c.env.DB),
+			clipCandidates: new D1ClipCandidateRepository(c.env.DB),
+			checks: new D1ClipCandidateCheckRepository(c.env.DB),
 			tenants: tenantRepository,
 			tenantUserOrganizations: new D1TenantUserOrganizationRepository(c.env.DB),
 			grants,

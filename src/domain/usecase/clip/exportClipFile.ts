@@ -28,7 +28,7 @@ import {
 
 export type ExportClipFileDependencies = {
 	sourceMedia: SourceMediaRepository;
-	clipCandidates: ClipCandidateRepository;
+	clipCandidates: Pick<ClipCandidateRepository, "findById">;
 	subtitleDrafts: {
 		findByClipCandidate(
 			tenantId: string,

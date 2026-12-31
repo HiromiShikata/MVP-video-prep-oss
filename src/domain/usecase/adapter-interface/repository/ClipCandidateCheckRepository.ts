@@ -10,4 +10,7 @@ export interface ClipCandidateCheckRepository {
 		tenantId: string,
 		clipCandidateId: string,
 	): Promise<ClipCheckRun | null>;
+	countFixItemsBySourceMedia(
+		tenantId: string,
+	): Promise<ReadonlyMap<string, number>>;
 }

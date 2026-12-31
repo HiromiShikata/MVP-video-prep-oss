@@ -1,7 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { Hono } from "hono";
 import { getPlatformProxy } from "wrangler";
-import { readFileSync } from "node:fs";
+import {
+	applyMigrations,
+	emptyLocalEnv,
+} from "../../repository/d1/testDatabase";
 import { createContentRoutes } from "./contentRoutes";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
 import { D1StyleGuideRepository } from "../../repository/d1/D1StyleGuideRepository";
@@ -15,6 +26,31 @@ import type { TranscriptSegment } from "../../../domain/entity/sourceMediaTransc
 import type { ExternalServiceError } from "../../../domain/usecase/adapter-interface/external/ExternalServiceError";
 
 vi.setConfig({ testTimeout: 30_000 });
+
+type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
+let platform: Platform | undefined;
+
+// One runtime serves the whole file, started once in beforeAll; each test starts from an empty database and bucket.
+beforeAll(async () => {
+	platform = await getPlatformProxy({
+		persist: false,
+		remoteBindings: false,
+	});
+	await createSchema(
+		(platform.env as Record<string, unknown>).DB as D1Database,
+	);
+});
+
+afterAll(async () => {
+	await platform?.dispose();
+});
+
+const platformEnv = async () => {
+	if (platform === undefined) throw new Error("Platform was not started");
+	const bindings = platform.env as Record<string, unknown>;
+	await emptyLocalEnv(bindings);
+	return { env: bindings, dispose: async () => undefined };
+};
 const toEnv = (env: Record<string, unknown>): Env => {
 	if (typeof env.DB !== "object" || env.DB === null)
 		throw new Error("Missing DB binding");
@@ -28,56 +64,51 @@ const toEnv = (env: Record<string, unknown>): Env => {
 		AI: env.AI as Ai,
 	};
 };
-const applyDatabaseSetup = async (db: D1Database) => {
-	const migration = readFileSync(
-		new URL(
-			"../../../../migrations/0003_style_guides_and_source_media.sql",
-			import.meta.url,
-		),
-		"utf8",
-	);
-	for (const statement of migration
-		.split(";")
-		.map((value) => value.trim())
-		.filter(Boolean))
-		await db.prepare(statement).run();
-	await db
-		.prepare(
-			"CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, source_media_retention_days INTEGER NOT NULL, created_at TEXT NOT NULL)",
-		)
-		.run();
-	await db
-		.prepare(
-			"INSERT INTO tenants (id, name, status, source_media_retention_days, created_at) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)",
-		)
-		.bind(
-			"tenant-a",
-			"Example Tenant A",
-			"active",
-			30,
-			"2026-01-01T00:00:00Z",
-			"tenant-b",
-			"Example Tenant B",
-			"active",
-			30,
-			"2026-01-01T00:00:00Z",
-		)
-		.run();
-	await db
-		.prepare(
+const createSchema = async (db: D1Database) => {
+	await applyMigrations(db, [
+		"0003_style_guides_and_source_media.sql",
+		"0004_clips_transcripts_exports.sql",
+		"0005_clip_check_runs.sql",
+	]);
+	await db.batch([
+		db.prepare(
 			"CREATE TABLE organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL)",
-		)
-		.run();
-	await db
-		.prepare(
+		),
+		db.prepare(
 			"CREATE TABLE tenant_users (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL)",
-		)
-		.run();
+		),
+		db.prepare(
+			"CREATE TABLE tenant_user_organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, tenant_user_id TEXT NOT NULL, organization_id TEXT NOT NULL)",
+		),
+	]);
+};
+
+const applyDatabaseSetup = async (db: D1Database) => {
+	// Its own call: D1 prepares every statement of a batch before running it, so the INSERT below cannot be in the same batch.
+	// IF NOT EXISTS: one test drops the tenants table to force a failure, and the next test needs it again.
 	await db
 		.prepare(
-			"CREATE TABLE tenant_user_organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, tenant_user_id TEXT NOT NULL, organization_id TEXT NOT NULL)",
+			"CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, source_media_retention_days INTEGER NOT NULL, created_at TEXT NOT NULL)",
 		)
 		.run();
+	await db.batch([
+		db
+			.prepare(
+				"INSERT INTO tenants (id, name, status, source_media_retention_days, created_at) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)",
+			)
+			.bind(
+				"tenant-a",
+				"Example Tenant A",
+				"active",
+				30,
+				"2026-01-01T00:00:00Z",
+				"tenant-b",
+				"Example Tenant B",
+				"active",
+				30,
+				"2026-01-01T00:00:00Z",
+			),
+	]);
 };
 const observations: ClipObservation = {
 	durationSeconds: 30,
@@ -212,10 +243,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("returns list envelopes and style guide state transitions", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -285,10 +313,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("fails the list when a rules read fails", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -327,10 +352,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("uses error envelopes for forbidden, cross-tenant, and unconfirmed rights", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -386,10 +408,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("returns 500 and stores nothing when tenant lookup fails", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -429,11 +448,8 @@ describe("contentRoutes", () => {
 			await dispose();
 		}
 	});
-	it("covers reference video multipart playback, ranges, and own scope", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+	it("covers reference video multipart upload, playback and ranges", async () => {
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -559,6 +575,34 @@ describe("contentRoutes", () => {
 					)
 				).status,
 			).toBe(404);
+		} finally {
+			await dispose();
+		}
+	});
+
+	it("covers own-scope reads and rejects suspended and unauthorized actors", async () => {
+		const { env: rawEnv, dispose } = await platformEnv();
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor([
+				"create",
+				"view",
+				"edit",
+				"register",
+				"delete",
+			]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
 			const member = actor(["view"], {
 				tenantUserId: "user-b",
 				visibleScope: "own",
@@ -610,10 +654,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("streams completed source media with full-response headers", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -685,10 +726,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("accepts the content type allow list and uses it for playback", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -813,10 +851,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("guards draft analysis, records AI calls, and is idempotent", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -942,10 +977,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("returns service_failed without calling AI when ports are absent", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -992,10 +1024,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("keeps list visibility identical to item visibility for every content list", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -1167,10 +1196,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("scopes style guides by the creator membership for item and mixed-list reads", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
@@ -1282,10 +1308,7 @@ describe("contentRoutes", () => {
 		}
 	});
 	it("scopes source media by the registrant membership for item and mixed-list reads", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);

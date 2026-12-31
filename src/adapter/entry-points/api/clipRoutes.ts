@@ -222,7 +222,6 @@ clipRoutes.get("/dashboard", async (c) =>
 		await getClipDashboard(createClipDependencies(c.env), {
 			actor: actorOf(c),
 			tenantId: tenantIdOf(c),
-			now: new Date().toISOString(),
 		}),
 		200,
 	),

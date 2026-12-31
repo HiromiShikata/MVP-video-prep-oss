@@ -344,11 +344,6 @@ describe("tenant management routes", () => {
 			"Tenant G",
 			"owner-g@example.com",
 		);
-		const tenantB = await createTenant(
-			superAdminCookie,
-			"Tenant H",
-			"owner-h@example.com",
-		);
 		const ownerRole = await testDatabase.db
 			.prepare("SELECT id FROM roles WHERE tenant_id = ? AND kind = 'owner'")
 			.bind(tenantA.tenantId)
@@ -444,6 +439,23 @@ describe("tenant management routes", () => {
 		expect(await acceptance.json()).toEqual({
 			error: { code: "invitation_cancelled" },
 		});
+	});
+
+	it("rejects cancelling another tenant's invitation as not found", async () => {
+		const login = await call("POST", "/api/session", {
+			body: { email: superAdminEmail, password: superAdminPassword },
+		});
+		const superAdminCookie = sessionCookieOf(login);
+		const tenantA = await createTenant(
+			superAdminCookie,
+			"Tenant I",
+			"owner-i@example.com",
+		);
+		const tenantB = await createTenant(
+			superAdminCookie,
+			"Tenant J",
+			"owner-j@example.com",
+		);
 		const foreignInvitation = await call(
 			"POST",
 			`/api/tenants/${tenantB.tenantId}/invitations`,

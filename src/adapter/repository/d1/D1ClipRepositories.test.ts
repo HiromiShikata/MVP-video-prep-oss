@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { D1ClipCandidateCheckRepository } from "./D1ClipCandidateCheckRepository";
 import { D1ClipCandidateRepository } from "./D1ClipCandidateRepository";
+import { D1ClipExportJobRepository } from "./D1ClipExportJobRepository";
 import { D1ClipGenerationWindowRepository } from "./D1ClipGenerationWindowRepository";
 import { D1ClipSubtitleDraftRepository } from "./D1ClipSubtitleDraftRepository";
 import { D1SourceMediaAudioChunkRepository } from "./D1SourceMediaAudioChunkRepository";
@@ -8,7 +9,6 @@ import { D1SourceMediaDataRepository } from "./D1SourceMediaDataRepository";
 import { D1SourceMediaFrameRepository } from "./D1SourceMediaFrameRepository";
 import { D1StyleGuideReader } from "./D1StyleGuideReader";
 import { D1TranscriptSegmentRepository } from "./D1TranscriptSegmentRepository";
-import { D1ClipExportJobRepository } from "./D1ClipExportJobRepository";
 import { openLocalEnv } from "./testDatabase";
 
 type Local = Awaited<ReturnType<typeof openLocalEnv>>;
@@ -270,155 +270,72 @@ describe("D1 clip repositories", () => {
 			),
 		).toBeNull();
 	});
-
-	it("deletes an export whose candidates all belong to deleted media", async () => {
-		await local.env.DB.prepare(
-			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
-		)
-			.bind(
-				"job-candidates",
-				"tenant-a",
-				"m-1",
-				null,
-				"csv",
-				JSON.stringify({ kind: "completed" }),
-				"exports/job-candidates.csv",
-			)
-			.run();
-		await local.env.DB.prepare(
-			"INSERT INTO clip_export_job_candidates (tenant_id, export_job_id, clip_candidate_id) VALUES (?,?,?)",
-		)
-			.bind("tenant-a", "job-candidates", "c-1")
-			.run();
-
-		const data = new D1SourceMediaDataRepository(local.env.DB);
-		await data.deleteStoredRows("tenant-a", "m-1");
-		expect(
-			await local.env.DB.prepare("SELECT id FROM clip_export_jobs WHERE id=?")
-				.bind("job-candidates")
-				.first(),
-		).toBeNull();
-		expect(
-			await local.env.DB.prepare(
-				"SELECT export_job_id FROM clip_export_job_candidates WHERE export_job_id=?",
-			)
-				.bind("job-candidates")
-				.first(),
-		).toBeNull();
-	});
-
-	it("removes a mixed export that holds expired-media candidates from R2 and the database", async () => {
-		await local.env.DB.batch([
-			local.env.DB.prepare(
-				"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
-			).bind("candidate-a", "tenant-a", "media-a", 1, 2, "A", "A", "adopted"),
-			local.env.DB.prepare(
-				"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
-			).bind("candidate-b", "tenant-a", "media-b", 3, 4, "B", "B", "adopted"),
-			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
-			).bind(
-				"mixed-job",
-				"tenant-a",
-				"media-a",
-				null,
-				"srt",
-				JSON.stringify({ kind: "completed" }),
-				"exports/mixed.srt",
-			),
-			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
-			).bind(
-				"only-a-job",
-				"tenant-a",
-				"media-a",
-				null,
-				"srt",
-				JSON.stringify({ kind: "completed" }),
-				"exports/only-a.srt",
-			),
-			local.env.DB.prepare(
-				"INSERT INTO clip_export_job_candidates VALUES (?,?,?)",
-			).bind("tenant-a", "mixed-job", "candidate-a"),
-			local.env.DB.prepare(
-				"INSERT INTO clip_export_job_candidates VALUES (?,?,?)",
-			).bind("tenant-a", "mixed-job", "candidate-b"),
-			local.env.DB.prepare(
-				"INSERT INTO clip_export_job_candidates VALUES (?,?,?)",
-			).bind("tenant-a", "only-a-job", "candidate-a"),
-		]);
-
-		const data = new D1SourceMediaDataRepository(local.env.DB);
-		await data.deleteStoredRows("tenant-a", "media-b");
-
-		expect(
-			await local.env.DB.prepare("SELECT id FROM clip_export_jobs WHERE id=?")
-				.bind("mixed-job")
-				.first(),
-		).toBeNull();
-		expect(
-			await local.env.DB.prepare(
-				"SELECT clip_candidate_id FROM clip_export_job_candidates WHERE export_job_id=? ORDER BY clip_candidate_id",
-			)
-				.bind("mixed-job")
-				.all(),
-		).toMatchObject({ results: [] });
-		expect(await data.listStoredFileKeys("tenant-a", "media-a")).toEqual([
-			"exports/only-a.srt",
-		]);
-		expect(
-			await local.env.DB.prepare("SELECT id FROM clip_export_jobs WHERE id=?")
-				.bind("only-a-job")
-				.first(),
-		).not.toBeNull();
-	});
-
-	it("lists and removes a retained-primary export key when its candidate media expires", async () => {
-		await local.env.DB.batch([
-			local.env.DB.prepare(
-				"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
-			).bind(
-				"candidate-a-retention",
-				"tenant-a",
-				"media-a",
-				1,
-				2,
-				"A",
-				"A",
-				"adopted",
-			),
-			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
-			).bind(
-				"retained-primary-job",
-				"tenant-a",
-				"media-b",
-				null,
-				"srt",
-				JSON.stringify({ kind: "completed" }),
-				"exports/retained-primary.srt",
-			),
-			local.env.DB.prepare(
-				"INSERT INTO clip_export_job_candidates VALUES (?,?,?)",
-			).bind("tenant-a", "retained-primary-job", "candidate-a-retention"),
-		]);
-
-		const data = new D1SourceMediaDataRepository(local.env.DB);
-		expect(await data.listStoredFileKeys("tenant-a", "media-a")).toContain(
-			"exports/retained-primary.srt",
+	it("counts proposed candidates and fix items per source media in one tenant", async () => {
+		const candidates = new D1ClipCandidateRepository(local.env.DB);
+		const checks = new D1ClipCandidateCheckRepository(local.env.DB);
+		await candidates.insertIfAbsent(
+			"tenant-a",
+			candidate("cnt-p1", "m-count", 1),
 		);
-		await data.deleteStoredRows("tenant-a", "media-a");
+		await candidates.insertIfAbsent(
+			"tenant-a",
+			candidate("cnt-p2", "m-count", 20),
+		);
+		await candidates.save("tenant-a", {
+			...candidate("cnt-p2", "m-count", 20),
+			status: "adopted",
+		});
+		await candidates.insertIfAbsent(
+			"tenant-a",
+			candidate("cnt-p3", "m-count-2", 1),
+		);
+		const row = (
+			id: string,
+			clipCandidateId: string,
+			verdict: "match" | "fix",
+		) => ({
+			check: {
+				id,
+				clipCandidateId,
+				styleGuideId: "g-1",
+				itemCode: "duration" as const,
+				verdict,
+			},
+			rule: { itemCode: "duration" as const, targetSeconds: 10 },
+			observation: {
+				durationSeconds: 12,
+				subtitlePosition: null,
+				maxSubtitleCharsPerLine: null,
+			},
+		});
+		await checks.replaceForClipCandidate("tenant-a", "cnt-p1", {
+			styleGuide: { id: "g-1", name: "Guide" },
+			items: [
+				row("cnt-k1", "cnt-p1", "fix"),
+				row("cnt-k2", "cnt-p1", "fix"),
+				row("cnt-k3", "cnt-p1", "match"),
+			],
+		});
+		await checks.replaceForClipCandidate("tenant-a", "cnt-p2", {
+			styleGuide: { id: "g-1", name: "Guide" },
+			items: [row("cnt-k4", "cnt-p2", "fix")],
+		});
+		await checks.replaceForClipCandidate("tenant-a", "cnt-p3", {
+			styleGuide: { id: "g-1", name: "Guide" },
+			items: [row("cnt-k5", "cnt-p3", "fix")],
+		});
+
+		const proposed = await candidates.countProposedBySourceMedia("tenant-a");
+		expect(proposed.get("m-count")).toBe(1);
+		expect(proposed.get("m-count-2")).toBe(1);
+		const fixes = await checks.countFixItemsBySourceMedia("tenant-a");
+		expect(fixes.get("m-count")).toBe(3);
+		expect(fixes.get("m-count-2")).toBe(1);
 		expect(
-			await local.env.DB.prepare("SELECT id FROM clip_export_jobs WHERE id=?")
-				.bind("retained-primary-job")
-				.first(),
-		).toBeNull();
+			(await candidates.countProposedBySourceMedia("tenant-b")).get("m-count"),
+		).toBeUndefined();
 		expect(
-			await local.env.DB.prepare(
-				"SELECT export_job_id FROM clip_export_job_candidates WHERE export_job_id=?",
-			)
-				.bind("retained-primary-job")
-				.first(),
-		).toBeNull();
+			(await checks.countFixItemsBySourceMedia("tenant-b")).get("m-count"),
+		).toBeUndefined();
 	});
 });

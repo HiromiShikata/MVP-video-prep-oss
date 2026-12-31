@@ -438,11 +438,10 @@ describe("clip API routes", () => {
 
 		const dashboard = await request("/api/tenants/tenant-a/dashboard", "full");
 		expect(await dashboard.json()).toEqual({
-			candidatesToConfirm: 0,
-			itemsToFix: 0,
-			exportsWaitingOrFailed: 0,
+			proposedClipCandidateCount: 0,
+			fixCheckCount: 0,
+			failedSourceMediaCount: 0,
 			failedExportCount: 0,
-			expiredInvitations: 0,
 		});
 	});
 
