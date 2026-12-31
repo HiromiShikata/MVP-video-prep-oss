@@ -56,9 +56,13 @@ describe("CsvImportView invitation links after a user import", () => {
 		expect(markup).toContain("2 行を登録しました。");
 		expect(markup).toContain("招待リンク");
 		expect(markup).toContain("a@example.com");
-		expect(markup).toContain("https://example.test/invitations/accept?token=t1");
+		expect(markup).toContain(
+			"https://example.test/invitations/accept?token=t1",
+		);
 		expect(markup).toContain("b@example.com");
-		expect(markup).toContain("https://example.test/invitations/accept?token=t2");
+		expect(markup).toContain(
+			"https://example.test/invitations/accept?token=t2",
+		);
 		expect(markup).toContain("今だけ表示されます");
 		expect(copyButtonCount(markup)).toBe(2);
 		expect(markup).toContain('aria-label="a@example.com の招待リンクをコピー"');

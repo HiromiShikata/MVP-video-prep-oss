@@ -78,6 +78,27 @@ export const Registered: Story = {
 		result: { status: "registered", rowCount: 3 },
 	},
 };
+export const RegisteredWithInvitationLinks: Story = {
+	args: {
+		kind: "users",
+		result: {
+			status: "registered",
+			rowCount: 2,
+			invitations: [
+				{
+					id: "i1",
+					email: "member-a@example.com",
+					acceptUrl: "https://example.test/invitations/accept?token=t1",
+				},
+				{
+					id: "i2",
+					email: "member-b@example.com",
+					acceptUrl: "https://example.test/invitations/accept?token=t2",
+				},
+			],
+		},
+	},
+};
 export const OrganizationsKind: Story = {
 	args: {
 		kind: "organizations",

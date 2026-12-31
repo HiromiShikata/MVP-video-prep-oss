@@ -92,7 +92,11 @@ function ImportLoaded({
 		registerCsvImport(tenantId, kind, csvText, roleId).then(
 			(response) => {
 				setIsBusy(false);
-				setResult({ status: "registered", rowCount: response.rowCount });
+				setResult({
+					status: "registered",
+					rowCount: response.rowCount,
+					invitations: response.invitations,
+				});
 			},
 			(error: unknown) => {
 				setIsBusy(false);
@@ -117,6 +121,9 @@ function ImportLoaded({
 			isBusy={isBusy}
 			roleOptions={roleOptions}
 			roleId={roleId}
+			onCopyInvitationLink={(acceptUrl) => {
+				void navigator.clipboard.writeText(acceptUrl);
+			}}
 			onSelectFile={selectFile}
 			onSelectRole={setRoleId}
 			onCheck={check}

@@ -52,7 +52,10 @@ describe("canShowInvitationLinks", () => {
 		},
 		{
 			name: "a faulty file shows no link",
-			result: { status: "invalid", rows: [{ rowNumber: 2, reason: "email_invalid" }] },
+			result: {
+				status: "invalid",
+				rows: [{ rowNumber: 2, reason: "email_invalid" }],
+			},
 			expected: false,
 		},
 		{

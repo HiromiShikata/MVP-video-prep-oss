@@ -1,6 +1,7 @@
 import { parseCsv } from "../../../../../src/domain/csv";
 import { organizationImportHeader } from "../../../../../src/domain/entity/userOrganizationImport";
 import type { StatusTone } from "../../../components/ui/StatusBadge";
+import type { ImportedInvitation } from "./invitationLink";
 
 export type CsvImportKind = "users" | "organizations";
 
@@ -92,7 +93,11 @@ export type CsvImportResult =
 	| { status: "none" }
 	| { status: "invalid"; rows: ReadonlyArray<ImportRowFailure> }
 	| { status: "valid"; rowCount: number }
-	| { status: "registered"; rowCount: number }
+	| {
+			status: "registered";
+			rowCount: number;
+			invitations?: ReadonlyArray<ImportedInvitation>;
+	  }
 	| { status: "failed"; message: string };
 
 export const canRegisterCsvImport = (result: CsvImportResult): boolean =>
