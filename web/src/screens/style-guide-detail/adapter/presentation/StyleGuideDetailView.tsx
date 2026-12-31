@@ -157,15 +157,35 @@ export function StyleGuideDetailView({
 				<DataArea
 					state={rules}
 					onRetry={onRetry}
-					render={(data) => (
-						<DataTable
-							caption="制作基準の項目"
-							columns={ruleColumns(onEdit)}
-							rows={buildStyleRuleRows(data)}
-							getRowKey={(row) => row.itemCode}
-							emptyState={null}
-						/>
-					)}
+					render={(data) =>
+						data.length === 0 ? (
+							<div className="rounded-lg border border-dashed border-border">
+								<EmptyState
+									title="項目がありません"
+									action={
+										<div className="flex flex-wrap justify-center gap-3">
+											<Button onClick={onRegisterReferenceVideo}>
+												<Film aria-hidden="true" size={18} />
+												参考動画を登録
+											</Button>
+											<Button variant="secondary" onClick={onEdit}>
+												<Pencil aria-hidden="true" size={16} />
+												項目を入力
+											</Button>
+										</div>
+									}
+								/>
+							</div>
+						) : (
+							<DataTable
+								caption="制作基準の項目"
+								columns={ruleColumns(onEdit)}
+								rows={buildStyleRuleRows(data)}
+								getRowKey={(row) => row.itemCode}
+								emptyState={null}
+							/>
+						)
+					}
 				/>
 			) : (
 				<DataArea
