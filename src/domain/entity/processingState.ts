@@ -1,10 +1,12 @@
 import { type DomainResult, fail, succeed } from "../result";
 
+export type ProcessingStage = "transcript" | "candidates";
+
 export type ProcessingState =
 	| { kind: "waiting" }
-	| { kind: "processing"; queuedAt?: string }
+	| { kind: "processing"; queuedAt?: string; stage?: ProcessingStage }
 	| { kind: "completed" }
-	| { kind: "failed"; reason: string };
+	| { kind: "failed"; reason: string; stage?: ProcessingStage };
 
 export type ProcessingEvent =
 	| { type: "start" }
@@ -31,9 +33,14 @@ export const transitionProcessingState = (
 		return succeed({ kind: "completed" });
 	}
 	if (state.kind === "processing" && event.type === "fail") {
-		return event.reason.trim() === ""
-			? fail({ reason: "failure_reason_empty" })
-			: succeed({ kind: "failed", reason: event.reason });
+		if (event.reason.trim() === "") {
+			return fail({ reason: "failure_reason_empty" });
+		}
+		return succeed(
+			state.stage === undefined
+				? { kind: "failed", reason: event.reason }
+				: { kind: "failed", reason: event.reason, stage: state.stage },
+		);
 	}
 	if (state.kind === "failed" && event.type === "retry") {
 		return succeed({ kind: "waiting" });

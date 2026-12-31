@@ -252,11 +252,19 @@ describe("clip API routes", () => {
 		);
 		expect(restarted.status).toBe(202);
 		await drain();
-		await request(
+		const transcript = await request(
 			"/api/tenants/tenant-a/source-media/media-a/transcript",
+			"full",
+		);
+		expect(await transcript.json()).toMatchObject({
+			processingState: { kind: "completed" },
+		});
+		const candidatesStarted = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
 			"full",
 			{ method: "POST" },
 		);
+		expect(candidatesStarted.status).toBe(202);
 		await drain();
 
 		const list = await request(
@@ -331,7 +339,36 @@ describe("clip API routes", () => {
 		expect(await listed.json()).toEqual({ items: [], total: 0 });
 	});
 
-	it("starts candidate generation again on a completed transcript without duplicating candidates", async () => {
+	it("refuses candidate generation while a run is in progress, with 409 already_running", async () => {
+		await new D1SourceMediaRepository(local.env.DB).save({
+			id: "media-a",
+			tenantId: "tenant-a",
+			name: "Recording",
+			fileKey: "tenants/tenant-a/source-media/media-a/original",
+			durationSeconds: 60,
+			processingState: { kind: "completed" },
+			rightsConfirmedAt: "2026-01-01T00:00:00.000Z",
+			registeredByTenantUserId: "user-a",
+			registeredAt: "2026-01-01T00:00:00.000Z",
+			retentionExpiresAt: "2026-02-01T00:00:00.000Z",
+		});
+		const started = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+			{ method: "POST" },
+		);
+		expect(started.status).toBe(202);
+		const again = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+			{ method: "POST" },
+		);
+		expect(again.status).toBe(409);
+		expect(await again.json()).toEqual({ error: { code: "already_running" } });
+		await drain();
+	});
+
+	it("refuses candidate generation once candidates exist, with 409 candidates_exist, and keeps them", async () => {
 		await new D1SourceMediaRepository(local.env.DB).save({
 			id: "media-a",
 			tenantId: "tenant-a",
@@ -354,8 +391,10 @@ describe("clip API routes", () => {
 			"full",
 			{ method: "POST" },
 		);
-		expect(started.status).toBe(202);
-		await drain();
+		expect(started.status).toBe(409);
+		expect(await started.json()).toEqual({
+			error: { code: "candidates_exist" },
+		});
 		const listed = await request(
 			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
 			"full",
@@ -364,6 +403,27 @@ describe("clip API routes", () => {
 			items: [expect.objectContaining({ id: "cand-r" })],
 			total: 1,
 		});
+	});
+
+	it("keeps the transcript run to the transcript: no candidates appear without a request", async () => {
+		const upload = await request(
+			"/api/tenants/tenant-a/source-media/media-a/audio-chunks/0?startMs=0&durationMs=60000",
+			"full",
+			{ method: "POST", body: wavBytes() },
+		);
+		expect(upload.status).toBe(201);
+		const started = await request(
+			"/api/tenants/tenant-a/source-media/media-a/transcript",
+			"full",
+			{ method: "POST" },
+		);
+		expect(started.status).toBe(202);
+		await drain();
+		const listed = await request(
+			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
+			"full",
+		);
+		expect(await listed.json()).toEqual({ items: [], total: 0 });
 	});
 
 	it("re-runs a failed export and lists export jobs with their state", async () => {

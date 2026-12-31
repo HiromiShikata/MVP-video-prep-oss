@@ -7,6 +7,8 @@ export type ClipUseCaseError = {
 		| "not_processable"
 		| "candidate_not_adopted"
 		| "already_in_status"
+		| "already_running"
+		| "candidates_exist"
 		| "service_failed"
 		| "limit_reached";
 	detail?: string;

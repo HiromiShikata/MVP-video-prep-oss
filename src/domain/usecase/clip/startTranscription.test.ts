@@ -47,6 +47,7 @@ describe("startTranscription", () => {
 		expect(result.ok && result.value.processingState).toEqual({
 			kind: "processing",
 			queuedAt: expect.any(String),
+			stage: "transcript",
 		});
 		expect(fakes.state.queue).toEqual([
 			{ kind: "continue", tenantId, sourceMediaId: "media-a" },
@@ -104,6 +105,7 @@ describe("startTranscription", () => {
 		expect(restarted.ok && restarted.value.processingState).toEqual({
 			kind: "processing",
 			queuedAt: expect.any(String),
+			stage: "transcript",
 		});
 
 		const completed = setup({ processingState: { kind: "completed" } });

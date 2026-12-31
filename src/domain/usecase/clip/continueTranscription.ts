@@ -23,7 +23,7 @@ import {
 	externalFailureReason,
 	failedProcessingState,
 } from "./transcriptionFailure";
-import { nowIso, queuedProcessingState } from "./staleProcessing";
+import { nowIso, queuedProcessingState, stageOf } from "./staleProcessing";
 import { splitTranscriptWindows } from "./transcriptWindows";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 
@@ -126,7 +126,11 @@ const sendContinue = async (
 	deps: ContinueTranscriptionDependencies,
 	media: SourceMedia,
 ): Promise<void> => {
-	await saveMediaState(deps, media, queuedProcessingState(nowIso()));
+	await saveMediaState(
+		deps,
+		media,
+		queuedProcessingState(nowIso(), stageOf(media.processingState)),
+	);
 	await deps.queue.send({
 		kind: "continue",
 		tenantId: media.tenantId,
@@ -257,6 +261,15 @@ export const continueTranscription = async (
 	const pending = chunks.find((chunk) => chunk.status.kind !== "completed");
 	if (pending) {
 		return succeed(await transcribePendingChunk(deps, media, pending));
+	}
+	if (stageOf(media.processingState) === "transcript") {
+		const completed = transitionProcessingState(media.processingState, {
+			type: "complete",
+		});
+		if (completed.ok) {
+			await saveMediaState(deps, media, completed.value);
+		}
+		return succeed(completed.ok ? "completed" : "skipped");
 	}
 	return succeed(await generateNextWindow(deps, media));
 };

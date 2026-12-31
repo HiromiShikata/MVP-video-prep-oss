@@ -131,6 +131,23 @@ describe("clip queue round trip in the local Workers runtime", () => {
 				segments: expect.objectContaining({ total: 1 }),
 			});
 
+			const requested = await call(
+				`/api/tenants/${tenantId}/source-media/${mediaId}/clip-candidates`,
+				{ method: "POST" },
+			);
+			expect(requested.status).toBe(202);
+			for (let attempt = 0; attempt < 120; attempt++) {
+				const response = await call(
+					`/api/tenants/${tenantId}/source-media/${mediaId}/transcript`,
+				);
+				const body = (await response.json()) as {
+					processingState: { kind: string };
+				};
+				if (body.processingState.kind === "completed") {
+					break;
+				}
+				await new Promise((resolve) => setTimeout(resolve, 500));
+			}
 			const candidates = await call(
 				`/api/tenants/${tenantId}/source-media/${mediaId}/clip-candidates`,
 			);

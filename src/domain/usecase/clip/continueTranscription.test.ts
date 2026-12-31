@@ -4,6 +4,7 @@ import {
 	normalizeChunkSegments,
 } from "./continueTranscription";
 import { startTranscription } from "./startTranscription";
+import { startClipCandidateGeneration } from "./startClipCandidateGeneration";
 import {
 	completeChunks,
 	createClipFakes,
@@ -153,11 +154,18 @@ describe("continueTranscription", () => {
 		expect(restarted.ok).toBe(true);
 		const second = await runUntil(fakes, transcription, generator);
 
-		expect(second).toEqual([
-			"chunk_transcribed",
-			"window_generated",
-			"completed",
-		]);
+		expect(second).toEqual(["chunk_transcribed", "completed"]);
+		const requested = await startClipCandidateGeneration(
+			{
+				sourceMedia: fakes.sourceMedia,
+				clipCandidates: fakes.clipCandidates,
+				queue: fakes.queue,
+			},
+			{ actor: fullClipActor(), tenantId, sourceMediaId: "media-a" },
+		);
+		expect(requested.ok).toBe(true);
+		const windows = await runUntil(fakes, transcription, generator);
+		expect(windows).toEqual(["window_generated", "completed"]);
 		expect(transcription.calls).toEqual([
 			"tenants/tenant-a/source-media/media-a/audio/0.wav",
 			"tenants/tenant-a/source-media/media-a/audio/1.wav",

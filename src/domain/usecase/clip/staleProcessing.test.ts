@@ -98,6 +98,7 @@ describe("stale processing through the use cases", () => {
 		expect(result.ok && result.value.processingState).toEqual({
 			kind: "processing",
 			queuedAt: now,
+			stage: "transcript",
 		});
 		expect(fakes.state.queue).toHaveLength(1);
 	});

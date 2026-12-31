@@ -1,4 +1,7 @@
-import type { ProcessingState } from "../../entity/processingState";
+import type {
+	ProcessingStage,
+	ProcessingState,
+} from "../../entity/processingState";
 import type { SourceMedia } from "../../entity/sourceMedia";
 import { type DomainResult, succeed } from "../../result";
 import type { StaleProcessingRepository } from "../adapter-interface/repository/StaleProcessingRepository";
@@ -11,10 +14,18 @@ export const CLIP_STALE_REASON =
 
 export const nowIso = (): string => new Date().toISOString();
 
-export const queuedProcessingState = (now: string): ProcessingState => ({
-	kind: "processing",
-	queuedAt: now,
-});
+export const stageOf = (state: ProcessingState): ProcessingStage | undefined =>
+	state.kind === "processing" || state.kind === "failed"
+		? state.stage
+		: undefined;
+
+export const queuedProcessingState = (
+	now: string,
+	stage?: ProcessingStage,
+): ProcessingState =>
+	stage === undefined
+		? { kind: "processing", queuedAt: now }
+		: { kind: "processing", queuedAt: now, stage };
 
 export const staleCutoffIso = (now: string): string =>
 	new Date(Date.parse(now) - CLIP_STALE_PROCESSING_MS).toISOString();
@@ -34,7 +45,13 @@ export const expireStaleMedia = (
 	isStaleProcessing(media.processingState, now)
 		? {
 				...media,
-				processingState: { kind: "failed", reason: CLIP_STALE_REASON },
+				processingState: {
+					kind: "failed",
+					reason: CLIP_STALE_REASON,
+					...(stageOf(media.processingState) === undefined
+						? {}
+						: { stage: stageOf(media.processingState) }),
+				},
 			}
 		: media;
 
