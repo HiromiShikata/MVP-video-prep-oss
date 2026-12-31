@@ -34,7 +34,52 @@ const applyMigration = async (db: D1Database) => {
 		await db.prepare(statement).run();
 };
 
+const applyFileNameColumn = async (db: D1Database) => {
+	await db
+		.prepare("ALTER TABLE style_guide_reference_videos ADD COLUMN file_name TEXT")
+		.run();
+};
+
 describe("D1StyleGuideRepository", () => {
+	it.each([
+		{ name: "a chosen file name", fileName: "reference-example.mp4" },
+		{ name: "an unknown legacy file name", fileName: null },
+	])("round-trips $name", async ({ fileName }) => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyMigration(env.DB);
+			await applyFileNameColumn(env.DB);
+			const repository = new D1StyleGuideRepository(env.DB);
+			const guide = {
+				id: "guide-a",
+				tenantId: "tenant-a",
+				name: "Example Guide",
+				updatedAt: "2026-01-01T00:00:00Z",
+				createdByTenantUserId: "user-a",
+			};
+			const video = {
+				id: "video-a",
+				styleGuideId: "guide-a",
+				fileKey: "tenants/tenant-a/reference-videos/video-a",
+				durationSeconds: 30,
+				kind: "finished" as const,
+				fileName,
+			} as Parameters<typeof repository.saveReferenceVideo>[0];
+			await repository.save(guide);
+			await repository.saveReferenceVideo(video);
+			expect(await repository.findReferenceVideos("guide-a")).toEqual([video]);
+			expect(await repository.findReferenceVideo("guide-a", "video-a")).toEqual(
+				video,
+			);
+		} finally {
+			await dispose();
+		}
+	});
+
 	it("round-trips guides, rules, and reference videos with tenant and guide scoping", async () => {
 		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,

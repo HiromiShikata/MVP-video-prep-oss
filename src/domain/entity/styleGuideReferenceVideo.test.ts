@@ -13,6 +13,14 @@ const base: StyleGuideReferenceVideo = {
 };
 
 describe("createStyleGuideReferenceVideo", () => {
+	it.each([
+		{ name: "known file name", fileName: "reference-example.mp4" },
+		{ name: "unknown legacy file name", fileName: null },
+	])("keeps the $name unchanged", ({ fileName }) => {
+		const input = { ...base, fileName } as StyleGuideReferenceVideo;
+		expect(createStyleGuideReferenceVideo(input)).toEqual({ ok: true, value: input });
+	});
+
 	it("accepts a finished video with a positive duration and rejects zero", () => {
 		const cases = [
 			{ name: "positive duration", input: base, expected: null },

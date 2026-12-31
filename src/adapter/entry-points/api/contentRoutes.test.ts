@@ -70,6 +70,9 @@ const createSchema = async (db: D1Database) => {
 		"0004_clips_transcripts_exports.sql",
 		"0005_clip_check_runs.sql",
 	]);
+	await db
+		.prepare("ALTER TABLE style_guide_reference_videos ADD COLUMN file_name TEXT")
+		.run();
 	await db.batch([
 		db.prepare(
 			"CREATE TABLE organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL)",
@@ -225,6 +228,55 @@ describe("contentRoutes", () => {
 		aiCalls.image = 0;
 		aiCalls.transcription = 0;
 		aiFailure = null;
+	});
+	it.each([
+		{ name: "a chosen file name", fileName: "reference-example.mp4" },
+		{ name: "an unknown legacy file name", fileName: null },
+	])("returns $name in the reference video list", async ({ fileName }) => {
+		const { env: rawEnv, dispose } = await platformEnv();
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor(["create", "view", "register"]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
+			const register = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						durationSeconds: 42,
+						contentType: "video/mp4",
+						fileName,
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			expect(register.status).toBe(201);
+			const list = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{},
+				currentActor,
+				env,
+			);
+			expect(await list.json()).toMatchObject({
+				items: [expect.objectContaining({ fileName })],
+				total: 1,
+			});
+		} finally {
+			await dispose();
+		}
 	});
 	it("returns the error envelope for every route without an actor", async () => {
 		const paths = [

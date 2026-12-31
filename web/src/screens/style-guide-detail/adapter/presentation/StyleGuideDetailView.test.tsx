@@ -4,6 +4,7 @@ import {
 	StyleGuideDetailView,
 	type StyleGuideDetailViewProps,
 } from "./StyleGuideDetailView";
+import type { StyleGuideReferenceVideo } from "../../../../../../src/domain/entity/styleGuideReferenceVideo";
 
 const guide = {
 	id: "g1",
@@ -78,6 +79,25 @@ describe("StyleGuideDetailView", () => {
 		});
 		expect(markup).toContain("完成版");
 		expect(markup).toContain("00:09:00");
+	});
+
+	it.each([
+		{ name: "a known file name", fileName: "reference-example.mp4", expected: "reference-example.mp4" },
+		{ name: "an unknown legacy file name", fileName: null, expected: "—" },
+	])("shows $name in the reference video list", ({ fileName, expected }) => {
+		const video = {
+			id: "v1",
+			styleGuideId: "g1",
+			fileKey: "reference/v1",
+			durationSeconds: 540,
+			kind: "finished" as const,
+			fileName,
+		} as StyleGuideReferenceVideo;
+		const markup = render({
+			tab: "reference-videos",
+			referenceVideos: { status: "loaded", data: [video] },
+		});
+		expect(markup).toContain(expected);
 	});
 
 	it("shows a loading state and a failure with retry for an unread resource", () => {
