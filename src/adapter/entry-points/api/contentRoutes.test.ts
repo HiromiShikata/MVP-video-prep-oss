@@ -305,9 +305,9 @@ describe("contentRoutes", () => {
 			);
 			expect(created.status).toBe(201);
 
-			const findRulesFailure = vi
-				.spyOn(D1StyleGuideRepository.prototype, "findRules")
-				.mockRejectedValueOnce(new Error("rules repository failure"));
+			const findByIdFailure = vi
+				.spyOn(D1StyleGuideRepository.prototype, "findById")
+				.mockResolvedValueOnce(null);
 			try {
 				const response = await request(
 					"/api/tenants/tenant-a/style-guides",
@@ -315,10 +315,12 @@ describe("contentRoutes", () => {
 					actor(["view"]),
 					env,
 				);
-				expect(response.status).toBe(500);
-				expect(response.status).not.toBe(200);
+				expect(response.status).toBe(404);
+				const body = await response.json();
+				expect(body).toEqual({ error: { code: "not_found" } });
+				expect(body).not.toHaveProperty("items");
 			} finally {
-				findRulesFailure.mockRestore();
+				findByIdFailure.mockRestore();
 			}
 		} finally {
 			await dispose();
