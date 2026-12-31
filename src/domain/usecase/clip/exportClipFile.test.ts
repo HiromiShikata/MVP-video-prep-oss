@@ -148,7 +148,7 @@ describe("export clip file use cases", () => {
 		{
 			name: "offsets the next candidate by the previous candidate length",
 			candidates: [
-				candidate,
+				{ ...candidate, startSeconds: 0, endSeconds: 30 },
 				{ ...candidate, id: "candidate-b", startSeconds: 30, endSeconds: 60 },
 			],
 			lines: {
