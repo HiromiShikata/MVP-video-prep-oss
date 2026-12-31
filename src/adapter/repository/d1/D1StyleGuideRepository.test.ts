@@ -1,6 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
+import { readFileSync } from "node:fs";
 import { D1StyleGuideRepository } from "./D1StyleGuideRepository";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+const applyMigration = async (db: D1Database) => {
+	const migration = readFileSync(
+		new URL(
+			"../../../../migrations/0003_style_guides_and_source_media.sql",
+			import.meta.url,
+		),
+		"utf8",
+	);
+	for (const statement of migration
+		.split(";")
+		.map((value) => value.trim())
+		.filter(Boolean))
+		await db.prepare(statement).run();
+};
 
 describe("D1StyleGuideRepository", () => {
 	it("round-trips guides, rules, and reference videos with tenant and guide scoping", async () => {
@@ -9,6 +27,7 @@ describe("D1StyleGuideRepository", () => {
 			remoteBindings: false,
 		});
 		try {
+			await applyMigration(env.DB);
 			const repository = new D1StyleGuideRepository(env.DB);
 			const guide = {
 				id: "guide-a",

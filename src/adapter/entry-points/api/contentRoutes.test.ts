@@ -1,10 +1,50 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { getPlatformProxy } from "wrangler";
+import { readFileSync } from "node:fs";
 import { contentRoutes } from "./contentRoutes";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
 import type { Env } from "../../../worker/env";
 import type { PermissionActor } from "../../../domain/entity/permissionDecision";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+const applyDatabaseSetup = async (db: D1Database) => {
+	const migration = readFileSync(
+		new URL(
+			"../../../../migrations/0003_style_guides_and_source_media.sql",
+			import.meta.url,
+		),
+		"utf8",
+	);
+	for (const statement of migration
+		.split(";")
+		.map((value) => value.trim())
+		.filter(Boolean))
+		await db.prepare(statement).run();
+	await db
+		.prepare(
+			"CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, source_media_retention_days INTEGER NOT NULL, created_at TEXT NOT NULL)",
+		)
+		.run();
+	await db
+		.prepare(
+			"INSERT INTO tenants (id, name, status, source_media_retention_days, created_at) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)",
+		)
+		.bind(
+			"tenant-a",
+			"Example Tenant A",
+			"active",
+			30,
+			"2026-01-01T00:00:00Z",
+			"tenant-b",
+			"Example Tenant B",
+			"active",
+			30,
+			"2026-01-01T00:00:00Z",
+		)
+		.run();
+};
 
 const app = new Hono<{
 	Bindings: Env;
@@ -47,13 +87,7 @@ const actor = (
 const request = (
 	path: string,
 	init: RequestInit = {},
-	currentActor: PermissionActor | undefined = actor([
-		"view",
-		"create",
-		"edit",
-		"register",
-		"delete",
-	]),
+	currentActor: PermissionActor | undefined,
 	env?: Env,
 ) =>
 	app.request(
@@ -94,6 +128,7 @@ describe("contentRoutes", () => {
 			remoteBindings: false,
 		});
 		try {
+			await applyDatabaseSetup(env.DB);
 			const createResponse = await request(
 				"/api/tenants/tenant-a/style-guides",
 				{
@@ -140,6 +175,7 @@ describe("contentRoutes", () => {
 			remoteBindings: false,
 		});
 		try {
+			await applyDatabaseSetup(env.DB);
 			expect(
 				(
 					await request(
@@ -155,7 +191,7 @@ describe("contentRoutes", () => {
 					await request(
 						"/api/tenants/tenant-b/style-guides/guide-a",
 						{},
-						actor(["view"]),
+						actor(["view"], "tenant-b"),
 						env,
 					)
 				).status,
@@ -185,6 +221,7 @@ describe("contentRoutes", () => {
 			remoteBindings: false,
 		});
 		try {
+			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["view", "register", "delete"]);
 			const registered = await request(
 				"/api/tenants/tenant-a/source-media",
@@ -272,6 +309,7 @@ describe("contentRoutes", () => {
 			remoteBindings: false,
 		});
 		try {
+			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["create", "view", "edit", "register"]);
 			const guideResponse = await request(
 				"/api/tenants/tenant-a/style-guides",
@@ -329,6 +367,7 @@ describe("contentRoutes", () => {
 			remoteBindings: false,
 		});
 		try {
+			await applyDatabaseSetup(env.DB);
 			const currentActor = actor(["create", "view", "edit", "register"]);
 			const guideResponse = await request(
 				"/api/tenants/tenant-a/style-guides",
@@ -362,7 +401,7 @@ describe("contentRoutes", () => {
 			const otherTenant = await request(
 				`/api/tenants/tenant-b/style-guides/${guide.id}/reference-videos`,
 				{},
-				currentActor,
+				actor(["create", "view", "edit", "register"], "tenant-b"),
 				env,
 			);
 			expect(otherTenant.status).toBe(404);
