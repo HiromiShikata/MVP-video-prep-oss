@@ -127,7 +127,8 @@ test("tenant creation: review, create and show the one-time invitation link", as
 			respondJson(route, 201, {
 				tenant: { id: "tenant-3", name: "Example Tenant C" },
 				ownerInvitation: {
-					acceptPath: "/invitations/accept?token=example-token",
+					acceptUrl:
+						"https://stylecut.example/invitations/accept?token=example-token",
 					expiresAt: "2027-01-10T00:00:00Z",
 					email: "owner@example.com",
 				},
@@ -174,7 +175,7 @@ test("invitation: a valid link sets the password and opens the tenant", async ({
 			respondJson(route, 401, { error: { code: "unauthenticated" } }),
 		"POST /api/invitation-lookups": (route) =>
 			respondJson(route, 200, {
-				tenant: { name: "Example Tenant" },
+				tenantName: "Example Tenant",
 				email: "owner@example.com",
 			}),
 		"POST /api/invitation-acceptances": (route) =>
