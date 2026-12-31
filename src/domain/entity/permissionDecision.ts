@@ -15,6 +15,7 @@ export type PermissionGrant = {
 };
 
 export type PermissionActor = {
+	isSuperAdmin: boolean;
 	tenantId: string;
 	tenantUserId: string;
 	tenantUserStatus: MembershipStatus;
@@ -64,11 +65,14 @@ export const decidePermission = (
 	actor: PermissionActor,
 	request: PermissionRequest,
 ): PermissionDecision => {
-	if (actor.tenantId !== request.target.tenantId) {
-		return { allowed: false, reason: "other_tenant" };
-	}
 	if (actor.tenantUserStatus === "suspended") {
 		return { allowed: false, reason: "suspended_user" };
+	}
+	if (actor.isSuperAdmin) {
+		return { allowed: true };
+	}
+	if (actor.tenantId !== request.target.tenantId) {
+		return { allowed: false, reason: "other_tenant" };
 	}
 	const matching = actor.grants.filter((grant) => isGrantFor(grant, request));
 	if (matching.length === 0) {
