@@ -13,9 +13,12 @@ export type ClipCandidatesResponse = ApiListResponse<ClipCandidate> & {
 	sourceMedia: SourceMediaSummary;
 };
 
-/** `GET /api/tenants/{tenantId}/source-media/{id}/transcript`. */
+/**
+ * `GET /api/tenants/{tenantId}/source-media/{id}/transcript`. The segments are a
+ * list, so the server wraps them in the list shape `{ items, total }`.
+ */
 export type SourceMediaTranscriptResponse = {
-	segments: ReadonlyArray<TranscriptSegment>;
+	segments: ApiListResponse<TranscriptSegment>;
 };
 
 /** Body of `PATCH /api/tenants/{tenantId}/clip-candidates/{id}` to adopt or exclude. */

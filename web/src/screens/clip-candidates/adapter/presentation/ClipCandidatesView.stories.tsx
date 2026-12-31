@@ -48,6 +48,8 @@ const meta = {
 		sourceMediaUrl: "/api/tenants/t1/source-media/m1/content",
 		playback: null,
 		onPlayCandidate: () => {},
+		onOpenSubtitles: () => {},
+		onOpenChecks: () => {},
 	},
 } satisfies Meta<typeof ClipCandidatesView>;
 

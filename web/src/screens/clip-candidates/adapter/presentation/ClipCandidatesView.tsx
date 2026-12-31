@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Check, Play, X } from "lucide-react";
+import { Check, Play, Scissors, X } from "lucide-react";
 import type { ResourceState } from "../../../../api/resourceState";
 import { Button } from "../../../../components/ui/Button";
 import { Card } from "../../../../components/ui/Card";
@@ -56,6 +56,10 @@ export type ClipCandidatesViewProps = {
 	/** The range the player shows; a new object seeks it. */
 	playback: PlaybackRequest | null;
 	onPlayCandidate: (candidate: ClipCandidate) => void;
+	/** Opens the subtitle draft of an adopted candidate. */
+	onOpenSubtitles: (clipCandidateId: string) => void;
+	/** Opens the check of an adopted candidate against the style guide. */
+	onOpenChecks: (clipCandidateId: string) => void;
 };
 
 const emptyTitle: Record<ClipCandidateStatus, string> = {
@@ -107,6 +111,8 @@ function ClipCandidatesTable({
 	onDecide,
 	onReviseRange,
 	onPlayCandidate,
+	onOpenSubtitles,
+	onOpenChecks,
 }: {
 	candidates: ReadonlyArray<ClipCandidate>;
 	tab: ClipCandidateStatus;
@@ -114,6 +120,8 @@ function ClipCandidatesTable({
 	onDecide: ClipCandidatesViewProps["onDecide"];
 	onReviseRange: ClipCandidatesViewProps["onReviseRange"];
 	onPlayCandidate: ClipCandidatesViewProps["onPlayCandidate"];
+	onOpenSubtitles: ClipCandidatesViewProps["onOpenSubtitles"];
+	onOpenChecks: ClipCandidatesViewProps["onOpenChecks"];
 }) {
 	const columns: ReadonlyArray<DataTableColumn<ClipCandidate>> = [
 		{
@@ -163,6 +171,25 @@ function ClipCandidatesTable({
 						<Play aria-hidden="true" size={16} />
 						再生
 					</Button>
+					{candidate.status === "adopted" ? (
+						<>
+							<Button
+								variant="secondary"
+								disabled={isBusy}
+								onClick={() => onOpenSubtitles(candidate.id)}
+							>
+								<Scissors aria-hidden="true" size={16} />
+								字幕
+							</Button>
+							<Button
+								variant="secondary"
+								disabled={isBusy}
+								onClick={() => onOpenChecks(candidate.id)}
+							>
+								照合
+							</Button>
+						</>
+					) : null}
 					{clipCandidateDecisions(candidate.status).map((decision) =>
 						decision === "adopt" ? (
 							<Button
@@ -218,6 +245,8 @@ export function ClipCandidatesView({
 	sourceMediaUrl,
 	playback,
 	onPlayCandidate,
+	onOpenSubtitles,
+	onOpenChecks,
 }: ClipCandidatesViewProps) {
 	const header = (action?: ReactNode) => (
 		<PageHeader
@@ -284,6 +313,8 @@ export function ClipCandidatesView({
 				onDecide={onDecide}
 				onReviseRange={onReviseRange}
 				onPlayCandidate={onPlayCandidate}
+				onOpenSubtitles={onOpenSubtitles}
+				onOpenChecks={onOpenChecks}
 			/>
 		</div>
 	);

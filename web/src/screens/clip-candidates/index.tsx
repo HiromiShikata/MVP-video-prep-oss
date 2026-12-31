@@ -4,6 +4,7 @@ import type { PlaybackRequest } from "../../components/media/playback";
 import { sourceMediaContentPath } from "../../api/sourceMediaContent";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import { routePaths } from "../../routing/routes";
+import { navigateTo } from "../../routing/useLocation";
 import type { ClipCandidateStatus } from "../../../../src/domain/entity/clipCandidate";
 import { ClipCandidatesView } from "./adapter/presentation/ClipCandidatesView";
 import {
@@ -69,7 +70,7 @@ export function ClipCandidatesScreen({
 			state={candidates.state}
 			transcript={
 				transcript.state.status === "loaded"
-					? { status: "loaded", data: transcript.state.data.segments }
+					? { status: "loaded", data: transcript.state.data.segments.items }
 					: transcript.state
 			}
 			tab={tab}
@@ -98,6 +99,12 @@ export function ClipCandidatesScreen({
 					startSeconds: candidate.startSeconds,
 					endSeconds: candidate.endSeconds,
 				})
+			}
+			onOpenSubtitles={(clipCandidateId) =>
+				navigateTo(routePaths.clipSubtitles(tenantId, clipCandidateId))
+			}
+			onOpenChecks={(clipCandidateId) =>
+				navigateTo(routePaths.clipChecks(tenantId, clipCandidateId))
 			}
 		/>
 	);
