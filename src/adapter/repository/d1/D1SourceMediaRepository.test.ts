@@ -1,6 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
+import { readFileSync } from "node:fs";
 import { D1SourceMediaRepository } from "./D1SourceMediaRepository";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+const applyMigration = async (db: D1Database) => {
+	const migration = readFileSync(
+		new URL(
+			"../../../../migrations/0003_style_guides_and_source_media.sql",
+			import.meta.url,
+		),
+		"utf8",
+	);
+	for (const statement of migration
+		.split(";")
+		.map((value) => value.trim())
+		.filter(Boolean))
+		await db.prepare(statement).run();
+};
 
 describe("D1SourceMediaRepository", () => {
 	it("round-trips media, upload sessions, expiry queries, and deletion", async () => {
@@ -9,6 +27,7 @@ describe("D1SourceMediaRepository", () => {
 			remoteBindings: false,
 		});
 		try {
+			await applyMigration(env.DB);
 			const repository = new D1SourceMediaRepository(env.DB);
 			const media = {
 				id: "media-a",

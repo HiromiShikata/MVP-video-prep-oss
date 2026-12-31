@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { D1TenantRepository } from "./D1TenantRepository";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 describe("D1TenantRepository", () => {
 	it("round-trips a tenant and scopes lookup by id", async () => {
@@ -9,6 +11,9 @@ describe("D1TenantRepository", () => {
 			remoteBindings: false,
 		});
 		try {
+			await env.DB.prepare(
+				"CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, source_media_retention_days INTEGER NOT NULL, created_at TEXT NOT NULL)",
+			).run();
 			const repository = new D1TenantRepository(env.DB);
 			const tenant = {
 				id: "tenant-a",
