@@ -50,6 +50,7 @@ const response: ClipChecksResponse = {
 };
 
 const baseProps: ClipChecksViewProps = {
+	canCheck: true,
 	state: { status: "loaded", data: response },
 	filter: "all",
 	notice: null,
@@ -152,5 +153,15 @@ describe("ClipChecksView", () => {
 			<ClipChecksView {...baseProps} styleGuideName="Example style guide" />,
 		);
 		expect(markup).toContain("Example style guide");
+	});
+	it('hides "照合を開始" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<ClipChecksView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<ClipChecksView {...baseProps} canCheck={false} />,
+		);
+		expect(withPermission).toContain("照合を開始");
+		expect(withoutPermission).not.toContain("照合を開始");
 	});
 });

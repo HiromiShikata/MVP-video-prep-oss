@@ -47,6 +47,7 @@ const response: ExportsResponse = {
 };
 
 const baseProps: ExportsViewProps = {
+	canExecute: true,
 	state: { status: "loaded", data: response },
 	format: "srt",
 	selectedIds: ["c1"],
@@ -124,5 +125,13 @@ describe("ExportsView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+	it('hides "書き出しを開始" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(<ExportsView {...baseProps} />);
+		const withoutPermission = renderToStaticMarkup(
+			<ExportsView {...baseProps} canExecute={false} />,
+		);
+		expect(withPermission).toContain("書き出しを開始");
+		expect(withoutPermission).not.toContain("書き出しを開始");
 	});
 });

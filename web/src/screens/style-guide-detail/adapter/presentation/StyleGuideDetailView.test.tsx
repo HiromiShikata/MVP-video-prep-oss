@@ -13,6 +13,7 @@ const guide = {
 };
 
 const baseProps: StyleGuideDetailViewProps = {
+	canEdit: true,
 	guide: { status: "loaded", data: guide },
 	rules: {
 		status: "loaded",
@@ -114,5 +115,15 @@ describe("StyleGuideDetailView", () => {
 		});
 		expect(markup).toContain("案");
 		expect(markup).not.toContain("未確定");
+	});
+	it('hides "項目を編集" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<StyleGuideDetailView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<StyleGuideDetailView {...baseProps} canEdit={false} />,
+		);
+		expect(withPermission).toContain("項目を編集");
+		expect(withoutPermission).not.toContain("項目を編集");
 	});
 });

@@ -6,6 +6,7 @@ import {
 } from "./SourceMediaListView";
 
 const baseProps: SourceMediaListViewProps = {
+	canRegister: true,
 	state: {
 		status: "loaded",
 		data: [
@@ -65,5 +66,15 @@ describe("SourceMediaListView", () => {
 		});
 		expect(failed).toContain("素材を読み込めませんでした。");
 		expect(failed).toContain("再読み込み");
+	});
+	it('hides "素材を登録" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<SourceMediaListView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<SourceMediaListView {...baseProps} canRegister={false} />,
+		);
+		expect(withPermission).toContain("素材を登録");
+		expect(withoutPermission).not.toContain("素材を登録");
 	});
 });

@@ -20,6 +20,8 @@ const candidate = (
 });
 
 const baseProps: ClipCandidatesViewProps = {
+	canCreateCandidates: true,
+	canEditCandidates: true,
 	state: {
 		status: "loaded",
 		data: {
@@ -146,5 +148,26 @@ describe("ClipCandidatesView", () => {
 		expect(markup.indexOf("終了は素材の長さ以内にします。")).toBeGreaterThan(
 			markup.indexOf('data-candidate-id="c1"'),
 		);
+	});
+	it('hides "候補を作成" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} canCreateCandidates={false} />,
+		);
+		expect(withPermission).toContain("候補を作成");
+		expect(withoutPermission).not.toContain("候補を作成");
+	});
+
+	it('hides "採用" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} canEditCandidates={false} />,
+		);
+		expect(withPermission).toContain("採用");
+		expect(withoutPermission).not.toContain("採用");
 	});
 });
