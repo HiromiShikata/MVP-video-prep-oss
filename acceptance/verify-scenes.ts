@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
 	type APIRequestContext,
@@ -69,28 +69,6 @@ const api = async (
 	return { status: r.status(), body, text };
 };
 
-const d1 = (sql: string): any[] => {
-	const raw = execFileSync(
-		"pnpm",
-		[
-			"exec",
-			"wrangler",
-			"d1",
-			"execute",
-			"DB",
-			"--local",
-			"--config",
-			"wrangler.e2e.toml",
-			"--json",
-			"--command",
-			sql,
-		],
-		{ encoding: "utf8", maxBuffer: 20_000_000 },
-	);
-	const parsed = JSON.parse(raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1));
-	return parsed[0]?.results ?? [];
-};
-
 const r2List = (): string[] =>
 	execFileSync("sh", ["-c", "find .wrangler/state -path '*r2*' -type f | sort"], { encoding: "utf8" })
 		.split("\n")
@@ -121,7 +99,7 @@ const GROUP_CRITS: Record<string, number[]> = {
 if (!GROUP_CRITS[GROUP]) throw new Error(`unknown SCENE_GROUP ${GROUP}`);
 const needsChain = GROUP === "all" || GROUP === "content" || GROUP === "screens";
 const sceneMode = (crit: number, role: string): "record" | "silent" | "skip" => {
-	if (SET === "limit") return "record";
+	if (SET === "limit" || SET === "ai") return "record";
 	if (GROUP_CRITS[GROUP].includes(crit)) return "record";
 	if (GROUP === "screens" && CHAIN_CRITS.includes(crit) && !role.includes("(UI)")) return "silent";
 	return "skip";
@@ -862,16 +840,21 @@ async function mainSet(browser: Browser) {
 							scrollOverflow: document.documentElement.scrollWidth > vw + 1,
 							wide,
 							headings: document.querySelectorAll("h1, h2").length,
+							h1Visible: (() => { const h = document.querySelector("h1"); if (!h) return false; const r = h.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left >= -1 && r.right <= document.documentElement.clientWidth + 1; })(),
+							mainTextLength: ((document.querySelector("main") ?? document.body).textContent ?? "").trim().length,
 							textLength: (document.body.innerText ?? "").trim().length,
-							brokenImages: [...document.images].filter((img) => img.complete && img.naturalWidth === 0).length,
+							brokenImages: [...document.images].filter((img) => (img.complete && img.naturalWidth === 0) || !img.getAttribute("src")).length,
 						};
 					});
 					const ok =
 						!layout.scrollOverflow && layout.wide === 0 && errors.length === 0 &&
-						layout.headings >= 1 && layout.textLength >= 20 && layout.brokenImages === 0;
-					const detail = `over=${layout.scrollOverflow},wide=${layout.wide},h=${layout.headings},text=${layout.textLength},img=${layout.brokenImages},err=${errors.length}`;
-					per.push(`${name}:${ok ? "ok" : `NG(${detail})`}`);
-					await page.screenshot({ path: join(SHOTS, `c13-${label}-${name}.png`), fullPage: true });
+						layout.h1Visible && layout.mainTextLength >= 20 && layout.textLength >= 20 && layout.brokenImages === 0;
+					const shotPath = join(SHOTS, `c13-${label}-${name}.png`);
+					await page.screenshot({ path: shotPath, fullPage: true });
+					const shotBytes = statSync(shotPath).size;
+					const shotOk = shotBytes >= 5_000;
+					const detail = `over=${layout.scrollOverflow},wide=${layout.wide},h1=${layout.h1Visible},main=${layout.mainTextLength},text=${layout.textLength},img=${layout.brokenImages},err=${errors.length},shotBytes=${shotBytes}`;
+					per.push(`${name}:${ok && shotOk ? "ok" : `NG(${detail})`}`);
 				}
 				await ctx.close();
 				const bad = per.filter((x) => x.includes(":NG"));
