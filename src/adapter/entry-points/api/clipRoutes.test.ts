@@ -329,7 +329,7 @@ describe("clip API routes", () => {
 		const exported = await request("/api/tenants/tenant-a/exports", "full", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ format: "srt", clipCandidateId: "cand-b" }),
+			body: JSON.stringify({ format: "srt", clipCandidateIds: ["cand-b"] }),
 		});
 		expect(exported.status).toBe(201);
 		const job = (await exported.json()) as { id: string; status: unknown };
