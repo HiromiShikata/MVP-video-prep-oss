@@ -58,7 +58,7 @@ export type ExportedFile = {
 type ExportActor = Omit<PermissionActor, "grants"> & {
 	grants: readonly Partial<PermissionGrant>[];
 };
-type ExportContext = { actor: ExportActor; tenantId: string };
+export type ExportContext = { actor: ExportActor; tenantId: string };
 
 export type ExportHistoryItem = ClipExportJob & {
 	createdAt: string;
@@ -215,8 +215,13 @@ const storeExport = async (
 	}
 };
 
+export type ExportVisibilityDependencies = Pick<
+	ExportClipFileDependencies,
+	"sourceMedia" | "clipCandidates" | "tenantUserOrganizations"
+>;
+
 const jobCandidates = async (
-	deps: ExportClipFileDependencies,
+	deps: Pick<ExportVisibilityDependencies, "clipCandidates">,
 	job: ClipExportJob,
 ): Promise<ClipCandidate[]> => {
 	const ids = job.clipCandidateIds;
@@ -229,7 +234,7 @@ const jobCandidates = async (
 };
 
 const jobMedia = async (
-	deps: ExportClipFileDependencies,
+	deps: ExportVisibilityDependencies,
 	job: ClipExportJob,
 ): Promise<SourceMedia[] | null> => {
 	const candidates = await jobCandidates(deps, job);
@@ -246,7 +251,7 @@ const jobMedia = async (
 };
 
 const jobMediaAllowed = async (
-	deps: ExportClipFileDependencies,
+	deps: ExportVisibilityDependencies,
 	input: ExportContext,
 	job: ClipExportJob,
 	permissionCode: PermissionCode,
@@ -327,6 +332,60 @@ export const runExport = async (
 	return succeed(await storeExport(deps, processing, content.value));
 };
 
+export const organizationIdsByMediaId = async (
+	deps: MediaOrganizationDependencies,
+	allMedia: readonly SourceMedia[],
+): Promise<ReadonlyMap<string, readonly string[]>> => {
+	const organizations = await organizationIdsOfMediaRegistrants(deps, allMedia);
+	return new Map(
+		allMedia.map((media) => [
+			media.id,
+			mediaOrganizationIds(organizations, media),
+		]),
+	);
+};
+
+/**
+ * The single visibility rule of an export: the actor may view the export, its
+ * source media, and every candidate's media. The export list and the dashboard count both use it.
+ */
+export const isExportJobVisible = async (
+	deps: ExportVisibilityDependencies,
+	input: ExportContext,
+	job: ClipExportJob,
+	organizationIdsByMedia: ReadonlyMap<string, readonly string[]>,
+): Promise<boolean> => {
+	const sourceMedia = await deps.sourceMedia.findById(
+		job.tenantId,
+		job.sourceMediaId,
+	);
+	if (!sourceMedia) return false;
+	const sourceExportable = mediaAllowed(
+		input,
+		sourceMedia,
+		"export",
+		"view",
+		organizationIdsByMedia.get(sourceMedia.id) ?? [],
+	);
+	const allowed = await jobMediaAllowed(
+		deps,
+		input,
+		job,
+		"export",
+		"view",
+		organizationIdsByMedia,
+	);
+	const mediaViewable = await jobMediaAllowed(
+		deps,
+		input,
+		job,
+		"media",
+		"view",
+		organizationIdsByMedia,
+	);
+	return sourceExportable && allowed === true && mediaViewable === true;
+};
+
 export const listExports = async (
 	deps: ExportClipFileDependencies,
 	input: ExportContext,
@@ -334,31 +393,9 @@ export const listExports = async (
 	const visible: ExportHistoryItem[] = [];
 	const jobs = await deps.exportJobs.findAll(input.tenantId);
 	const allMedia = await deps.sourceMedia.findAll(input.tenantId);
-	const organizations = await organizationIdsOfMediaRegistrants(deps, allMedia);
-	const organizationIdsByMediaId = new Map(
-		allMedia.map((media) => [
-			media.id,
-			mediaOrganizationIds(organizations, media),
-		]),
-	);
+	const organizationIdsByMedia = await organizationIdsByMediaId(deps, allMedia);
 	for (const job of jobs) {
-		const allowed = await jobMediaAllowed(
-			deps,
-			input,
-			job,
-			"export",
-			"view",
-			organizationIdsByMediaId,
-		);
-		const mediaViewable = await jobMediaAllowed(
-			deps,
-			input,
-			job,
-			"media",
-			"view",
-			organizationIdsByMediaId,
-		);
-		if (allowed && mediaViewable) {
+		if (await isExportJobVisible(deps, input, job, organizationIdsByMedia)) {
 			const createdAt = await deps.exportJobs.findCreatedAt?.(
 				input.tenantId,
 				job.id,

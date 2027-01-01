@@ -3,14 +3,14 @@ import { succeed, type DomainResult } from "../../result";
 import type { ClipCandidateRepository } from "../adapter-interface/repository/ClipCandidateRepository";
 import type { ClipCandidateCheckRepository } from "../adapter-interface/repository/ClipCandidateCheckRepository";
 import type { ClipExportJobRepository } from "../adapter-interface/repository/ClipExportJobRepository";
-import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { ClipUseCaseError } from "./ClipUseCaseError";
 import { permitMediaAccess } from "./permitMediaAccess";
 import {
-	mediaOrganizationIds,
-	organizationIdsOfMediaRegistrants,
-	type MediaOrganizationDependencies,
-} from "./mediaOrganizations";
+	isExportJobVisible,
+	organizationIdsByMediaId,
+	type ExportVisibilityDependencies,
+} from "./exportClipFile";
+import type { MediaOrganizationDependencies } from "./mediaOrganizations";
 
 export type ClipDashboard = {
 	proposedClipCandidateCount: number;
@@ -20,9 +20,11 @@ export type ClipDashboard = {
 };
 
 export const getClipDashboard = async (
-	deps: {
-		sourceMedia: SourceMediaRepository;
-		clipCandidates: Pick<ClipCandidateRepository, "countProposedBySourceMedia">;
+	deps: ExportVisibilityDependencies & {
+		clipCandidates: Pick<
+			ClipCandidateRepository,
+			"countProposedBySourceMedia" | "findById"
+		>;
 		checks: Pick<ClipCandidateCheckRepository, "countFixItemsBySourceMedia">;
 		exportJobs: ClipExportJobRepository;
 		tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
@@ -36,7 +38,7 @@ export const getClipDashboard = async (
 		failedExportCount: 0,
 	};
 	const allMedia = await deps.sourceMedia.findAll(input.tenantId);
-	const organizations = await organizationIdsOfMediaRegistrants(
+	const organizationIdsByMedia = await organizationIdsByMediaId(
 		{ tenantUserOrganizations: deps.tenantUserOrganizations },
 		allMedia,
 	);
@@ -53,7 +55,7 @@ export const getClipDashboard = async (
 			permissionCode: "media",
 			operation: "view",
 			createdByTenantUserId: media.registeredByTenantUserId,
-			organizationIds: mediaOrganizationIds(organizations, media),
+			organizationIds: organizationIdsByMedia.get(media.id) ?? [],
 		});
 		if (!visible) {
 			continue;
@@ -65,18 +67,9 @@ export const getClipDashboard = async (
 		}
 	}
 	for (const job of await deps.exportJobs.findAll(input.tenantId)) {
-		const media = allMedia.find((item) => item.id === job.sourceMediaId);
 		if (
-			media &&
 			job.status.kind === "failed" &&
-			permitMediaAccess({
-				actor: input.actor,
-				tenantId: input.tenantId,
-				permissionCode: "export",
-				operation: "view",
-				createdByTenantUserId: media.registeredByTenantUserId,
-				organizationIds: mediaOrganizationIds(organizations, media),
-			})
+			(await isExportJobVisible(deps, input, job, organizationIdsByMedia))
 		) {
 			dashboard.failedExportCount += 1;
 		}

@@ -7,6 +7,7 @@ import {
 	mediaFixture,
 	tenantId,
 } from "../../../../tests/support/clipTestDoubles";
+import { listExports } from "./exportClipFile";
 import { getClipDashboard } from "./getClipDashboard";
 
 const setup = () => {
@@ -133,5 +134,43 @@ describe("getClipDashboard", () => {
 				failedExportCount: 1,
 			},
 		});
+	});
+	it("does not count a failed export that holds a candidate from media the viewer may not view, as the export list does not", async () => {
+		const fakes = setup();
+		fakes.state.candidates.set("candidate-b", {
+			...candidateFixture({
+				id: "candidate-b",
+				sourceMediaId: "media-b",
+				status: "proposed",
+			}),
+			tenantId,
+		});
+		fakes.state.exportJobs.set("job-mixed", {
+			id: "job-mixed",
+			tenantId,
+			sourceMediaId: "media-a",
+			clipCandidateIds: ["candidate-a", "candidate-b"],
+			format: "csv",
+			status: { kind: "failed", reason: "stored failed" },
+			fileKey: null,
+		});
+		fakes.exportJobs.findCreatedAt = () =>
+			Promise.resolve("2026-01-01T00:00:00.000Z");
+		const actor = actorWith([
+			grantFor("media", ["view"], "own"),
+			grantFor("export", ["view"], "own"),
+		]);
+		const dashboard = await getClipDashboard(fakes, { actor, tenantId });
+		const list = await listExports(fakes, { actor, tenantId });
+		expect(dashboard).toEqual({
+			ok: true,
+			value: {
+				proposedClipCandidateCount: 1,
+				fixCheckCount: 1,
+				failedSourceMediaCount: 0,
+				failedExportCount: 1,
+			},
+		});
+		expect(list.ok && list.value.map((job) => job.id)).toEqual(["job-a"]);
 	});
 });
