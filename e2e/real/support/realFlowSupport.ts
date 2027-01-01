@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { copyFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 // Shared by the real-worker specs. Each spec file makes its own tenant, so the
@@ -18,38 +18,12 @@ const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR ?? "";
 export const uniqueSuffix = (): string =>
 	`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/** A short generated MP4 with an audio track; Chromium decodes VP9 and Opus in MP4. */
 export const makeVideo = (): string => {
 	const dir = mkdtempSync(join(tmpdir(), "stylecut-e2e-video-"));
 	const file = join(dir, "sample.mp4");
-	execFileSync(
-		"/usr/bin/ffmpeg",
-		[
-			"-hide_banner",
-			"-loglevel",
-			"error",
-			"-y",
-			"-f",
-			"lavfi",
-			"-i",
-			"testsrc=size=640x360:rate=25",
-			"-f",
-			"lavfi",
-			"-i",
-			"sine=frequency=440:sample_rate=48000",
-			"-t",
-			"20",
-			"-c:v",
-			"libvpx-vp9",
-			"-b:v",
-			"300k",
-			"-c:a",
-			"libopus",
-			"-f",
-			"mp4",
-			file,
-		],
-		{ stdio: "ignore" },
+	copyFileSync(
+		fileURLToPath(new URL("../fixtures/sample-20s.mp4", import.meta.url)),
+		file,
 	);
 	return file;
 };
