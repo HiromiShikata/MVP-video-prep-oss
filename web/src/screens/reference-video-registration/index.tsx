@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ApiError } from "../../api/apiClient";
+import { registrationFailureMessage } from "./domain/registrationFailureMessage";
 import { routePaths } from "../../routing/routes";
 import { navigateTo } from "../../routing/useLocation";
 import { canOperate, type SessionState } from "../../session/session";
@@ -27,13 +28,6 @@ export type ReferenceVideoRegistrationScreenProps = {
 	tenantId: string;
 	styleGuideId: string;
 	session: SessionState;
-};
-
-const registrationFailureMessage = (error: unknown): string => {
-	if (error instanceof ApiError && error.status === 0) {
-		return "通信できませんでした。時間をおいて再度お試しください。";
-	}
-	return "参考動画を登録できませんでした。ファイルと尺を確認して再度お試しください。";
 };
 
 const draftFailureMessage = (error: unknown): string => {

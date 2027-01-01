@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browserApiClient } from "../../../../api/browserApiClient";
+import { ApiError } from "../../../../api/apiClient";
+import { MEDIA_UPLOAD_MAX_TOTAL_BYTES } from "../../../../../../src/domain/entity/mediaUploadLimit";
 import { captureFirstFrame } from "./captureFirstFrame";
 import {
 	registerStyleGuideReferenceVideo,
@@ -63,6 +65,27 @@ describe("registerStyleGuideReferenceVideo", () => {
 		}
 		expect(frameCall.rawBody).toBeInstanceOf(Blob);
 		expect((frameCall.rawBody as Blob).type).toBe("image/png");
+	});
+});
+
+describe("registerStyleGuideReferenceVideo size limit", () => {
+	it("refuses a file over 5 GiB before it registers anything", async () => {
+		const large = new File(["video"], "large.mp4", { type: "video/mp4" });
+		Object.defineProperty(large, "size", {
+			value: MEDIA_UPLOAD_MAX_TOTAL_BYTES + 1,
+		});
+		const result = registerStyleGuideReferenceVideo(
+			"t1",
+			"g1",
+			{ file: large, durationSeconds: 60 },
+			new AbortController().signal,
+		);
+		await expect(result).rejects.toBeInstanceOf(ApiError);
+		await expect(result).rejects.toMatchObject({
+			status: 413,
+			code: "total_too_large",
+		});
+		expect(request).not.toHaveBeenCalled();
 	});
 });
 

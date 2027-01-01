@@ -2,6 +2,7 @@ import { browserApiClient } from "../../../../api/browserApiClient";
 import type { StyleGuideReferenceVideo } from "../../../../../../src/domain/entity/styleGuideReferenceVideo";
 import type { StyleGuideRule } from "../../../../../../src/domain/entity/styleGuideRule";
 import { planUploadParts } from "../../../source-media-registration/domain/uploadParts";
+import { exceedsSourceMediaLimit } from "../../../source-media-registration/domain/uploadLimits";
 import {
 	type AudioChunkPlan,
 	planAudioChunks,
@@ -9,7 +10,7 @@ import {
 import { extractAudioChunk } from "../../../source-media-registration/adapter/repository/extractAudio";
 import { acceptedVideoContentTypeOf } from "../../../../format/videoFile";
 import { captureFirstFrame } from "./captureFirstFrame";
-import type { ApiListResponse } from "../../../../api/apiClient";
+import { ApiError, type ApiListResponse } from "../../../../api/apiClient";
 
 /**
  * Registers a reference video of a style guide in the order the server
@@ -27,6 +28,10 @@ export const registerStyleGuideReferenceVideo = async (
 	const contentType = acceptedVideoContentTypeOf(input.file);
 	if (contentType === null) {
 		throw new Error("The reference video is not an MP4 or MOV file");
+	}
+	// Refused before any request, so that nothing is registered for a file the server would refuse.
+	if (exceedsSourceMediaLimit(input.file.size)) {
+		throw new ApiError(413, "total_too_large");
 	}
 	const base = `/api/tenants/${encodeURIComponent(tenantId)}/style-guides/${encodeURIComponent(styleGuideId)}/reference-videos`;
 	const created = await browserApiClient.request<StyleGuideReferenceVideo>({
