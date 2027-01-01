@@ -911,16 +911,18 @@ async function mainSet(browser: Browser) {
 	const keep = S.mediaA;
 	const target = up.id;
 	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${target}'`);
+	const expiryAfterUpdate = d1(`SELECT retention_expires_at AS v FROM source_media WHERE id = '${target}'`)[0]?.v;
+	S.expiryAfterUpdate = String(expiryAfterUpdate);
 	const before = r2Files();
 	await scene(11, "11a", "Expired media removed from D1 and R2 by the scheduled handler", "Scheduler", "row 0, R2 files fewer", async () => {
 		const code = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", `${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`], { encoding: "utf8" });
-		await sleep(3000);
+		await waitFor(async () => d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`)[0]?.n === 0, 30_000);
 		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`);
 		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${target}`);
 		const after = r2Files();
 		return {
 			ok: Number(rows[0]?.n) === 0 && get.status === 404 && after < before,
-			response: `scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}`,
+			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}`,
 		};
 	});
 	await scene(11, "11b", "Media still within retention is kept by the scheduled handler", "Scheduler", "row 1, 200", async () => {
