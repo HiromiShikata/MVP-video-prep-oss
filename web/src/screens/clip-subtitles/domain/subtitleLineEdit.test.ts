@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { toSingleLineText } from "./subtitleLineEdit";
 import {
 	type EditableSubtitleLine,
 	parseEditableSubtitleLines,
@@ -110,5 +111,27 @@ describe("line editing", () => {
 				text: "x",
 			},
 		]);
+	});
+});
+
+describe("toSingleLineText", () => {
+	it.each<{ name: string; typed: string; expected: string }>([
+		{
+			name: "keeps text as typed",
+			typed: "Example line",
+			expected: "Example line",
+		},
+		{
+			name: "drops a line feed from a paste",
+			typed: "one\ntwo",
+			expected: "onetwo",
+		},
+		{
+			name: "drops a CRLF from a paste",
+			typed: "one\r\ntwo",
+			expected: "onetwo",
+		},
+	])("$name", ({ typed, expected }) => {
+		expect(toSingleLineText(typed)).toBe(expected);
 	});
 });

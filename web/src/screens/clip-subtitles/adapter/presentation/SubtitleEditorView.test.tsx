@@ -132,7 +132,7 @@ describe("SubtitleEditorView", () => {
 		expect(withoutPermission).not.toContain("行を追加");
 	});
 
-	it("keeps each line's start, end, text and delete control in one row that wraps on a phone", () => {
+	it("puts start, end, text, play and delete in one row, the text in a field that grows", () => {
 		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
 		const row =
 			markup
@@ -142,17 +142,48 @@ describe("SubtitleEditorView", () => {
 		for (const label of [
 			'aria-label="1行目の開始"',
 			'aria-label="1行目の終了"',
-			'aria-label="1行目の文字"',
+			'aria-label="1行目を再生"',
 			'aria-label="1行目を削除"',
 		]) {
 			expect(row).toContain(label);
 		}
-		expect(row).toContain("flex-wrap");
+		const text =
+			row
+				.split("<textarea")
+				.find((segment) => segment.includes('aria-label="1行目の文字"')) ?? "";
+		expect(text).not.toBe("");
+		expect(text).toContain("field-sizing-content");
+		expect(row).not.toContain('<input aria-label="1行目の文字"');
 	});
 
-	it("keeps the video in a pane that stays fixed beside the list on a wide screen", () => {
+	it("draws each row without a frame and sizes the icon buttons to 36px", () => {
 		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
+		const row =
+			markup
+				.split("<li")
+				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
+		expect(row).not.toContain("rounded-lg");
+		expect(row).toContain("size-9");
+	});
+
+	it("gives the video a 340px column beside the list on a wide screen", () => {
+		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
+		expect(markup).toContain("md:grid-cols-[340px_");
 		expect(markup).toContain("md:sticky");
 		expect(markup).toContain('aria-label="字幕の元の動画"');
+	});
+
+	it("puts the text on its own second level on a phone", () => {
+		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
+		const row =
+			markup
+				.split("<li")
+				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
+		const textColumn =
+			row
+				.split('<div class="')
+				.find((segment) => segment.includes("basis-full")) ?? "";
+		expect(textColumn).toContain("basis-full");
+		expect(textColumn).toContain("field-sizing-content");
 	});
 });
