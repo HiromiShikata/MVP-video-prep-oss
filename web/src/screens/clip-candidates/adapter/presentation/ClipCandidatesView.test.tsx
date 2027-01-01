@@ -204,4 +204,8 @@ describe("ClipCandidatesView", () => {
 		expect(titleCell).toContain("Reason c1");
 		expect(markup).not.toContain(">状態<");
 	});
+	it("keeps the reason regular weight where the title is bold, on a phone too", () => {
+		const markup = renderToStaticMarkup(<ClipCandidatesView {...baseProps} />);
+		expect(markup).toMatch(/class="[^"]*font-normal[^"]*">Reason c1</);
+	});
 });

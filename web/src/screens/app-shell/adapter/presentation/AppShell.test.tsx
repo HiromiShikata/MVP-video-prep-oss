@@ -23,4 +23,9 @@ describe("AppShell", () => {
 		expect(markup).toContain("px-4");
 		expect(markup).not.toContain("p-6 pb-24");
 	});
+	it("reserves the height of the bottom bar, not a fixed guess", () => {
+		const markup = renderToStaticMarkup(<AppShell {...baseProps} />);
+		expect(markup).toContain("padding-bottom:24px");
+		expect(markup).not.toContain("pb-24");
+	});
 });
