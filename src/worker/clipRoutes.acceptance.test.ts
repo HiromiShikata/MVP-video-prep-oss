@@ -1274,3 +1274,54 @@ describe("criterion 14", () => {
 		expect(fakes.state.candidates.size).toBe(2);
 	});
 });
+
+describe("criterion 8 (API)", () => {
+	beforeAll(async () => {
+		await media(env.DB, {
+			id: "media-api-running",
+			tenantId: "tenant-a",
+			registeredBy: "tu-owner",
+			duration: 120,
+			state: '{"kind":"processing","stage":"candidates"}',
+		});
+		await media(env.DB, {
+			id: "media-api-existing",
+			tenantId: "tenant-a",
+			registeredBy: "tu-owner",
+			duration: 120,
+			state: '{"kind":"completed"}',
+		});
+		await candidate(env.DB, {
+			id: "cand-api-existing",
+			tenantId: "tenant-a",
+			mediaId: "media-api-existing",
+			start: 10,
+			end: 40,
+			title: "Existing",
+			reason: "Already proposed",
+			status: "proposed",
+		});
+	});
+
+	it("answers 409 when the candidate run of the media is in progress", async () => {
+		const cookie = await signIn("owner@a.example");
+		const response = await jsonRequest(
+			"/api/tenants/tenant-a/source-media/media-api-running/clip-candidates",
+			"POST",
+			{},
+			cookie,
+		);
+		expect(response.status).toBe(409);
+	});
+
+	it("answers 409 when candidates already exist for the media", async () => {
+		const cookie = await signIn("owner@a.example");
+		const response = await jsonRequest(
+			"/api/tenants/tenant-a/source-media/media-api-existing/clip-candidates",
+			"POST",
+			{},
+			cookie,
+		);
+		expect(response.status).toBe(409);
+	});
+});
