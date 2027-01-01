@@ -94,13 +94,15 @@ const d1 = (sql: string): any[] => {
 	return parsed[0]?.results ?? [];
 };
 
-const r2Files = (): number => {
-	const out = execFileSync(
-		"sh",
-		["-c", "find .wrangler/state -path '*r2*' -type f | wc -l"],
-		{ encoding: "utf8" },
-	);
-	return Number(out.trim());
+const r2List = (): string[] =>
+	execFileSync("sh", ["-c", "find .wrangler/state -path '*r2*' -type f | sort"], { encoding: "utf8" })
+		.split("\n")
+		.filter((x) => x.length > 0);
+const r2Files = (): number => r2List().length;
+// R2 files present before and missing after: the names show what the scheduled run removed.
+const r2Removed = (beforeList: string[], afterList: string[]): string[] => {
+	const after = new Set(afterList);
+	return beforeList.filter((f) => !after.has(f));
 };
 
 const waitFor = async (fn: () => Promise<boolean>, ms = 150_000) => {
@@ -913,20 +915,24 @@ async function mainSet(browser: Browser) {
 	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${target}'`);
 	const expiryAfterUpdate = d1(`SELECT retention_expires_at AS v FROM source_media WHERE id = '${target}'`)[0]?.v;
 	S.expiryAfterUpdate = String(expiryAfterUpdate);
-	const before = r2Files();
+	const beforeList = r2List();
+	const before = beforeList.length;
 	await scene(11, "11a", "Expired media removed from D1 and R2 by the scheduled handler", "Scheduler", "row 0, R2 files fewer", async () => {
 		const code = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", `${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`], { encoding: "utf8" });
 		await waitFor(async () => d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`)[0]?.n === 0, 30_000);
 		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`);
 		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${target}`);
-		const after = r2Files();
+		const afterList = r2List();
+		const after = afterList.length;
+		const removed = r2Removed(beforeList, afterList);
+		S.r2Removed = removed.map((f) => f.replace(/^.*\//, "")).join(", ");
 		const children = ["source_media_audio_chunks", "source_media_frames", "source_media_upload_sessions", "transcript_segments", "clip_generation_windows", "clip_candidates"]
 			.map((t) => `${t}=${d1(`SELECT COUNT(*) AS n FROM ${t} WHERE source_media_id = '${target}'`)[0]?.n}`).join(" ");
 		S.children = children;
 		return {
 			note: `child rows left: ${children}`,
 			ok: Number(rows[0]?.n) === 0 && get.status === 404 && after < before,
-			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; children ${S.children}`,
+			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; removed R2 files: ${S.r2Removed}; children ${S.children}`,
 		};
 	});
 	await scene(11, "11b", "Media still within retention is kept by the scheduled handler", "Scheduler", "row 1, 200", async () => {
@@ -962,6 +968,18 @@ async function limitSet(browser: Browser) {
 			return { ok: r.status === 202 && /"(complete|completed|failed)"/.test(st.text), response: `POST transcript ${r.status}; state ${st.text.match(/"(complete|completed|failed)"/)?.[0] ?? "?"}`, note: st.text.slice(0, 400) };
 		});
 	}
+	// Without RETENTION_DELETION_ENABLED=true the scheduled run must delete nothing.
+	const flagOff = await uploadMedia(ownerA, A, "Retention with flag off", 20, true);
+	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${flagOff.id}'`);
+	const offBefore = r2List();
+	await scene(11, "11-flag-off", "Without RETENTION_DELETION_ENABLED=true, expired media is kept by the scheduled run", "Scheduler", "row 1, GET 200, no R2 file removed", async () => {
+		const code = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", `${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`], { encoding: "utf8" });
+		await sleep(5000);
+		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${flagOff.id}'`);
+		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${flagOff.id}`);
+		const removed = r2Removed(offBefore, r2List());
+		return { ok: Number(rows[0]?.n) === 1 && get.status === 200 && removed.length === 0, response: `scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files removed ${removed.length}` };
+	});
 	await scene(14, "14-limit-reason", "Media over the daily limit shows failed with a reason (usage_limit)", "Owner A", "failed + usage_limit", async () => {
 		const blocked = states.findIndex((s) => /"failed"/.test(s));
 		return { ok: blocked >= 0 && /limit/i.test(states[blocked] ?? ""), response: `first failed transcript index ${blocked + 1}; reason mentions limit ${/limit/i.test(states[blocked] ?? "")}`, note: states[blocked]?.slice(0, 400) };

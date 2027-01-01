@@ -41,6 +41,8 @@ jobs:
       - name: Build the web app
         run: pnpm build:web
       - name: Start the worker with fixed AI answers
+        env:
+          RETENTION_FLAG: "true"
         run: acceptance/start-server.sh acceptance/answers/main.json 8787 "" "$RUNNER_TEMP/server.log"
       - name: Run the main scene set
         run: |

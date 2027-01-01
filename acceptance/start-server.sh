@@ -13,6 +13,8 @@ STYLECUT_SUPER_ADMIN_PASSWORD="acceptance-only-super-admin-password" \
 pnpm exec tsx scripts/createFirstSuperAdmin.ts
 VARS=(--var "STYLECUT_FAKE_AI_ANSWERS:$(jq -c . "$ANSWERS_FILE")")
 if [ -n "$LIMIT" ]; then VARS+=(--var "TRANSCRIPTION_DAILY_LIMIT_MINUTES:$LIMIT"); fi
+# Retention deletion runs only when the server is started with this flag (test-only value).
+if [ "${RETENTION_FLAG:-}" = "true" ]; then VARS+=(--var "RETENTION_DELETION_ENABLED:true"); fi
 nohup pnpm exec wrangler dev --config wrangler.e2e.toml --local --ip 127.0.0.1 --port "$PORT" "${VARS[@]}" > "$LOG" 2>&1 &
 echo "server pid $!"
 for i in $(seq 1 60); do
