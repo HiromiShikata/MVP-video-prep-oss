@@ -5,6 +5,7 @@ import { getClipCandidate, updateClipCandidate } from "./clipCandidates";
 import { getClipSubtitles, replaceClipSubtitles } from "./clipSubtitles";
 import { runClipChecks } from "./clipChecks";
 import { neutralizeSpreadsheetFormula } from "../../entity/clipExportJob";
+import type { StyleGuideRule } from "../../entity/styleGuideRule";
 import {
 	actorWith,
 	candidateFixture,
@@ -270,7 +271,79 @@ describe("checks against the confirmed style guide rules", () => {
 		);
 		expect(
 			result.ok && result.value.items.map((item) => item.check.verdict),
-		).toEqual(["undecided"]);
+		).toEqual(["undecided", "undecided", "undecided"]);
+	});
+
+	it("lists all three items, with undecided for each item the guide does not register", async () => {
+		const cases: readonly {
+			name: string;
+			rules: readonly StyleGuideRule[];
+			expected: readonly (readonly [string, string])[];
+		}[] = [
+			{
+				name: "no rules",
+				rules: [],
+				expected: [
+					["duration", "undecided"],
+					["subtitle_position", "undecided"],
+					["subtitle_chars_per_line", "undecided"],
+				],
+			},
+			{
+				name: "one rule",
+				rules: [
+					{
+						id: "rule-duration",
+						styleGuideId: "guide-a",
+						status: "confirmed",
+						value: { itemCode: "duration", targetSeconds: 30 },
+					},
+				],
+				expected: [
+					["duration", "match"],
+					["subtitle_position", "undecided"],
+					["subtitle_chars_per_line", "undecided"],
+				],
+			},
+		];
+		for (const testCase of cases) {
+			const fakes = setup();
+			fakes.state.styleGuides.set("guide-a", {
+				id: "guide-a",
+				tenantId,
+				name: "Guide",
+				updatedAt: "2026-01-01T00:00:00.000Z",
+			});
+			fakes.state.rules.set("guide-a", [...testCase.rules]);
+			const result = await runClipChecks(
+				{
+					sourceMedia: fakes.sourceMedia,
+					tenantUserOrganizations: fakes.tenantUserOrganizations,
+					clipCandidates: fakes.clipCandidates,
+					subtitleDrafts: fakes.subtitleDrafts,
+					styleGuides: fakes.styleGuides,
+					frames: fakes.frames,
+					checks: fakes.checks,
+					imageReader: new FakeImageReader("bottom"),
+				},
+				{
+					actor: fullClipActor(),
+					tenantId,
+					clipCandidateId: "candidate-a",
+					styleGuideId: "guide-a",
+					visibleStyleGuides: [...fakes.state.styleGuides.values()],
+				},
+			);
+			expect({
+				name: testCase.name,
+				rows:
+					result.ok &&
+					result.value.items.map((item) => [
+						item.check.itemCode,
+						item.check.verdict,
+					]),
+			}).toEqual({ name: testCase.name, rows: testCase.expected });
+		}
 	});
 });
 
