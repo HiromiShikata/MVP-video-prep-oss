@@ -32,31 +32,14 @@ export type ClipTableRow = {
 const pad = (value: number, width: number): string =>
 	String(value).padStart(width, "0");
 
-const reservedFileNamePattern = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
-
 export const buildExportFileName = (input: {
 	firstTitle: string;
 	additionalCount: number;
 	format: ClipExportFormat;
 }): string => {
-	const trimmedTitle = input.firstTitle.trim();
-	const safeTitle = Array.from(trimmedTitle === "" ? "untitled" : trimmedTitle)
-		.map((character) => {
-			const codePoint = character.charCodeAt(0);
-			return codePoint <= 0x1f ||
-				codePoint === 0x7f ||
-				/[\\/:*?"<>|]/.test(character)
-				? "_"
-				: character;
-		})
-		.join("");
-	const truncatedTitle = Array.from(safeTitle).slice(0, 60).join("");
-	const reservedSafeTitle = reservedFileNamePattern.test(truncatedTitle)
-		? `_${truncatedTitle}`
-		: truncatedTitle;
 	const suffix =
 		input.additionalCount > 0 ? ` ほか ${input.additionalCount} 件` : "";
-	return `${reservedSafeTitle}${suffix}.${input.format}`;
+	return `${input.firstTitle}${suffix}.${input.format}`;
 };
 
 export const formatClockTimestamp = (seconds: number): string => {
