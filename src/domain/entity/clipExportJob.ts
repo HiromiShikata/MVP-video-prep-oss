@@ -13,8 +13,7 @@ export type ClipExportJob = {
 	id: string;
 	tenantId: string;
 	sourceMediaId: string;
-	clipCandidateId: string | null;
-	clipCandidateIds?: readonly string[];
+	clipCandidateIds: readonly string[];
 	format: ClipExportFormat;
 	status: ProcessingState;
 	fileKey: string | null;

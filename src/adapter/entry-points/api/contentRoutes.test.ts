@@ -69,6 +69,9 @@ const createSchema = async (db: D1Database) => {
 		"0003_style_guides_and_source_media.sql",
 		"0004_clips_transcripts_exports.sql",
 		"0005_clip_check_runs.sql",
+		"0006_clip_export_candidate_ids.sql",
+		"0007_clip_export_creations.sql",
+		"0008_clip_export_file_name.sql",
 	]);
 	await db.batch([
 		db.prepare(

@@ -323,6 +323,51 @@ describe("exports", () => {
 		);
 	});
 
+	it("exports SRT for several adopted candidates as one file, shifting each later candidate by the length of the clips before it", async () => {
+		const fakes = setup();
+		fakes.state.candidates.set("candidate-a", {
+			...candidateFixture({ status: "adopted" }),
+			tenantId,
+		});
+		fakes.state.drafts.set("candidate-a", {
+			tenantId,
+			draft: { id: "draft-a", clipCandidateId: "candidate-a", status: "draft" },
+			lines: subtitleLines([0, 1500, "First line"]),
+		});
+		fakes.state.candidates.set("candidate-b", {
+			...candidateFixture({
+				id: "candidate-b",
+				startSeconds: 100,
+				endSeconds: 105,
+				status: "adopted",
+			}),
+			tenantId,
+		});
+		fakes.state.drafts.set("candidate-b", {
+			tenantId,
+			draft: { id: "draft-b", clipCandidateId: "candidate-b", status: "draft" },
+			lines: subtitleLines([0, 2000, "Second"]),
+		});
+		const result = await requestExport(exportDeps(fakes), {
+			actor: fullClipActor(),
+			tenantId,
+			exportJobId: "job-5",
+			request: {
+				format: "srt",
+				clipCandidateIds: ["candidate-a", "candidate-b"],
+			},
+		});
+		expect(result.ok && result.value.status).toEqual({ kind: "completed" });
+		const file = await downloadExport(exportDeps(fakes), {
+			actor: fullClipActor(),
+			tenantId,
+			exportJobId: "job-5",
+		});
+		expect(file.ok && new TextDecoder().decode(file.value.body)).toBe(
+			"1\n00:00:00,000 --> 00:00:01,500\nFirst line\n\n2\n00:00:30,000 --> 00:00:32,000\nSecond\n",
+		);
+	});
+
 	it("refuses an SRT export of an adopted candidate that has no subtitle lines", async () => {
 		const fakes = setup();
 		fakes.state.candidates.set("candidate-a", {

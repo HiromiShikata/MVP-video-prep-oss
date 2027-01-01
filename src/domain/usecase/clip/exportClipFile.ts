@@ -215,12 +215,7 @@ const jobCandidates = async (
 	deps: ExportClipFileDependencies,
 	job: ClipExportJob,
 ): Promise<ClipCandidate[]> => {
-	const ids =
-		job.clipCandidateIds && job.clipCandidateIds.length > 0
-			? job.clipCandidateIds
-			: job.clipCandidateId
-				? [job.clipCandidateId]
-				: [];
+	const ids = job.clipCandidateIds;
 	const result: ClipCandidate[] = [];
 	for (const id of ids) {
 		const candidate = await deps.clipCandidates.findById(job.tenantId, id);
@@ -289,7 +284,6 @@ export const requestExport = async (
 		id: input.exportJobId,
 		tenantId: input.tenantId,
 		sourceMediaId: firstMedia.id,
-		clipCandidateId: ids.length === 1 ? (ids[0] ?? null) : null,
 		clipCandidateIds: ids,
 		format: input.request.format,
 		status: { kind: "processing" },

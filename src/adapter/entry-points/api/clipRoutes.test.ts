@@ -278,16 +278,11 @@ describe("clip API routes", () => {
 				"job-hidden-media",
 				"tenant-a",
 				"media-a",
-				null,
+				JSON.stringify(["cand-hidden-media"]),
 				"srt",
 				JSON.stringify({ kind: "completed" }),
 				null,
 			)
-			.run();
-		await local.env.DB.prepare(
-			"INSERT INTO clip_export_job_candidates (tenant_id, export_job_id, clip_candidate_id) VALUES (?,?,?)",
-		)
-			.bind("tenant-a", "job-hidden-media", "cand-hidden-media")
 			.run();
 		await local.env.DB.prepare(
 			"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?,?,?)",
@@ -674,7 +669,7 @@ describe("clip API routes", () => {
 				"job-a",
 				"tenant-a",
 				"media-a",
-				null,
+				"[]",
 				"csv",
 				JSON.stringify({ kind: "completed" }),
 				null,
@@ -807,7 +802,7 @@ describe("clip API routes", () => {
 				"job-f",
 				"tenant-a",
 				"media-a",
-				null,
+				"[]",
 				"csv",
 				JSON.stringify({ kind: "failed", reason: "stored failed" }),
 				null,
@@ -1097,13 +1092,13 @@ describe("Part A item 2: organization scope", () => {
 				"INSERT INTO clip_candidates VALUES ('cand-out','tenant-a','media-out',1,9,'Closing','R','adopted')",
 			),
 			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES ('job-in','tenant-a','media-in',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
+				"INSERT INTO clip_export_jobs VALUES ('job-in','tenant-a','media-in','[\"cand-in\"]','csv','{\"kind\":\"completed\"}',NULL)",
 			),
 			local.env.DB.prepare(
 				"INSERT OR REPLACE INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES ('tenant-a','job-in','2026-01-01T00:00:00.000Z')",
 			),
 			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES ('job-out','tenant-a','media-out',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
+				"INSERT INTO clip_export_jobs VALUES ('job-out','tenant-a','media-out','[\"cand-out\"]','csv','{\"kind\":\"completed\"}',NULL)",
 			),
 		]);
 	});

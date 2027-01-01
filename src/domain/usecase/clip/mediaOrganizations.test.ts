@@ -25,7 +25,7 @@ const exportJob = (id: string, sourceMediaId: string): ClipExportJob => ({
 	id,
 	tenantId,
 	sourceMediaId,
-	clipCandidateId: null,
+	clipCandidateIds: [],
 	format: "csv",
 	status: { kind: "completed" },
 	fileKey: `exports/${id}`,
