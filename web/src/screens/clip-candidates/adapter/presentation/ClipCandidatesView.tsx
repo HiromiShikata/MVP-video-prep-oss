@@ -142,7 +142,7 @@ function ClipCandidatesTable({
 			render: (candidate) => (
 				<div className="flex min-w-[12rem] flex-col gap-1">
 					<span className="font-bold">{candidate.title}</span>
-					<span className="text-sm text-muted-foreground">
+					<span className="text-sm font-normal text-muted-foreground">
 						{candidate.reason}
 					</span>
 				</div>
