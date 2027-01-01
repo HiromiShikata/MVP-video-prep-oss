@@ -124,7 +124,7 @@ export function TenantCreateView(props: TenantCreateViewProps) {
 						/>
 						<TextField
 							id="tenant-retention-days"
-							label="素材の保持日数"
+							label="素材の保存期間（日）"
 							value={input.sourceMediaRetentionDays}
 							onChange={props.onChangeSourceMediaRetentionDays}
 							required
@@ -145,7 +145,7 @@ export function TenantCreateView(props: TenantCreateViewProps) {
 						{detailRow("名前", input.name)}
 						{detailRow("Owner のメールアドレス", input.ownerEmail)}
 						{detailRow(
-							"素材の保持日数",
+							"素材の保存期間（日）",
 							`${input.sourceMediaRetentionDays} 日`,
 						)}
 					</dl>

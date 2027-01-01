@@ -517,7 +517,7 @@ export const seedEmptyTenant = async (
 	}>(
 		await superAdminContext.post("/api/tenants", {
 			data: {
-				name: "Blank Tenant",
+				name: "空のテナント",
 				sourceMediaRetentionDays: 30,
 				ownerEmail: "blank.owner@tenant.test",
 			},

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	formatInvitationExpiry,
 	hasTenantCreateErrors,
 	OWNER_EMAIL_INVALID_MESSAGE,
 	TENANT_NAME_REQUIRED_MESSAGE,
@@ -121,22 +120,5 @@ describe("validateTenantCreateInput", () => {
 				expected.ownerEmail !== null ||
 				expected.sourceMediaRetentionDays !== null,
 		);
-	});
-});
-
-describe("formatInvitationExpiry", () => {
-	it.each<{ name: string; utc: string; expected: string }>([
-		{
-			name: "UTC midnight is 09:00 in Japan",
-			utc: "2027-01-10T00:00:00Z",
-			expected: "2027-01-10 09:00",
-		},
-		{
-			name: "late UTC rolls over to the next Japan day",
-			utc: "2027-01-10T16:30:00Z",
-			expected: "2027-01-11 01:30",
-		},
-	])("$name", ({ utc, expected }) => {
-		expect(formatInvitationExpiry(utc)).toBe(expected);
 	});
 });

@@ -75,7 +75,7 @@ export function SourceMediaRegistrationView({
 			? 0
 			: uploadProgressPercent(progress.completedParts, progress.totalParts);
 	return (
-		<div className="flex flex-col gap-6 p-6">
+		<div className="flex flex-col gap-6">
 			<PageHeader
 				breadcrumbs={breadcrumbs}
 				title="素材の登録"

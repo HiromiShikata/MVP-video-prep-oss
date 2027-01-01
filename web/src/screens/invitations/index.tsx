@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { ApiError } from "../../api/apiClient";
 import { ForbiddenState } from "../../components/ui/ForbiddenState";
+import { formatLocalDateTime } from "../../format/date";
 import { EMPTY_CELL_LABEL, listCellText } from "../../format/listCell";
 import { routePaths } from "../../routing/routes";
 import { canOperate, type SessionState } from "../../session/session";
-import { formatInvitationExpiry } from "../tenant-create/domain/tenantCreateInput";
 import {
 	canCancelInvitation,
 	hasInvitationDraftErrors,
@@ -61,7 +61,7 @@ const rowsOf = (
 			roleName: nameOf(roles, item.roleId),
 			badgeTone: badge.tone,
 			badgeLabel: badge.label,
-			expiresLabel: formatInvitationExpiry(item.expiresAt),
+			expiresLabel: formatLocalDateTime(item.expiresAt),
 			canCancel: canCancelInvitation(item),
 		};
 	});
@@ -120,7 +120,7 @@ function InvitationsLoaded({ tenantId, session }: InvitationsScreenProps) {
 				setDraftErrors(NO_INVITATION_DRAFT_ERRORS);
 				setLink({
 					url: response.invitation.acceptUrl,
-					expiresLabel: formatInvitationExpiry(response.invitation.expiresAt),
+					expiresLabel: formatLocalDateTime(response.invitation.expiresAt),
 				});
 				reload();
 			},

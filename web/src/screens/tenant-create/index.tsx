@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { ApiError } from "../../api/apiClient";
+import { formatLocalDateTime } from "../../format/date";
 import { navigateTo } from "../../routing/useLocation";
 import { routePaths } from "../../routing/routes";
 import {
 	DEFAULT_SOURCE_MEDIA_RETENTION_DAYS,
 	hasTenantCreateErrors,
-	formatInvitationExpiry,
 	validateTenantCreateInput,
 	type TenantCreateErrors,
 	type TenantCreateInput,
@@ -62,9 +62,7 @@ export function TenantCreateScreen() {
 					tenantName: result.tenant.name,
 					ownerEmail: result.ownerInvitation.email,
 					inviteUrl: result.ownerInvitation.acceptUrl,
-					expiresLabel: formatInvitationExpiry(
-						result.ownerInvitation.expiresAt,
-					),
+					expiresLabel: formatLocalDateTime(result.ownerInvitation.expiresAt),
 				});
 				setStage("created");
 			},

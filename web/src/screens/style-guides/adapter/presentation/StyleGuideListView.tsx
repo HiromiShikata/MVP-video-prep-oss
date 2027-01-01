@@ -75,7 +75,7 @@ export function StyleGuideListView({
 		</Button>
 	);
 	return (
-		<div className="flex flex-col gap-6 p-6">
+		<div className="flex flex-col gap-6">
 			<PageHeader
 				breadcrumbs={[]}
 				title="制作基準"

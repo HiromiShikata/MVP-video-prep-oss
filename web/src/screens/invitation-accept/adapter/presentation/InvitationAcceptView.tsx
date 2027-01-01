@@ -48,6 +48,7 @@ export function InvitationAcceptView(props: InvitationAcceptViewProps) {
 				<Button
 					type="submit"
 					form="invitation-accept-form"
+					className="w-full"
 					disabled={props.isSubmitting}
 				>
 					{props.isSubmitting ? "登録中" : "登録"}
