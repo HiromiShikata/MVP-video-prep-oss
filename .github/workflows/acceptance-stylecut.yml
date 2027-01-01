@@ -1,0 +1,154 @@
+name: acceptance-stylecut
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-stylecut-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scenes-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Check out the pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: timeout 240 pnpm exec playwright install --with-deps chromium
+      - name: Build the web app
+        run: pnpm build:web
+      - name: Start the worker with fixed AI answers
+        run: acceptance/start-server.sh acceptance/answers/main.json 8787 "" "$RUNNER_TEMP/server.log"
+      - name: Run the main scene set
+        run: |
+          OUT_DIR="$RUNNER_TEMP/acceptance-out" BASE_URL=http://127.0.0.1:8787 SCENE_SET=main \
+            timeout 230 pnpm exec tsx acceptance/verify-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
+          cat "$RUNNER_TEMP/scenes.log"
+          exit $status
+      - name: Upload the results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-stylecut-main
+          path: |
+            ${{ runner.temp }}/acceptance-out
+            ${{ runner.temp }}/scenes.log
+            ${{ runner.temp }}/server.log
+          retention-days: 7
+
+  scenes-limit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Check out the pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: timeout 240 pnpm exec playwright install --with-deps chromium
+      - name: Build the web app
+        run: pnpm build:web
+      - name: Start the worker with fixed AI answers
+        run: acceptance/start-server.sh acceptance/answers/main.json 8787 "1" "$RUNNER_TEMP/server.log"
+      - name: Run the limit scene set
+        run: |
+          OUT_DIR="$RUNNER_TEMP/acceptance-out" BASE_URL=http://127.0.0.1:8787 SCENE_SET=limit \
+            timeout 230 pnpm exec tsx acceptance/verify-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
+          cat "$RUNNER_TEMP/scenes.log"
+          exit $status
+      - name: Upload the results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-stylecut-limit
+          path: |
+            ${{ runner.temp }}/acceptance-out
+            ${{ runner.temp }}/scenes.log
+            ${{ runner.temp }}/server.log
+          retention-days: 7
+
+  scenes-ai-failure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Check out the pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: timeout 240 pnpm exec playwright install --with-deps chromium
+      - name: Build the web app
+        run: pnpm build:web
+      - name: Start the worker with fixed AI answers
+        run: acceptance/start-server.sh acceptance/answers/ai-invalid.json 8787 "" "$RUNNER_TEMP/server.log"
+      - name: Run the ai scene set
+        run: |
+          OUT_DIR="$RUNNER_TEMP/acceptance-out" BASE_URL=http://127.0.0.1:8787 SCENE_SET=ai \
+            timeout 230 pnpm exec tsx acceptance/verify-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
+          cat "$RUNNER_TEMP/scenes.log"
+          exit $status
+      - name: Upload the results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-stylecut-ai-failure
+          path: |
+            ${{ runner.temp }}/acceptance-out
+            ${{ runner.temp }}/scenes.log
+            ${{ runner.temp }}/server.log
+          retention-days: 7
