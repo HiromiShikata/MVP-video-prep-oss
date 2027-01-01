@@ -7,6 +7,7 @@ import { WebCryptoPasswordHasher } from "../adapter/external/WebCryptoPasswordHa
 import { fail, succeed } from "../domain/result";
 import { updateClipCandidate } from "../domain/usecase/clip/clipCandidates";
 import { continueTranscription } from "../domain/usecase/clip/continueTranscription";
+import { startClipCandidateGeneration } from "../domain/usecase/clip/startClipCandidateGeneration";
 import { startTranscription } from "../domain/usecase/clip/startTranscription";
 import {
 	completeChunks,
@@ -1235,6 +1236,9 @@ describe("criterion 14", () => {
 		},
 	);
 
+	// Spec comment 8247335995: `POST source-media/{id}/clip-candidates` creates the
+	// candidates of a media whose transcription has finished; candidates are a
+	// separate step after the transcription rerun reaches completed.
 	it("runs a failed media again and produces candidates after the AI recovers", async () => {
 		const fakes = createClipFakes();
 		processingMedia(fakes);
@@ -1271,6 +1275,22 @@ describe("criterion 14", () => {
 		expect(fakes.state.media.get(fakeMediaId)?.processingState.kind).not.toBe(
 			"failed",
 		);
+
+		const candidateRun = await startClipCandidateGeneration(
+			{
+				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
+				clipCandidates: fakes.clipCandidates,
+				queue: fakes.queue,
+			},
+			{
+				actor: fullClipActor(),
+				tenantId: fixtureTenantId,
+				sourceMediaId: fakeMediaId,
+			},
+		);
+		expect(candidateRun.ok).toBe(true);
+		await runProcessingToEnd(fakes, transcription, generator);
 		expect(fakes.state.candidates.size).toBe(2);
 	});
 });
