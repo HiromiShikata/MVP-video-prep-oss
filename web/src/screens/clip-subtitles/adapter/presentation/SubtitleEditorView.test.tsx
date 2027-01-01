@@ -66,7 +66,7 @@ describe("SubtitleEditorView", () => {
 				'aria-label="1行目の開始"',
 				'value="00:00:01,500"',
 				'value="00:00:02,500"',
-				'value="Example line"',
+				"Example line",
 				">保存<",
 				"行を追加",
 				'aria-label="字幕の元の動画"',
@@ -136,7 +136,7 @@ describe("SubtitleEditorView", () => {
 		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
 		const row =
 			markup
-				.split("<li")
+				.split("<li ")
 				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
 		expect(row).not.toBe("");
 		for (const label of [
@@ -160,7 +160,7 @@ describe("SubtitleEditorView", () => {
 		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
 		const row =
 			markup
-				.split("<li")
+				.split("<li ")
 				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
 		expect(row).not.toContain("rounded-lg");
 		expect(row).toContain("size-9");
@@ -177,7 +177,7 @@ describe("SubtitleEditorView", () => {
 		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
 		const row =
 			markup
-				.split("<li")
+				.split("<li ")
 				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
 		const textColumn =
 			row

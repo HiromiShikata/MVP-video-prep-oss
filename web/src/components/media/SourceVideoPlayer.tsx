@@ -66,7 +66,7 @@ export function SourceVideoPlayer({
 						controls
 						preload="metadata"
 						playsInline
-						className="size-full object-contain"
+						className="size-full object-contain [&::cue]:invisible"
 						onError={() => setIsUnplayable(true)}
 						onLoadedMetadata={(event) =>
 							setDurationSeconds(event.currentTarget.duration)

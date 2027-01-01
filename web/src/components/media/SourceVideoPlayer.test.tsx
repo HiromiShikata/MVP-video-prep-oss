@@ -26,7 +26,7 @@ describe("SourceVideoPlayer markup", () => {
 			absent: ['role="alert"', "drop-shadow"],
 		},
 		{
-			name: "draws the subtitle once, as the overlay, with no browser captions track",
+			name: "draws the subtitle once: the overlay shows it and the browser captions stay hidden",
 			props: {
 				src: "/video",
 				label: "動画",
@@ -34,8 +34,13 @@ describe("SourceVideoPlayer markup", () => {
 				cues: [{ startSeconds: 0, endSeconds: 2, text: "Line" }],
 				subtitlePosition: "top",
 			},
-			contains: ["drop-shadow", ">Line<"],
-			absent: ['role="alert"', 'kind="captions"', "data:text/vtt", "<track"],
+			contains: [
+				"drop-shadow",
+				">Line<",
+				'kind="captions"',
+				"::cue]:invisible",
+			],
+			absent: ['role="alert"'],
 		},
 		{
 			name: "a bottom subtitle sits above the player's control bar",

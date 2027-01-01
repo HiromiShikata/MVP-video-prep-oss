@@ -45,6 +45,10 @@ export const addSubtitleLine = (
 	];
 };
 
+/** A subtitle keeps one line of text: a line break from typing or pasting is removed. */
+export const toSingleLineText = (typed: string): string =>
+	typed.replace(/\r?\n/g, "");
+
 export const removeSubtitleLine = (
 	lines: ReadonlyArray<EditableSubtitleLine>,
 	index: number,

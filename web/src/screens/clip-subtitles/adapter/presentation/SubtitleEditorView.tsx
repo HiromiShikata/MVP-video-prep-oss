@@ -17,9 +17,10 @@ import type {
 import { SourceVideoPlayer } from "../../../../components/media/SourceVideoPlayer";
 import type { SubtitlePosition } from "../../../../../../src/domain/entity/styleGuideRule";
 import type { ClipSubtitlesResponse } from "../../domain/api";
-import type {
-	EditableSubtitleLine,
-	SubtitleLineField,
+import {
+	type EditableSubtitleLine,
+	type SubtitleLineField,
+	toSingleLineText,
 } from "../../domain/subtitleLineEdit";
 
 export type SubtitleEditorViewProps = {
@@ -115,7 +116,7 @@ export function SubtitleEditorView({
 					{notice}
 				</p>
 			)}
-			<div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+			<div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[340px_minmax(0,1fr)]">
 				<div className="sticky top-0 z-10 flex flex-col gap-3 bg-background md:sticky md:top-6">
 					<SourceVideoPlayer
 						src={sourceMediaUrl}
@@ -126,18 +127,18 @@ export function SubtitleEditorView({
 					/>
 				</div>
 				{hasDraft ? (
-					<ol className="flex min-w-0 flex-col gap-2">
+					<ol className="flex min-w-0 flex-col">
 						{lines.map((line, index) => (
 							<li
 								key={line.key}
-								className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-background p-2"
+								className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border py-2"
 							>
-								<span className="w-8 shrink-0 tabular-nums text-muted-foreground">
+								<span className="w-6 shrink-0 tabular-nums text-muted-foreground md:w-8">
 									{index + 1}
 								</span>
 								<input
 									aria-label={`${index + 1}行目の開始`}
-									className={`${inputClassName} w-32 min-w-0 shrink-0 px-2`}
+									className={`${inputClassName} w-[7.5rem] min-w-0 shrink px-2`}
 									value={line.startText}
 									disabled={isBusy}
 									onChange={(event) =>
@@ -152,24 +153,16 @@ export function SubtitleEditorView({
 								</span>
 								<input
 									aria-label={`${index + 1}行目の終了`}
-									className={`${inputClassName} w-32 min-w-0 shrink-0 px-2`}
+									className={`${inputClassName} w-[7.5rem] min-w-0 shrink px-2`}
 									value={line.endText}
 									disabled={isBusy}
 									onChange={(event) =>
 										onLineChange(index, "endText", event.target.value)
 									}
 								/>
-								<input
-									aria-label={`${index + 1}行目の文字`}
-									className={`${inputClassName} min-w-0 basis-full md:basis-0 md:flex-1`}
-									value={line.text}
-									disabled={isBusy}
-									onChange={(event) =>
-										onLineChange(index, "text", event.target.value)
-									}
-								/>
 								<Button
 									variant="secondary"
+									size="icon"
 									aria-label={`${index + 1}行目を再生`}
 									disabled={isBusy}
 									onClick={() => onPlayLine(index)}
@@ -178,17 +171,37 @@ export function SubtitleEditorView({
 								</Button>
 								<Button
 									variant="secondary"
+									size="icon"
 									aria-label={`${index + 1}行目を削除`}
 									disabled={isBusy}
 									onClick={() => onRemoveLine(index)}
 								>
 									<Trash2 aria-hidden="true" size={16} />
 								</Button>
-								{lineErrors[index] === undefined ? null : (
-									<p className="basis-full text-sm text-danger">
-										{lineErrors[index]}
-									</p>
-								)}
+								<div className="flex min-w-0 basis-full flex-col gap-1 md:basis-0 md:flex-1 order-last md:order-none">
+									<textarea
+										aria-label={`${index + 1}行目の文字`}
+										rows={1}
+										className="field-sizing-content min-h-10 w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-base text-foreground disabled:bg-muted"
+										value={line.text}
+										disabled={isBusy}
+										onKeyDown={(event) => {
+											if (event.key === "Enter") {
+												event.preventDefault();
+											}
+										}}
+										onChange={(event) =>
+											onLineChange(
+												index,
+												"text",
+												toSingleLineText(event.target.value),
+											)
+										}
+									/>
+									{lineErrors[index] === undefined ? null : (
+										<p className="text-sm text-danger">{lineErrors[index]}</p>
+									)}
+								</div>
 							</li>
 						))}
 					</ol>
