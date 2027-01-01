@@ -935,6 +935,26 @@ async function mainSet(browser: Browser) {
 			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; removed R2 files: ${S.r2Removed}; children ${S.children}`,
 		};
 	});
+	// Media whose retention has passed but whose processing never started: the scheduled run deletes it too.
+	const neverCreated = await api(ownerA, "POST", `/api/tenants/${A}/source-media`, {
+		name: "Retention never processed",
+		durationSeconds: 20,
+		contentType: "video/mp4",
+		rightsConfirmed: true,
+	});
+	const neverId = idOf(neverCreated.body?.sourceMedia) ?? idOf(neverCreated.body) ?? "";
+	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${neverId}'`);
+	await scene(11, "11c", "Expired media whose processing never started is deleted by the scheduled run", "Scheduler", "create 201, row 0, GET 404", async () => {
+		const code = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", `${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`], { encoding: "utf8" });
+		await waitFor(async () => d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${neverId}'`)[0]?.n === 0, 30_000);
+		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${neverId}'`);
+		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${neverId}`);
+		return {
+			note: `created ${neverCreated.status}`,
+			ok: neverCreated.status === 201 && neverId !== "" && Number(rows[0]?.n) === 0 && get.status === 404,
+			response: `create ${neverCreated.status}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}`,
+		};
+	});
 	await scene(11, "11b", "Media still within retention is kept by the scheduled handler", "Scheduler", "row 1, 200", async () => {
 		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${keep}'`);
 		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${keep}`);
