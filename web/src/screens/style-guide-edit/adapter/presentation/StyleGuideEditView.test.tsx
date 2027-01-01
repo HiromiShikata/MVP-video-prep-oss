@@ -68,4 +68,9 @@ describe("StyleGuideEditView", () => {
 		expect(markup).toContain('role="alert"');
 		expect(markup).toContain("保存できませんでした。");
 	});
+
+	it("starts the content at the layout's own padding, with no second padding", () => {
+		const markup = renderToStaticMarkup(<StyleGuideEditView {...baseProps} />);
+		expect(markup.startsWith('<div class="flex flex-col gap-6">')).toBe(true);
+	});
 });

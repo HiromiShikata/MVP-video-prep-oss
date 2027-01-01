@@ -119,4 +119,10 @@ describe("TenantCreateView", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("names the retention period 素材の保存期間（日）, as the settings screen does", () => {
+		const markup = renderToStaticMarkup(<TenantCreateView {...baseProps} />);
+		expect(markup).toContain("素材の保存期間（日）");
+		expect(markup).not.toContain("素材の保持日数");
+	});
 });

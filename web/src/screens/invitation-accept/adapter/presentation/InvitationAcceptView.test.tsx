@@ -94,4 +94,11 @@ describe("InvitationAcceptView", () => {
 			markup.indexOf('for="invitation-password-confirmation"'),
 		).toBeLessThan(markup.indexOf(">登録<"));
 	});
+
+	it("makes the submit button full width, as on the login screen", () => {
+		const markup = renderToStaticMarkup(
+			<InvitationAcceptView {...baseProps} />,
+		);
+		expect(markup).toMatch(/type="submit"[^>]*class="[^"]*w-full/);
+	});
 });

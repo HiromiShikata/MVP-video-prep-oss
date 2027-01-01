@@ -98,4 +98,9 @@ describe("StyleGuideListView", () => {
 		expect(withPermission).toContain("制作基準を作成");
 		expect(withoutPermission).not.toContain("制作基準を作成");
 	});
+
+	it("starts the content at the layout's own padding, with no second padding", () => {
+		const markup = renderToStaticMarkup(<StyleGuideListView {...baseProps} />);
+		expect(markup.startsWith('<div class="flex flex-col gap-6">')).toBe(true);
+	});
 });

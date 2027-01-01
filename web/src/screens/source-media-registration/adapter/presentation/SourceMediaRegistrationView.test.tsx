@@ -78,4 +78,11 @@ describe("SourceMediaRegistrationView", () => {
 		expect(markup).toContain('role="alert"');
 		expect(markup).toContain("2 番目のパートの送信に失敗しました。");
 	});
+
+	it("starts the content at the layout's own padding, with no second padding", () => {
+		const markup = renderToStaticMarkup(
+			<SourceMediaRegistrationView {...baseProps} />,
+		);
+		expect(markup.startsWith('<div class="flex flex-col gap-6">')).toBe(true);
+	});
 });
