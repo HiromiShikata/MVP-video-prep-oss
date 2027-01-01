@@ -35,13 +35,14 @@ test("pages and API send the security headers, and sign-in loads the font withou
 	});
 	await signIn(page, SUPER_ADMIN.email, SUPER_ADMIN.password);
 	await expect(page).toHaveURL(/\/tenants/);
-	const fontLoaded = await page.evaluate(async () => {
-		await document.fonts.ready;
-		return [...document.fonts].some(
-			(face) =>
-				face.family.includes("Noto Sans JP") && face.status === "loaded",
-		);
-	});
+	const fontLoaded = await page.evaluate(
+		`(async () => {
+			await document.fonts.ready;
+			return [...document.fonts].some(
+				(face) => face.family.includes("Noto Sans JP") && face.status === "loaded",
+			);
+		})()`,
+	);
 	expect(fontLoaded).toBe(true);
 	expect(violations).toEqual([]);
 	await context.close();
