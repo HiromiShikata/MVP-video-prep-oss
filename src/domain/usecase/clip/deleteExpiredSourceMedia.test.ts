@@ -85,7 +85,9 @@ describe("deleteExpiredSourceMedia", () => {
 			const expectedIds = testCase.deleted ? [media.id] : [];
 			expect({
 				state: testCase.name,
-				deletedSourceMediaIds: result.ok ? result.value.deletedSourceMediaIds : [],
+				deletedSourceMediaIds: result.ok
+					? result.value.deletedSourceMediaIds
+					: [],
 				deletedFileKeys: made.deletedFileKeys,
 				deletedRowMediaIds: made.deletedRowMediaIds,
 				deletedMediaIds: made.deletedMediaIds,
@@ -100,16 +102,21 @@ describe("deleteExpiredSourceMedia", () => {
 	});
 
 	it("deletes an expired media on a later run once its processing has finished", async () => {
-		const waiting = expiredMedia("media-a", { kind: "processing", stage: "candidates" });
+		const waiting = expiredMedia("media-a", {
+			kind: "processing",
+			stage: "candidates",
+		});
 		const first = makeDeps([waiting]);
 		const firstResult = await deleteExpiredSourceMedia(first.deps, { now });
-		expect(firstResult.ok && firstResult.value.deletedSourceMediaIds).toEqual([]);
+		expect(firstResult.ok && firstResult.value.deletedSourceMediaIds).toEqual(
+			[],
+		);
 
 		const finished = expiredMedia("media-a", { kind: "completed" });
 		const second = makeDeps([finished]);
 		const secondResult = await deleteExpiredSourceMedia(second.deps, { now });
-		expect(secondResult.ok && secondResult.value.deletedSourceMediaIds).toEqual([
-			"media-a",
-		]);
+		expect(secondResult.ok && secondResult.value.deletedSourceMediaIds).toEqual(
+			["media-a"],
+		);
 	});
 });
