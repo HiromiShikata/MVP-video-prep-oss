@@ -27,7 +27,6 @@ const workersRuntimeTests = [
 const shared = {
 	environment: "node",
 	passWithNoTests: false,
-	// Repository and route tests start a local D1 and run PBKDF2 hashes, which are slow under parallel load.
 	testTimeout: 60000,
 	hookTimeout: 60000,
 };
