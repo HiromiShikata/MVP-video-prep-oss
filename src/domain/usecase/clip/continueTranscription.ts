@@ -163,6 +163,7 @@ const transcribePendingChunk = async (
 	const result = await deps.transcription.transcribe({
 		sourceMediaId: media.id,
 		fileKey: chunk.fileKey,
+		durationMs: chunk.durationMs,
 	});
 	if (!result.ok) {
 		return failChunk(

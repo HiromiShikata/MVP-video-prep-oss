@@ -13,6 +13,7 @@ export type UseCaseError = {
 		| "part_number_out_of_range"
 		| "part_too_large"
 		| "total_too_large"
-		| "too_many_sign_in_attempts";
+		| "too_many_sign_in_attempts"
+		| "daily_limit_reached";
 	detail?: string;
 };

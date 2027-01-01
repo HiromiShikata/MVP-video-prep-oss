@@ -93,6 +93,8 @@ const statusOf = (reason: ClipUseCaseError["reason"]): ContentfulStatusCode => {
 		case "candidates_exist":
 		case "style_guide_missing":
 			return 409;
+		case "daily_limit_reached":
+			return 429;
 		case "service_failed":
 		case "limit_reached":
 			return 502;

@@ -18,6 +18,9 @@ import { WorkersAiClipCandidateGenerator } from "../adapter/external/workersAi/W
 import { WorkersAiImageReader } from "../adapter/external/workersAi/WorkersAiImageReader";
 import { WorkersAiTranscriptionService } from "../adapter/external/workersAi/WorkersAiTranscriptionService";
 import { JavaScriptDateClock } from "../adapter/external/JavaScriptDateClock";
+import { DailyLimitedTranscriptionService } from "../adapter/external/workersAi/dailyLimitedTranscriptionService";
+import { D1TranscriptionUsageRepository } from "../adapter/repository/d1/D1TranscriptionUsageRepository";
+import { transcriptionDailyLimitSeconds } from "../domain/entity/transcriptionDailyLimit";
 import type { AiRunner } from "../adapter/external/workersAi/workersAiRunner";
 import type { ContentAiPorts } from "../adapter/entry-points/api/contentRoutes";
 import {
@@ -48,7 +51,14 @@ export const createClipDependencies = (env: WorkerEnv) => {
 		styleGuides: new D1StyleGuideReader(env.DB),
 		styleGuideRecords: new D1StyleGuideRepository(env.DB),
 		tenantUserOrganizations: new D1TenantUserOrganizationRepository(env.DB),
-		transcription: new WorkersAiTranscriptionService(ai, files),
+		transcription: new DailyLimitedTranscriptionService({
+			inner: new WorkersAiTranscriptionService(ai, files),
+			usage: new D1TranscriptionUsageRepository(env.DB),
+			clock: new JavaScriptDateClock(),
+			limitSeconds: transcriptionDailyLimitSeconds(
+				env.TRANSCRIPTION_DAILY_LIMIT_MINUTES,
+			),
+		}),
 		candidateGenerator: new WorkersAiClipCandidateGenerator(ai),
 		imageReader: new WorkersAiImageReader(ai, files),
 		queue: new CloudflareClipJobQueue(env.CLIP_QUEUE),

@@ -130,13 +130,15 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 							e.reason === "upload_incomplete" ||
 							e.reason === "upload_already_started"
 						? 409
-						: e.reason === "service_failed" || e.reason === "limit_reached"
-							? 502
-							: e.reason === "part_number_out_of_range" ||
-									e.reason === "part_too_large" ||
-									e.reason === "total_too_large"
-								? 413
-								: 400;
+						: e.reason === "daily_limit_reached"
+							? 429
+							: e.reason === "service_failed" || e.reason === "limit_reached"
+								? 502
+								: e.reason === "part_number_out_of_range" ||
+										e.reason === "part_too_large" ||
+										e.reason === "total_too_large"
+									? 413
+									: 400;
 		return c.json(
 			e.detail
 				? { error: { code: e.reason, message: e.detail } }

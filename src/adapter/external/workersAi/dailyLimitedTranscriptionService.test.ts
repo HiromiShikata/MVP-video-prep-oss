@@ -61,16 +61,16 @@ describe("DailyLimitedTranscriptionService", () => {
 		{
 			name: "refuses the chunk that would pass 180 minutes without calling the model",
 			outcomes: [] as const,
-			durations: [60, 60, 60],
-			results: ["ok", "ok", "daily_limit_reached"],
-			modelCalls: 2,
+			durations: [60, 60, 60, 60],
+			results: ["ok", "ok", "ok", "daily_limit_reached"],
+			modelCalls: 3,
 		},
 		{
 			name: "counts a model call that failed, so the budget is not released",
 			outcomes: ["fail"] as const,
-			durations: [60, 60, 60],
-			results: ["service_failed", "ok", "daily_limit_reached"],
-			modelCalls: 2,
+			durations: [60, 60, 60, 60],
+			results: ["service_failed", "ok", "ok", "daily_limit_reached"],
+			modelCalls: 3,
 		},
 	])("$name", async ({ outcomes, durations, results, modelCalls }) => {
 		const { service, modelCalls: calls } = setup([...outcomes]);

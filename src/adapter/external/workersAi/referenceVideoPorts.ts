@@ -48,10 +48,10 @@ export class ReferenceVideoTranscriptionService
 		}
 		const chunks = await this.db
 			.prepare(
-				"SELECT file_key, start_ms FROM source_media_audio_chunks WHERE tenant_id=? AND source_media_id=? ORDER BY chunk_index",
+				"SELECT file_key, start_ms, duration_ms FROM source_media_audio_chunks WHERE tenant_id=? AND source_media_id=? ORDER BY chunk_index",
 			)
 			.bind(video.tenant_id, video.id)
-			.all<{ file_key: string; start_ms: number }>();
+			.all<{ file_key: string; start_ms: number; duration_ms: number }>();
 		if (
 			chunks.results.length !== expectedAudioChunkCount(video.duration_seconds)
 		) {
@@ -62,6 +62,7 @@ export class ReferenceVideoTranscriptionService
 			const transcribed = await this.perChunk.transcribe({
 				sourceMediaId: video.id,
 				fileKey: chunk.file_key,
+				durationMs: chunk.duration_ms,
 			});
 			if (!transcribed.ok) {
 				return fail(transcribed.error);
