@@ -335,7 +335,19 @@ describe("clip API routes", () => {
 		const job = (await exported.json()) as { id: string; status: unknown };
 		expect(job.status).toEqual({ kind: "completed" });
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
-		expect(await listed.json()).toEqual(expect.objectContaining({ total: 1 }));
+		expect(await listed.json()).toEqual(
+			expect.objectContaining({
+				total: 1,
+				adoptedCandidates: [expect.objectContaining({ id: "cand-b" })],
+			}),
+		);
+		const byId = await request(
+			`/api/tenants/tenant-a/exports/${job.id}`,
+			"full",
+		);
+		expect(byId.status).toBe(200);
+		expect(byId.headers.get("content-type")).toContain("subrip");
+		expect(await byId.text()).toBe("1\n00:00:00,000 --> 00:00:01,000\nHi\n");
 		const download = await request(
 			`/api/tenants/tenant-a/exports/${job.id}/download`,
 			"full",
@@ -465,14 +477,14 @@ describe("clip API routes", () => {
 				"job-f",
 				"tenant-a",
 				"media-a",
-				null,
+				"[]",
 				"csv",
 				JSON.stringify({ kind: "failed", reason: "stored failed" }),
 				null,
 			)
 			.run();
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
-		expect(await listed.json()).toEqual({
+		expect(await listed.json()).toMatchObject({
 			items: [expect.objectContaining({ id: "job-f" })],
 			total: 1,
 		});
