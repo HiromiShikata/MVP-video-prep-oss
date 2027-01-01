@@ -49,7 +49,10 @@ test("source media failure can be rerun by a permitted member", async ({
 	});
 	await page.goto("/tenants/tenant-1");
 	await page.getByRole("link", { name: /素材/ }).first().click();
-	const row = page.getByRole("row").nth(1);
+	const row = page
+		.locator("tr:visible, li:visible")
+		.filter({ hasText: failedMedia.name })
+		.first();
 	await expect(row).toContainText(
 		"AI サービスで処理に失敗しました。再実行できます。",
 	);
