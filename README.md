@@ -21,7 +21,7 @@ Requires Node.js 22 or later and pnpm 10.
 pnpm install
 ```
 
-`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the unit tests affected by the push.
+`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the tests related to the push in both the `unit` and `workers-runtime` projects (see "Test groups" under Commands).
 
 ## Commands
 
