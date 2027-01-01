@@ -30,6 +30,29 @@ const candidate = (
 	status,
 });
 
+test("dashboard: shows the empty state when nothing needs action", async ({
+	page,
+}) => {
+	await mockApi(page, {
+		"GET /api/session": (route) => respondJson(route, 200, memberSession),
+		[`GET ${tenantPath}/dashboard`]: (route) =>
+			respondJson(route, 200, {
+				proposedClipCandidateCount: 0,
+				fixCheckCount: 0,
+				failedSourceMediaCount: 0,
+				failedExportCount: 0,
+			}),
+	});
+	await page.goto("/tenants/tenant-1");
+	await expect(page.getByRole("heading", { name: "今すぐ対応" })).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "対応する項目はありません。" }),
+	).toBeVisible();
+	await expect(page.getByRole("link", { name: /確認待ちの候補/ })).toHaveCount(
+		0,
+	);
+});
+
 test("dashboard: each of the four cards shows its count", async ({ page }) => {
 	await mockApi(page, {
 		"GET /api/session": (route) => respondJson(route, 200, memberSession),
