@@ -44,7 +44,7 @@ const candidate = {
 	endSeconds: 9,
 	title: "Example title",
 	reason: "Example reason",
-	status: "adopted" as const,
+	status: "adopted" as "adopted" | "excluded",
 };
 
 const dependencies = (
@@ -345,6 +345,52 @@ describe("export clip file use cases", () => {
 					: { ok: false, error: { reason: "forbidden" } },
 			);
 		}
+	});
+
+	it.each([
+		{
+			name: "forbids a non-adopted candidate of media outside the actor's scope",
+			mediaOwner: "user-b",
+			reason: "forbidden",
+		},
+		{
+			name: "reports a non-adopted candidate of media inside the actor's scope as not adopted",
+			mediaOwner: "user-a",
+			reason: "candidate_not_adopted",
+		},
+	])("$name", async ({ mediaOwner, reason }) => {
+		const mediaB = {
+			...media,
+			id: "media-b",
+			registeredByTenantUserId: mediaOwner,
+		};
+		const excludedB = {
+			...candidate,
+			id: "candidate-b",
+			sourceMediaId: mediaB.id,
+			status: "excluded" as const,
+		};
+		const { deps } = dependencies(false, {
+			candidates: [candidate, excludedB],
+			medias: [media, mediaB],
+		});
+		const scopedActor = {
+			...actor,
+			grants: [
+				{
+					...actor.grants[0],
+					visibleScope: "organization" as const,
+					roleOrganizationIds: ["user-a-organization"],
+				},
+			],
+		};
+		const result = await requestExport(deps, {
+			actor: scopedActor,
+			tenantId: "tenant-a",
+			exportJobId: "job-scope-order",
+			request: { format: "csv", clipCandidateIds: ["candidate-b"] },
+		});
+		expect(result).toEqual({ ok: false, error: { reason } });
 	});
 
 	it("records a failed write with a reason and retries the failed job", async () => {
