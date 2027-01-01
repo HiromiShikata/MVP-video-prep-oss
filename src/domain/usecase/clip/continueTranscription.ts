@@ -294,7 +294,8 @@ export const continueTranscription = async (
 	if (pending) {
 		return succeed(await transcribePendingChunk(deps, media, pending));
 	}
-	if (stageOf(media.processingState) === "transcript") {
+	const stage = stageOf(media.processingState);
+	if (stage.kind === "withStage" && stage.stage === "transcript") {
 		const completed = transitionProcessingState(media.processingState, {
 			type: "complete",
 		});

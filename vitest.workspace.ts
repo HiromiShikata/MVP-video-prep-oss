@@ -14,6 +14,7 @@ const workersRuntimeTests = [
 	"src/adapter/external/r2/R2FileStorage.test.ts",
 	"src/adapter/external/workersAi/referenceVideoPorts.test.ts",
 	"src/adapter/repository/d1/D1ClipRepositories.test.ts",
+	"src/adapter/repository/d1/D1ClipRepositories.acceptance.test.ts",
 	"src/adapter/repository/d1/D1ClipRetention.test.ts",
 	"src/adapter/repository/d1/d1IdentityRepositories.test.ts",
 	"src/adapter/repository/d1/D1SignInAttemptRepository.test.ts",
@@ -24,6 +25,7 @@ const workersRuntimeTests = [
 	"src/adapter/repository/d1/D1TenantRepository.test.ts",
 	"src/worker/clipRoutes.acceptance.test.ts",
 	"src/worker/clipRoutes.worker.test.ts",
+	"src/worker/clipUseCases.acceptance.test.ts",
 	"src/worker/retention.acceptance.test.ts",
 	"src/worker/contentRoutes.worker.test.ts",
 ];

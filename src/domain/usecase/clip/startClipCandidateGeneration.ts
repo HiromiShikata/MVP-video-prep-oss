@@ -68,7 +68,10 @@ export const startClipCandidateGeneration = async (
 	}
 	const next: SourceMedia = {
 		...current,
-		processingState: queuedProcessingState(now, "candidates"),
+		processingState: queuedProcessingState(now, {
+			kind: "withStage",
+			stage: "candidates",
+		}),
 	};
 	await deps.sourceMedia.save(next);
 	await deps.queue.send({
