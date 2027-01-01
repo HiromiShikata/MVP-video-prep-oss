@@ -11,6 +11,11 @@ const migrationFiles = [
 	"0003_style_guides_and_source_media.sql",
 	"0004_clips_transcripts_exports.sql",
 	"0005_clip_check_runs.sql",
+	"0006_clip_export_candidates.sql",
+	"0007_clip_export_file_name.sql",
+	"0008_style_guide_reference_video_file_name.sql",
+	"0020_sign_in_attempts.sql",
+	"0021_transcription_daily_usage.sql",
 ];
 const mediaId = "media-a";
 const stateDir = await mkdtemp(join(tmpdir(), "stylecut-queue-"));
@@ -157,6 +162,7 @@ describe("clip queue round trip in the local Workers runtime", () => {
 			expect(await candidates.json()).toEqual({
 				items: [expect.objectContaining({ title: "Opening" })],
 				total: 1,
+				sourceMedia: { id: mediaId, name: "Recording", durationSeconds: 60 },
 			});
 		} finally {
 			await worker.dispose();
