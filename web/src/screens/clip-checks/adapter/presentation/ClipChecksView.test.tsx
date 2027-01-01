@@ -164,4 +164,9 @@ describe("ClipChecksView", () => {
 		expect(withPermission).toContain("照合を開始");
 		expect(withoutPermission).not.toContain("照合を開始");
 	});
+
+	it("keeps the count cards at their natural height beside the video", () => {
+		const markup = renderToStaticMarkup(<ClipChecksView {...baseProps} />);
+		expect(markup).toContain("md:items-start");
+	});
 });

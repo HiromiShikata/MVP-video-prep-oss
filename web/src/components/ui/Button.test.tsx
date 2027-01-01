@@ -47,4 +47,17 @@ describe("Button", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("keeps the label of every button on one line", () => {
+		const markup = renderToStaticMarkup(<Button>保存</Button>);
+		expect(markup).toContain("whitespace-nowrap");
+	});
+
+	it("draws the icon size as a 36px square", () => {
+		const markup = renderToStaticMarkup(
+			<Button size="icon" aria-label="削除" />,
+		);
+		expect(markup).toContain("size-9");
+		expect(markup).not.toContain("min-h-10");
+	});
 });

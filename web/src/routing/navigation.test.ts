@@ -105,6 +105,26 @@ describe("buildNavigationItems", () => {
 		).toEqual(current);
 	});
 
+	it.each<{ name: string; currentPath: string }>([
+		{
+			name: "the candidates of a source",
+			currentPath: "/tenants/t1/source-media/m1/clip-candidates",
+		},
+		{
+			name: "the subtitles of a clip",
+			currentPath: "/tenants/t1/clip-candidates/c1/subtitles",
+		},
+		{
+			name: "the checks of a clip",
+			currentPath: "/tenants/t1/clip-candidates/c1/checks",
+		},
+	])("keeps 素材 selected on $name", ({ currentPath }) => {
+		const items = buildNavigationItems(memberSession(["media"]), currentPath);
+		expect(items.find((item) => item.key === "source-media")?.isCurrent).toBe(
+			true,
+		);
+	});
+
 	it("links each item under the tenant path", () => {
 		const items = buildNavigationItems(memberSession(["media"]), "/tenants/t1");
 		expect(items.map((item) => item.href)).toEqual([

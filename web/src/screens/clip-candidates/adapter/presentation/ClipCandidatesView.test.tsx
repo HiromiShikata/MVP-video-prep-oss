@@ -189,4 +189,11 @@ describe("ClipCandidatesView", () => {
 		);
 		expect(countOf(withPermission)).toBeGreaterThan(countOf(withoutPermission));
 	});
+
+	it("gives the title at least 12 characters and the time fields the width of 00:00:00", () => {
+		const markup = renderToStaticMarkup(<ClipCandidatesView {...baseProps} />);
+		expect(markup).toContain("min-w-[12rem]");
+		expect(markup).toContain("w-24");
+		expect(markup).not.toContain("w-28");
+	});
 });
