@@ -91,6 +91,37 @@ export const orderCheckItems = <
 			checkItemOrder[a.check.itemCode] - checkItemOrder[b.check.itemCode],
 	);
 
+/**
+ * One row per check item, always all three: a registered item is judged by its
+ * rule, an unregistered one is undecided and has no rule.
+ */
+export const checkRowsOf = (input: {
+	candidateId: string;
+	guideId: string;
+	rules: readonly StyleGuideRule[];
+	observation: ClipObservation;
+}): ClipCheckRow[] =>
+	orderCheckItems(
+		(Object.keys(checkItemOrder) as StyleRuleValue["itemCode"][]).map(
+			(itemCode) => {
+				const rule =
+					input.rules.find((candidate) => candidate.value.itemCode === itemCode) ??
+					null;
+				return {
+					check: {
+						id: `${input.candidateId}-${input.guideId}-${itemCode}`,
+						clipCandidateId: input.candidateId,
+						styleGuideId: input.guideId,
+						itemCode,
+						verdict: rule ? judgeCheckVerdict(rule, input.observation) : "undecided",
+					},
+					rule: rule?.value ?? null,
+					observation: input.observation,
+				};
+			},
+		),
+	);
+
 /** What the checks screen shows: the candidate, the style guide the checks ran against, and the rows. */
 export type ClipChecksView = {
 	clipCandidate: ClipCandidate;
@@ -159,19 +190,12 @@ export const runClipChecks = async (
 		subtitlePosition: position.value,
 		maxSubtitleCharsPerLine: longestLineCharacters(stored?.lines ?? []),
 	};
-	const items: ClipCheckRow[] = orderCheckItems(
-		rules.map((rule) => ({
-			check: {
-				id: `${candidate.id}-${guide.id}-${rule.id}`,
-				clipCandidateId: candidate.id,
-				styleGuideId: guide.id,
-				itemCode: rule.value.itemCode,
-				verdict: judgeCheckVerdict(rule, observation),
-			},
-			rule: rule.value,
-			observation,
-		})),
-	);
+	const items: ClipCheckRow[] = checkRowsOf({
+		candidateId: candidate.id,
+		guideId: guide.id,
+		rules,
+		observation,
+	});
 	const run: ClipCheckRun = {
 		styleGuide: { id: guide.id, name: guide.name },
 		items,
