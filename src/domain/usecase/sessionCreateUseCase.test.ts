@@ -262,7 +262,10 @@ describe("SessionCreateUseCase for a suspended user", () => {
 	it("refuses a suspended user with the correct password as a wrong password", async () => {
 		const { create, sessionRepository } = setupWith([membership("suspended")]);
 		expect(
-			await create({ email: "owner@example.com", password: "correct-password" }),
+			await create({
+				email: "owner@example.com",
+				password: "correct-password",
+			}),
 		).toEqual({ ok: false, error: { reason: "invalid_credentials" } });
 		expect(sessionRepository.sessions.size).toBe(0);
 	});

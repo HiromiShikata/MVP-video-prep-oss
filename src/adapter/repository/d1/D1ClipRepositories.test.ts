@@ -9,7 +9,6 @@ import { D1SourceMediaDataRepository } from "./D1SourceMediaDataRepository";
 import { D1SourceMediaFrameRepository } from "./D1SourceMediaFrameRepository";
 import { D1StyleGuideReader } from "./D1StyleGuideReader";
 import { D1TranscriptSegmentRepository } from "./D1TranscriptSegmentRepository";
-import { D1ClipExportJobRepository } from "./D1ClipExportJobRepository";
 import { openLocalEnv } from "./testDatabase";
 
 type Local = Awaited<ReturnType<typeof openLocalEnv>>;
