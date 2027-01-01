@@ -14,6 +14,7 @@ const workersRuntimeTests = [
 	"src/adapter/external/r2/R2FileStorage.test.ts",
 	"src/adapter/external/workersAi/referenceVideoPorts.test.ts",
 	"src/adapter/repository/d1/D1ClipRepositories.test.ts",
+	"src/adapter/repository/d1/D1ClipRepositories.acceptance.test.ts",
 	"src/adapter/repository/d1/D1ClipRetention.test.ts",
 	"src/adapter/repository/d1/d1IdentityRepositories.test.ts",
 	"src/adapter/repository/d1/D1SourceMediaRepository.test.ts",
