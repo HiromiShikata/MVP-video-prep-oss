@@ -82,6 +82,12 @@ const isCurrentPath = (
 	currentPath === href ||
 	(definition.matchesPathBelow && currentPath.startsWith(`${href}/`));
 
+/** A source's clip pages (subtitles and checks) belong to the 素材 section. */
+const isClipPathOfTenant = (tenantId: string, currentPath: string): boolean =>
+	currentPath.startsWith(
+		`/tenants/${encodeURIComponent(tenantId)}/clip-candidates/`,
+	);
+
 const isUsersCurrentPath = (href: string, currentPath: string): boolean =>
 	currentPath === href ||
 	currentPath.startsWith(`${href}/`) ||
@@ -132,7 +138,9 @@ export const buildNavigationItems = (
 						? isUsersCurrentPath(href, currentPath)
 						: currentPath === "/profile"
 							? false
-							: isCurrentPath(definition, href, currentPath),
+							: isCurrentPath(definition, href, currentPath) ||
+								(definition.key === "source-media" &&
+									isClipPathOfTenant(tenantId, currentPath)),
 			});
 		}
 	}

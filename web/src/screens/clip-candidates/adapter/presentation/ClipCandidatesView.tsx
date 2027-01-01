@@ -142,7 +142,7 @@ function ClipCandidatesTable({
 			key: "title",
 			header: "題名案",
 			render: (candidate) => (
-				<span className="font-bold">{candidate.title}</span>
+				<span className="block min-w-[12rem] font-bold">{candidate.title}</span>
 			),
 		},
 		{

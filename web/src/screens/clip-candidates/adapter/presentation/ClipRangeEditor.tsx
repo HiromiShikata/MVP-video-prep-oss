@@ -13,7 +13,7 @@ export type ClipRangeEditorProps = {
 };
 
 const inputClassName =
-	"h-10 w-28 rounded-md border border-border bg-background px-3 text-base tabular-nums text-foreground disabled:bg-muted";
+	"h-10 w-24 rounded-md border border-border bg-background px-3 text-base tabular-nums text-foreground disabled:bg-muted";
 
 /**
  * The start and end of a candidate as two text fields. A change is sent when
