@@ -527,7 +527,7 @@ clipRoutes.post("/exports/:exportJobId/run", async (c) =>
 	),
 );
 
-const exportFile = async (c: RouteContext): Promise<Response> => {
+clipRoutes.get("/exports/:exportJobId", async (c) => {
 	const result = await downloadExport(createClipDependencies(c.env), {
 		actor: actorOf(c),
 		tenantId: tenantIdOf(c),
@@ -543,7 +543,22 @@ const exportFile = async (c: RouteContext): Promise<Response> => {
 			"Content-Disposition": `attachment; filename="${result.value.fileName}"`,
 		},
 	});
-};
+});
 
-clipRoutes.get("/exports/:exportJobId", exportFile);
-clipRoutes.get("/exports/:exportJobId/download", exportFile);
+clipRoutes.get("/exports/:exportJobId/download", async (c) => {
+	const result = await downloadExport(createClipDependencies(c.env), {
+		actor: actorOf(c),
+		tenantId: tenantIdOf(c),
+		exportJobId: pathParam(c, "exportJobId"),
+	});
+	if (!result.ok) {
+		return respond(c, result, 200);
+	}
+	return new Response(result.value.body, {
+		status: 200,
+		headers: {
+			"Content-Type": result.value.contentType,
+			"Content-Disposition": `attachment; filename="${result.value.fileName}"`,
+		},
+	});
+});

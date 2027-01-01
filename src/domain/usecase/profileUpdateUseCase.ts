@@ -1,5 +1,5 @@
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
-import type { DisplayLanguage, User } from "../entity/user";
+import type { User } from "../entity/user";
 import { type DomainResult, fail, succeed } from "../result";
 
 export type ProfileUpdateUseCaseDependencies = {
@@ -9,7 +9,6 @@ export type ProfileUpdateUseCaseDependencies = {
 export type ProfileUpdateInput = {
 	user: User;
 	name?: string;
-	displayLanguage?: DisplayLanguage;
 };
 
 export type ProfileUpdateError = { reason: "name_empty" };
@@ -26,7 +25,6 @@ export const ProfileUpdateUseCase =
 		const updated: User = {
 			...input.user,
 			name,
-			displayLanguage: input.displayLanguage ?? input.user.displayLanguage,
 		};
 		await dependencies.userRepository.save(updated);
 		return succeed(updated);

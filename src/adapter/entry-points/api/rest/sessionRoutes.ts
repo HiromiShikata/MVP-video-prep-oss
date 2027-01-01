@@ -24,6 +24,9 @@ export const sessionRoutes = new Hono<ApiEnvironment>()
 		if (!result.ok) {
 			return failureResponse(c, result.error.reason);
 		}
+		const summary = await buildApiUseCases(c.env.DB).sessionSummaryGet({
+			user: result.value.user,
+		});
 		setCookie(c, sessionCookieName, result.value.token, {
 			httpOnly: true,
 			secure: true,
@@ -31,11 +34,17 @@ export const sessionRoutes = new Hono<ApiEnvironment>()
 			path: "/",
 			maxAge: sessionLifetimeSeconds,
 		});
-		return c.json({ user: userView(result.value.user) }, 201);
+		return c.json(
+			{ ...summary.value, user: userView(summary.value.user) },
+			201,
+		);
 	})
-	.get("/session", sessionAuthentication, (c) =>
-		c.json({ user: userView(c.get("user")) }),
-	)
+	.get("/session", sessionAuthentication, async (c) => {
+		const summary = await buildApiUseCases(c.env.DB).sessionSummaryGet({
+			user: c.get("user"),
+		});
+		return c.json({ ...summary.value, user: userView(summary.value.user) });
+	})
 	.delete("/session", async (c) => {
 		const token = getCookie(c, sessionCookieName);
 		if (token !== undefined && token !== "") {
