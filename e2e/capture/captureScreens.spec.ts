@@ -20,6 +20,7 @@ const outputDirectory = process.env.CAPTURE_DIR ?? "";
 const contentDirectory = process.env.CAPTURE_CONTENT_DIR || undefined;
 const neutralText = /Example|example\.com|サンプル/;
 const phoneScreenHeight = 844;
+const videoIndicatorSettleMs = 2000;
 const widths = [
 	{ key: "pc", width: 1280, height: 800 },
 	{ key: "phone", width: 390, height: 844 },
@@ -358,7 +359,7 @@ const capture = async (
 		height: Math.max(scrollHeight, width.height),
 	});
 	const videoFrames = (await page.evaluate(drawVideoFramesScript)) as number;
-	await page.waitForTimeout(300);
+	await page.waitForTimeout(videoIndicatorSettleMs);
 	const videoStates = (await page.evaluate(videoStatesScript)) as string[];
 	await page.screenshot({ path: file });
 	if (width.key === "phone" && scrollHeight > phoneScreenHeight) {
