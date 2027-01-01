@@ -4,6 +4,20 @@ import { join } from "node:path";
 import { getPlatformProxy } from "wrangler";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebCryptoPasswordHasher } from "../adapter/external/WebCryptoPasswordHasher";
+import { fail, succeed } from "../domain/result";
+import { updateClipCandidate } from "../domain/usecase/clip/clipCandidates";
+import { continueTranscription } from "../domain/usecase/clip/continueTranscription";
+import { startTranscription } from "../domain/usecase/clip/startTranscription";
+import {
+	completeChunks,
+	createClipFakes,
+	FakeCandidateGenerator,
+	FakeTranscription,
+	fullClipActor,
+	mediaFixture,
+	okSegments,
+	tenantId as fixtureTenantId,
+} from "../../tests/support/clipTestDoubles";
 import type { Env } from "./env";
 import worker from "./index";
 
@@ -996,5 +1010,267 @@ describe("dashboard and failures (criteria 12 and 14)", () => {
 			cookie,
 		);
 		expect(others.status).not.toBe(200);
+	});
+});
+
+type FakeSetup = ReturnType<typeof createClipFakes>;
+type FakeTranscriptionOutcome = ReturnType<typeof okSegments>;
+
+const fakeMediaId = "media-a";
+const fakeDurationSeconds = 60;
+
+const processingMedia = (fakes: FakeSetup): void => {
+	fakes.state.media.set(
+		fakeMediaId,
+		mediaFixture({
+			durationSeconds: fakeDurationSeconds,
+			processingState: { kind: "processing" },
+		}),
+	);
+	for (const chunk of completeChunks(fakeMediaId, fakeDurationSeconds)) {
+		fakes.state.chunks.set(`${fakeMediaId}/${chunk.chunkIndex}`, chunk);
+	}
+};
+
+const fakeDependencies = (
+	fakes: FakeSetup,
+	transcription: FakeTranscription,
+	generator: FakeCandidateGenerator,
+) => ({
+	sourceMedia: fakes.sourceMedia,
+	tenantUserOrganizations: fakes.tenantUserOrganizations,
+	audioChunks: fakes.audioChunks,
+	transcriptSegments: fakes.transcriptSegments,
+	clipCandidates: fakes.clipCandidates,
+	generationWindows: fakes.generationWindows,
+	transcription,
+	candidateGenerator: generator,
+	queue: fakes.queue,
+});
+
+const runProcessingToEnd = async (
+	fakes: FakeSetup,
+	transcription: FakeTranscription,
+	generator: FakeCandidateGenerator,
+): Promise<void> => {
+	for (let step = 0; step < 20; step += 1) {
+		const current = fakes.state.media.get(fakeMediaId);
+		if (current?.processingState.kind !== "processing") return;
+		await continueTranscription(
+			fakeDependencies(fakes, transcription, generator),
+			{ tenantId: fixtureTenantId, sourceMediaId: fakeMediaId },
+		);
+	}
+};
+
+const validProposals = () =>
+	succeed([
+		{ startSeconds: 5, endSeconds: 20, title: "Kept", reason: "valid" },
+		{ startSeconds: 30, endSeconds: 45, title: "Second", reason: "second" },
+	]);
+
+describe("criterion 8", () => {
+	it("turns a transcribed source media into candidates that each have start, end, title and reason", async () => {
+		const fakes = createClipFakes();
+		processingMedia(fakes);
+		await runProcessingToEnd(
+			fakes,
+			new FakeTranscription(() => okSegments([0, 1000, "hello"])),
+			new FakeCandidateGenerator(validProposals),
+		);
+		const candidates = [...fakes.state.candidates.values()];
+		expect(candidates).toHaveLength(2);
+		for (const candidate of candidates) {
+			expect(typeof candidate.id).toBe("string");
+			expect(candidate.sourceMediaId).toBe(fakeMediaId);
+			expect(typeof candidate.startSeconds).toBe("number");
+			expect(typeof candidate.endSeconds).toBe("number");
+			expect(candidate.endSeconds).toBeGreaterThan(candidate.startSeconds);
+			expect(candidate.title.trim().length).toBeGreaterThan(0);
+			expect(candidate.reason.trim().length).toBeGreaterThan(0);
+		}
+		expect(candidates).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					startSeconds: 5,
+					endSeconds: 20,
+					title: "Kept",
+					reason: "valid",
+				}),
+			]),
+		);
+	});
+
+	it("adopts a candidate of the run", async () => {
+		const fakes = createClipFakes();
+		processingMedia(fakes);
+		await runProcessingToEnd(
+			fakes,
+			new FakeTranscription(() => okSegments([0, 1000, "hello"])),
+			new FakeCandidateGenerator(validProposals),
+		);
+		const target = [...fakes.state.candidates.values()].find(
+			(candidate) => candidate.title === "Kept",
+		);
+		expect(target).toBeDefined();
+		const result = await updateClipCandidate(fakes, {
+			actor: fullClipActor(),
+			tenantId: fixtureTenantId,
+			clipCandidateId: target?.id ?? "",
+			update: { action: "adopt" },
+		});
+		expect(result.ok).toBe(true);
+		expect(fakes.state.candidates.get(target?.id ?? "")?.status).toBe(
+			"adopted",
+		);
+	});
+
+	it("excludes a candidate of the run", async () => {
+		const fakes = createClipFakes();
+		processingMedia(fakes);
+		await runProcessingToEnd(
+			fakes,
+			new FakeTranscription(() => okSegments([0, 1000, "hello"])),
+			new FakeCandidateGenerator(validProposals),
+		);
+		const target = [...fakes.state.candidates.values()].find(
+			(candidate) => candidate.title === "Second",
+		);
+		expect(target).toBeDefined();
+		const result = await updateClipCandidate(fakes, {
+			actor: fullClipActor(),
+			tenantId: fixtureTenantId,
+			clipCandidateId: target?.id ?? "",
+			update: { action: "exclude" },
+		});
+		expect(result.ok).toBe(true);
+		expect(fakes.state.candidates.get(target?.id ?? "")?.status).toBe(
+			"excluded",
+		);
+	});
+
+	it("corrects the start and end of a candidate", async () => {
+		const fakes = createClipFakes();
+		processingMedia(fakes);
+		await runProcessingToEnd(
+			fakes,
+			new FakeTranscription(() => okSegments([0, 1000, "hello"])),
+			new FakeCandidateGenerator(validProposals),
+		);
+		const target = [...fakes.state.candidates.values()].find(
+			(candidate) => candidate.title === "Kept",
+		);
+		expect(target).toBeDefined();
+		const result = await updateClipCandidate(fakes, {
+			actor: fullClipActor(),
+			tenantId: fixtureTenantId,
+			clipCandidateId: target?.id ?? "",
+			update: { action: "revise", startSeconds: 8, endSeconds: 18 },
+		});
+		expect(result.ok).toBe(true);
+		expect(fakes.state.candidates.get(target?.id ?? "")).toMatchObject({
+			startSeconds: 8,
+			endSeconds: 18,
+		});
+	});
+});
+
+describe("criterion 14", () => {
+	it.each([
+		{
+			name: "transcription service failure",
+			transcription: fail({ reason: "service_failed" as const }),
+			generator: validProposals(),
+		},
+		{
+			name: "transcription usage limit",
+			transcription: fail({ reason: "limit_reached" as const }),
+			generator: validProposals(),
+		},
+	])(
+		"sets the media to failed with a reason on $name",
+		async ({ transcription, generator }) => {
+			const fakes = createClipFakes();
+			processingMedia(fakes);
+			await runProcessingToEnd(
+				fakes,
+				new FakeTranscription(() => transcription as FakeTranscriptionOutcome),
+				new FakeCandidateGenerator(() => generator),
+			);
+			const state = fakes.state.media.get(fakeMediaId)?.processingState;
+			expect(state?.kind).toBe("failed");
+			expect(typeof (state as { reason?: unknown } | undefined)?.reason).toBe(
+				"string",
+			);
+			expect(
+				(state as { reason: string } | undefined)?.reason.trim().length,
+			).toBeGreaterThan(0);
+		},
+	);
+
+	it.each([
+		{
+			name: "candidate generation service failure",
+			generator: fail({ reason: "service_failed" as const }),
+		},
+		{
+			name: "candidate generation usage limit",
+			generator: fail({ reason: "limit_reached" as const }),
+		},
+	])(
+		"sets the media to failed with a reason on $name",
+		async ({ generator }) => {
+			const fakes = createClipFakes();
+			processingMedia(fakes);
+			await runProcessingToEnd(
+				fakes,
+				new FakeTranscription(() => okSegments([0, 1000, "hello"])),
+				new FakeCandidateGenerator(() => generator),
+			);
+			const state = fakes.state.media.get(fakeMediaId)?.processingState;
+			expect(state?.kind).toBe("failed");
+			expect(
+				(state as { reason: string } | undefined)?.reason.trim().length,
+			).toBeGreaterThan(0);
+		},
+	);
+
+	it("runs a failed media again and produces candidates after the AI recovers", async () => {
+		const fakes = createClipFakes();
+		processingMedia(fakes);
+		let transcriptionOutcome: FakeTranscriptionOutcome = fail({
+			reason: "service_failed" as const,
+		});
+		const transcription = new FakeTranscription(() => transcriptionOutcome);
+		const generator = new FakeCandidateGenerator(validProposals);
+		await runProcessingToEnd(fakes, transcription, generator);
+		expect(fakes.state.media.get(fakeMediaId)?.processingState.kind).toBe(
+			"failed",
+		);
+
+		transcriptionOutcome = okSegments([0, 1000, "hello"]);
+		const restarted = await startTranscription(
+			{
+				sourceMedia: fakes.sourceMedia,
+				tenantUserOrganizations: fakes.tenantUserOrganizations,
+				audioChunks: fakes.audioChunks,
+				queue: fakes.queue,
+			},
+			{
+				actor: fullClipActor(),
+				tenantId: fixtureTenantId,
+				sourceMediaId: fakeMediaId,
+			},
+		);
+		expect(restarted.ok).toBe(true);
+		expect(fakes.state.media.get(fakeMediaId)?.processingState.kind).toBe(
+			"processing",
+		);
+
+		await runProcessingToEnd(fakes, transcription, generator);
+		expect(fakes.state.media.get(fakeMediaId)?.processingState.kind).not.toBe(
+			"failed",
+		);
+		expect(fakes.state.candidates.size).toBe(2);
 	});
 });
