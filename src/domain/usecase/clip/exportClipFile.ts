@@ -136,8 +136,6 @@ const candidatesFor = async (
 	for (const id of ids) {
 		const candidate = await deps.clipCandidates.findById(tenantId, id);
 		if (!candidate) return fail({ reason: "not_found" });
-		if (candidate.status !== "adopted")
-			return fail({ reason: "candidate_not_adopted" });
 		const source = await deps.sourceMedia.findById(
 			tenantId,
 			candidate.sourceMediaId,
@@ -152,6 +150,8 @@ const candidatesFor = async (
 			)
 		)
 			return fail({ reason: "forbidden" });
+		if (candidate.status !== "adopted")
+			return fail({ reason: "candidate_not_adopted" });
 		candidates.push(candidate);
 		media.push(source);
 	}

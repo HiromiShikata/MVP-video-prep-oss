@@ -201,7 +201,8 @@ const parseExportRequest = (value: unknown): ExportClipFileInput | null => {
 	if (
 		(value.format === "srt" || value.format === "csv") &&
 		Array.isArray(value.clipCandidateIds) &&
-		value.clipCandidateIds.every((id) => typeof id === "string")
+		value.clipCandidateIds.every((id) => typeof id === "string") &&
+		new Set(value.clipCandidateIds).size === value.clipCandidateIds.length
 	) {
 		return { format: value.format, clipCandidateIds: value.clipCandidateIds };
 	}
@@ -493,6 +494,7 @@ clipRoutes.get("/exports", async (c) => {
 		tenantIdOf(c),
 	)) {
 		const deps = createClipDependencies(c.env);
+		const organizationIds = await organizationIdsOfMedia(deps, media);
 		if (
 			!permitMediaAccess({
 				actor: actorOf(c),
@@ -500,7 +502,15 @@ clipRoutes.get("/exports", async (c) => {
 				permissionCode: "export",
 				operation: "view",
 				createdByTenantUserId: media.registeredByTenantUserId,
-				organizationIds: await organizationIdsOfMedia(deps, media),
+				organizationIds,
+			}) ||
+			!permitMediaAccess({
+				actor: actorOf(c),
+				tenantId: tenantIdOf(c),
+				permissionCode: "media",
+				operation: "view",
+				createdByTenantUserId: media.registeredByTenantUserId,
+				organizationIds,
 			})
 		)
 			continue;
