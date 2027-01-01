@@ -333,7 +333,7 @@ describe("exports", () => {
 			actor: fullClipActor(),
 			tenantId,
 			exportJobId: "job-3",
-			request: { format: "srt", clipCandidateId: "candidate-a" },
+			request: { format: "srt", clipCandidateIds: ["candidate-a"] },
 		});
 		expect(result).toEqual({
 			ok: false,
