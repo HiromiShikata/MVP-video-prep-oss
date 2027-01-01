@@ -1,6 +1,3 @@
-// Scene runner for the StyleCut acceptance criteria. It runs against the local
-// worker started by start-server.sh (fake Workers AI). Each scene records the
-// requests it made (method, path, status) and a screenshot where the screen matters.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -99,7 +96,6 @@ const r2List = (): string[] =>
 		.split("\n")
 		.filter((x) => x.length > 0);
 const r2Files = (): number => r2List().length;
-// R2 files present before and missing after: the names show what the scheduled run removed.
 const r2Removed = (beforeList: string[], afterList: string[]): string[] => {
 	const after = new Set(afterList);
 	return beforeList.filter((f) => !after.has(f));
@@ -161,7 +157,6 @@ const uiLogin = async (page: Page, email: string, password: string) => {
 	await sleep(1500);
 };
 
-// Silent 16 kHz mono 16-bit WAV of the given length, the format the browser sends.
 const wavSilence = (ms: number): Buffer => {
 	const samples = Math.round((ms / 1000) * 16000);
 	const data = samples * 2;
@@ -237,7 +232,6 @@ const uploadMedia = async (
 	return { ok: complete.status < 300, created, id, complete };
 };
 
-// Uploads a reference video of a style guide: parts, complete, one frame, audio chunks.
 const uploadReference = async (ctx: APIRequestContext, tenant: string, guide: string, videoId: string, durationSeconds: number) => {
 	const base = `/api/tenants/${tenant}/style-guides/${guide}/reference-videos/${videoId}`;
 	const bytes = readFileSync(FIXTURE);
@@ -286,7 +280,6 @@ async function mainSet(browser: Browser) {
 	const editor2 = await pwRequest.newContext();
 	const anon = await pwRequest.newContext();
 
-	// Setup (not a scene): SuperAdmin, two tenants, owners accept their invitations.
 	await api(sa, "POST", "/api/session", SA);
 	const tA = await api(sa, "POST", "/api/tenants", {
 		name: "Tenant A",
@@ -316,7 +309,6 @@ async function mainSet(browser: Browser) {
 	const B = `${S.B}`;
 	reqLog = [];
 
-	// Roles and invitations used by the scenes.
 	const editorRole = await api(ownerA, "POST", `/api/tenants/${A}/roles`, {
 		name: "Editor",
 		permissions: roleBody([
@@ -368,7 +360,6 @@ async function mainSet(browser: Browser) {
 	);
 	reqLog = [];
 
-	// ---------- Criterion 1: invitation shown once, only the hash stored ----------
 	await scene(1, "1a", "SuperAdmin creates a tenant; owner invitation link is in the creation response", "SuperAdmin", "201 with acceptUrl", async () => ({
 		ok: tA.status === 201 && !!S.tokenOwnerA,
 		response: `POST /api/tenants -> ${tA.status}; acceptUrl in response: ${!!S.tokenOwnerA}`,
@@ -408,7 +399,6 @@ async function mainSet(browser: Browser) {
 		return { ok: page.url().includes("/tenants/new"), response: "UI direct URL", shot: s };
 	});
 
-	// ---------- Criterion 2: invitation accept / refusal ----------
 	await scene(2, "2a", "Invited person accepts via the link screen and the dashboard opens signed in", "Invitee (UI)", "dashboard of tenant A", async () => {
 		const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 		const page = await ctx.newPage();
@@ -463,7 +453,6 @@ async function mainSet(browser: Browser) {
 		return { ok, response: `URL: ${page.url().replace(BASE, "")}`, shot: s };
 	});
 
-	// ---------- Criterion 3: roles and the seven permissions ----------
 	await scene(3, "3a", "Owner creates a role with all seven permission codes and reads it back", "Owner A", "201, 7 permissions", async () => {
 		const c = await api(ownerA, "POST", `/api/tenants/${A}/roles`, { name: "Full", permissions: ALL_SEVEN, organizationIds: [] });
 		const id = idOf(c.body?.role) ?? idOf(c.body);
@@ -484,7 +473,6 @@ async function mainSet(browser: Browser) {
 		return { ok: r.status === 403, response: `POST roles -> ${r.status}` };
 	});
 
-	// ---------- Criterion 4: no permission -> hidden and 403; other tenant -> 404 ----------
 	await scene(4, "4a", "Owner lists users (has view)", "Owner A", "200", async () => {
 		const r = await api(ownerA, "GET", `/api/tenants/${A}/users`);
 		return { ok: r.status === 200, response: `GET users -> ${r.status}` };
@@ -528,7 +516,6 @@ async function mainSet(browser: Browser) {
 		return { ok: c.includes("owner-a@example.com"), response: `own email shown: ${c.includes("owner-a@example.com")}`, shot: s };
 	});
 
-	// ---------- Criterion 5: organizations, membership, suspension, CSV import ----------
 	await scene(5, "5a", "Owner creates an organization", "Owner A", "201", async () => {
 		const r = await api(ownerA, "POST", `/api/tenants/${A}/organizations`, { name: "Ops" });
 		return { ok: r.status === 201 && orgSales.status === 201, response: `POST organizations (Ops) -> ${r.status}; setup Sales -> ${orgSales.status}` };
@@ -544,7 +531,6 @@ async function mainSet(browser: Browser) {
 		const r = await api(editor, "PATCH", `/api/tenants/${A}/users/${S.editorUser}`, { status: "suspended" });
 		return { ok: r.status === 403, response: `PATCH user -> ${r.status}` };
 	});
-	// Suspension: the open session ends, sign-in is refused like a wrong password, and release restores sign-in.
 	const openSession = await pwRequest.newContext();
 	await api(openSession, "POST", "/api/session", { email: "editor-a@example.com", password: PWD });
 	await scene(5, "5d", "Owner suspends the editor: the editor's open session ends and tenant data is refused", "Owner A -> Editor", "200; session and data 4xx", async () => {
@@ -591,7 +577,6 @@ async function mainSet(browser: Browser) {
 		return { ok: n >= 1, response: `file inputs: ${n}`, shot: s };
 	});
 
-	// ---------- Criterion 6: style guide, rules, reference video ----------
 	const g = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, { name: "Guide A" });
 	S.guideA = idOf(g.body?.styleGuide) ?? idOf(g.body);
 	const gB = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, { name: "Guide B (no rules)" });
@@ -644,7 +629,6 @@ async function mainSet(browser: Browser) {
 		return { ok: page.url().includes(S.guideA), response: "UI direct URL", shot: s };
 	});
 
-	// ---------- Criterion 7: rights confirmation ----------
 	await scene(7, "7a", "Media registered without the rights check is refused", "Owner A", "4xx", async () => {
 		const r = await api(ownerA, "POST", `/api/tenants/${A}/source-media`, { name: "no-rights", durationSeconds: 20, contentType: "video/mp4", rightsConfirmed: false });
 		return { ok: r.status >= 400 && r.status < 500, response: `rightsConfirmed false -> ${r.status} ${r.body?.error?.code ?? ""}` };
@@ -676,7 +660,6 @@ async function mainSet(browser: Browser) {
 		return { ok: before && boxCount > 0 && !after, response: `disabled before ${before}; checkboxes ${boxCount}; disabled after ${after}`, shot: s };
 	});
 
-	// ---------- Criterion 8: transcript, candidates, adopt/exclude/revise ----------
 	await scene(8, "8a", "Transcript created from the media", "Owner A", "202, then transcript 200", async () => {
 		const r = await api(ownerA, "POST", `/api/tenants/${A}/source-media/${S.mediaA}/transcript`, {});
 		if (r.status === 202) await waitFor(async () => /"(complete|completed|failed)"/.test((await mediaState(ownerA, A, S.mediaA)).text));
@@ -733,7 +716,6 @@ async function mainSet(browser: Browser) {
 		return { ok: ok && again, response: `proposed title shown ${ok}; after reload ${again}`, shot: `${s}; ${s2}` };
 	});
 
-	// ---------- Criterion 9: subtitles and checks ----------
 	await scene(9, "9a", "Subtitle draft edited line by line and read back", "Owner A", "200, 2 lines", async () => {
 		const d = await api(ownerA, "POST", `/api/tenants/${A}/clip-candidates/${c("Normal clip")}/subtitles`, {});
 		const p = await api(ownerA, "PUT", `/api/tenants/${A}/clip-candidates/${c("Normal clip")}/subtitles`, { lines: [{ startMs: 0, endMs: 2000, text: "First line" }, { startMs: 2000, endMs: 4000, text: "Second line" }] });
@@ -777,7 +759,6 @@ async function mainSet(browser: Browser) {
 		return { ok: page.url().includes("/checks"), response: "UI direct URL", shot: s };
 	});
 
-	// ---------- Criterion 10: exports ----------
 	const runExport = async (ctx: APIRequestContext, body: unknown) => {
 		const created = await api(ctx, "POST", `/api/tenants/${A}/exports`, body);
 		const jobId = idOf(created.body?.exportJob) ?? idOf(created.body?.job) ?? idOf(created.body);
@@ -814,7 +795,6 @@ async function mainSet(browser: Browser) {
 		return { ok: page.url().endsWith(`/tenants/${A}/exports`), response: "UI direct URL", shot: s };
 	});
 
-	// ---------- Criterion 12: dashboard counts ----------
 	await scene(12, "12a", "Dashboard returns the four counts and they match the lists", "Owner A", "200; counts equal lists", async () => {
 		const d = await api(ownerA, "GET", `/api/tenants/${A}/dashboard`);
 		const l = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${S.mediaA}/clip-candidates`);
@@ -842,7 +822,6 @@ async function mainSet(browser: Browser) {
 		return { ok: moved, response: `URL after click: ${page.url().replace(BASE, "")}`, shot: `${s1}; ${s2}` };
 	});
 
-	// ---------- Criterion 15: CSV formula neutralisation ----------
 	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("=1+1")}`, { action: "adopt" });
 	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("+1")}`, { action: "adopt" });
 	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("-Intro")}`, { action: "adopt" }).catch(() => {});
@@ -863,7 +842,6 @@ async function mainSet(browser: Browser) {
 		return { ok: csvText.includes("Normal clip") && !csvText.includes("'Normal clip"), response: `contains Normal clip ${csvText.includes("Normal clip")}` };
 	});
 
-	// ---------- Criterion 13: 23 screens at 1280 and 390 ----------
 	const screens: Array<[string, string]> = [
 		["login", "/login"], ["tenants", "/tenants"], ["tenant-new", "/tenants/new"], ["invitation-accept", "/invitations/accept?token=none"],
 		["profile", "/profile"], ["dashboard", `/tenants/${A}`], ["users", `/tenants/${A}/users`], ["user-import", `/tenants/${A}/users/imports/new`],
@@ -908,7 +886,6 @@ async function mainSet(browser: Browser) {
 		return { ok: h > 0, response: `headings ${h}`, shot: s };
 	});
 
-	// ---------- Criterion 11: retention via the scheduled handler (last) ----------
 	const up = await uploadMedia(ownerA, A, "Retention target", 20, true);
 	const keep = S.mediaA;
 	const target = up.id;
@@ -935,7 +912,6 @@ async function mainSet(browser: Browser) {
 			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; removed R2 files: ${S.r2Removed}; children ${S.children}`,
 		};
 	});
-	// Media whose retention has passed but whose processing never started: the scheduled run deletes it too.
 	const neverCreated = await api(ownerA, "POST", `/api/tenants/${A}/source-media`, {
 		name: "Retention never processed",
 		durationSeconds: 20,
@@ -988,7 +964,6 @@ async function limitSet(browser: Browser) {
 			return { ok: r.status === 202 && /"(complete|completed|failed)"/.test(st.text), response: `POST transcript ${r.status}; state ${st.text.match(/"(complete|completed|failed)"/)?.[0] ?? "?"}`, note: st.text.slice(0, 400) };
 		});
 	}
-	// Without RETENTION_DELETION_ENABLED=true the scheduled run must delete nothing.
 	const flagOff = await uploadMedia(ownerA, A, "Retention with flag off", 20, true);
 	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${flagOff.id}'`);
 	const offBefore = r2List();
