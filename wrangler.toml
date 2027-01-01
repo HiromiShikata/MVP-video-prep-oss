@@ -24,6 +24,9 @@ bucket_name = "stylecut-media"
 [vars]
 # Transcription minutes the whole app may use per UTC day (criterion 6).
 TRANSCRIPTION_DAILY_LIMIT_MINUTES = "180"
+# Without an environment name the Worker keeps retention deletion off. Deploy with
+# `wrangler deploy --env production` to run it (see README).
+RETENTION_DELETION_ENABLED = "false"
 
 [ai]
 binding = "AI"
@@ -43,10 +46,6 @@ dead_letter_queue = "stylecut-clip-jobs-dead-letter"
 # and marking processing that made no progress as failed.
 crons = ["0 0 * * *"]
 
-# Without an environment name the Worker keeps retention deletion off. Deploy with
-# `wrangler deploy --env production` to run it (see README).
-[vars]
-RETENTION_DELETION_ENABLED = "false"
 
 # The deployed environment declares its own bindings, triggers and vars, because
 # wrangler does not inherit them into an environment.
