@@ -911,7 +911,7 @@ async function mainSet(browser: Browser) {
 		return {
 			note: `child rows left: ${children}`,
 			ok: Number(rows[0]?.n) === 0 && get.status === 404 && after < before && targetFiles.length > 0 && targetFiles.every((f) => removed.includes(f)),
-			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; removed R2 files: ${S.r2Removed}; children ${S.children}`,
+			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; media R2 files ${targetFiles.length}, removed ${targetFiles.filter((f) => removed.includes(f)).length}; removed R2 files: ${S.r2Removed}; children ${S.children}`,
 		};
 	});
 	const neverCreated = await api(ownerA, "POST", `/api/tenants/${A}/source-media`, {
