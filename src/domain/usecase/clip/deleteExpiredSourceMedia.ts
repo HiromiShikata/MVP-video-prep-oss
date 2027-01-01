@@ -10,7 +10,7 @@ export type DeleteExpiredSourceMediaError = {
 };
 
 const isInProgress = (processingState: ProcessingState): boolean =>
-	processingState.kind === "waiting" || processingState.kind === "processing";
+	processingState.kind === "processing";
 
 export const deleteExpiredSourceMedia = async (
 	deps: {

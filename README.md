@@ -1,10 +1,19 @@
 # StyleCut
 
-StyleCut is the planned name of a web app for cutting clips from source videos. This repository currently holds only its foundation; no clip, subtitle, or export feature is implemented yet.
+StyleCut is the planned name of a web app for cutting clips from source videos. This repository holds the Worker API, its domain logic, the React screens, and the deployment configuration for clip candidates, clip checks, subtitles, exports, source media, style guides, tenants, users, roles, and invitations.
 
 ## Status
 
-This repository holds the foundation: the Worker entry, the React entry with the shared theme, the app shell, the CI workflow, and the import-direction check. Domain logic, the feature screens, and deployment are not in this repository yet and are added in later pull requests.
+This repository holds:
+
+- the Worker entry and its API routes, including clip routes and the retention use case that deletes expired source media;
+- the domain logic for clips, processing states, CSV export, and the shared CSV escape;
+- the React entry with the shared theme, the app shell, and one screen module per feature, each with Storybook stories for its components;
+- the dashboard, which shows an empty state when no item needs action;
+- the CI workflow and the import-direction check;
+- the `production` environment in `wrangler.toml`, which declares its bindings. Merging a change here does not deploy it.
+
+The retention use case is controlled by the `RETENTION_DELETION_ENABLED` variable. It is `"false"` both at the top level and in the `production` environment of `wrangler.toml`, so the retention use case deletes no media until that variable is changed.
 
 ## Stack
 
@@ -21,7 +30,7 @@ Requires Node.js 22 or later and pnpm 10.
 pnpm install
 ```
 
-`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the unit tests affected by the push.
+`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the tests related to the push in both the `unit` and `workers-runtime` projects (see "Test groups" under Commands).
 
 ## Commands
 

@@ -10,6 +10,13 @@ const cards = dashboardCards({
 	failedExportCount: 0,
 }).map((card) => ({ ...card, href: `/tenants/t1/${card.section}` }));
 
+const emptyCards = dashboardCards({
+	proposedClipCandidateCount: 0,
+	fixCheckCount: 0,
+	failedSourceMediaCount: 0,
+	failedExportCount: 0,
+}).map((card) => ({ ...card, href: `/tenants/t1/${card.section}` }));
+
 const baseProps: DashboardViewProps = {
 	state: { status: "loaded", data: cards },
 	onRetry: () => {},
@@ -68,5 +75,21 @@ describe("DashboardView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+
+	it("shows the empty state when every count is 0", () => {
+		const markup = renderToStaticMarkup(
+			<DashboardView
+				state={{ status: "loaded", data: emptyCards }}
+				onRetry={() => {}}
+			/>,
+		);
+		expect(markup).toContain("ダッシュボード");
+		expect(markup).toContain("対応する項目はありません。");
+	});
+
+	it("does not show the empty state when at least one count is above 0", () => {
+		const markup = renderToStaticMarkup(<DashboardView {...baseProps} />);
+		expect(markup).not.toContain("対応する項目はありません。");
 	});
 });

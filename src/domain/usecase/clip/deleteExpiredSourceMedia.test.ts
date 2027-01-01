@@ -54,13 +54,13 @@ const makeDeps = (expired: readonly SourceMedia[]) => {
 const now = "2026-03-01T00:00:00Z";
 
 describe("deleteExpiredSourceMedia", () => {
-	it("keeps expired media whose processing is in progress and deletes expired media whose processing is finished", async () => {
+	it("keeps expired media only while its processing is running, and deletes waiting, completed and failed expired media", async () => {
 		const cases: readonly {
 			name: string;
 			processingState: ProcessingState;
 			deleted: boolean;
 		}[] = [
-			{ name: "waiting", processingState: { kind: "waiting" }, deleted: false },
+			{ name: "waiting", processingState: { kind: "waiting" }, deleted: true },
 			{
 				name: "processing",
 				processingState: { kind: "processing", stage: "transcript" },

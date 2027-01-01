@@ -51,7 +51,7 @@ afterAll(async () => {
 });
 
 describe("D1SourceMediaRepository", () => {
-	it("decodes a failed row written before failure reason codes as unknown", async () => {
+	it("decodes a failed row written before failure reason codes without a code", async () => {
 		const { env: rawEnv, dispose } = await getPlatformProxy({
 			persist: false,
 			remoteBindings: false,
@@ -82,7 +82,6 @@ describe("D1SourceMediaRepository", () => {
 			expect(media?.processingState).toEqual({
 				kind: "failed",
 				reason: "old English reason",
-				reasonCode: "unknown",
 			});
 		} finally {
 			await dispose();

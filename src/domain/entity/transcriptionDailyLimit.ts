@@ -4,9 +4,9 @@ export const TRANSCRIPTION_DAILY_LIMIT_MINUTES_DEFAULT = 180;
 
 /** The audio seconds the whole application may transcribe per UTC day. An unset value takes the default; a value that is not a positive integer is refused. */
 export const transcriptionDailyLimitSeconds = (
-	minutesFromEnv: string | undefined,
+	minutesFromEnv: string | null,
 ): number => {
-	if (minutesFromEnv === undefined || minutesFromEnv === "")
+	if (minutesFromEnv === null || minutesFromEnv === "")
 		return TRANSCRIPTION_DAILY_LIMIT_MINUTES_DEFAULT * 60;
 	if (!/^[1-9]\d*$/.test(minutesFromEnv))
 		throw new Error(
