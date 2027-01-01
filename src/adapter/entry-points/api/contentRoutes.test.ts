@@ -28,7 +28,6 @@ import type { ExternalServiceError } from "../../../domain/usecase/adapter-inter
 type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
 let platform: Platform | undefined;
 
-// One runtime serves the whole file, started once in beforeAll; each test starts from an empty database and bucket.
 beforeAll(async () => {
 	platform = await getPlatformProxy({
 		persist: false,
@@ -85,8 +84,6 @@ const createSchema = async (db: D1Database) => {
 };
 
 const applyDatabaseSetup = async (db: D1Database) => {
-	// Its own call: D1 prepares every statement of a batch before running it, so the INSERT below cannot be in the same batch.
-	// IF NOT EXISTS: one test drops the tenants table to force a failure, and the next test needs it again.
 	await db
 		.prepare(
 			"CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL, source_media_retention_days INTEGER NOT NULL, created_at TEXT NOT NULL)",
