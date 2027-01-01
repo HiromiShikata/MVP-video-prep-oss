@@ -25,7 +25,6 @@ import {
 } from "../entity/invitation";
 import type { TenantUser } from "../entity/tenantUser";
 import type { User } from "../entity/user";
-import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
 import { addSecondsToTimestamp } from "../entity/timestamp";
 import { type DomainResult, fail, succeed } from "../result";
 import {

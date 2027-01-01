@@ -24,10 +24,9 @@ export const RoleListUseCase =
 					left.name.localeCompare(right.name) ||
 					left.id.localeCompare(right.id),
 			);
-		const memberCounts =
-			(await d.roleRepository.findActiveMemberCountsByTenant?.(
-				input.actor.tenantId,
-			)) ?? new Map<string, number>();
+		const memberCounts = await d.roleRepository.findActiveMemberCountsByTenant(
+			input.actor.tenantId,
+		);
 		const values = [];
 		for (const role of roles) {
 			const permissions = effectivePermissionsOfRole(

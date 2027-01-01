@@ -71,11 +71,22 @@ export class D1OrganizationRepository implements OrganizationRepository {
 	async findActiveMemberCountsByTenant(
 		tenantId: string,
 	): Promise<ReadonlyMap<string, number>> {
-		return findActiveMemberCountsByTenant(this.db, tenantId, {
-			parentTable: "organizations",
-			assignmentTable: "tenant_user_organizations",
-			parentIdColumn: "organization_id",
-		});
+		const result = await this.db
+			.prepare(
+				`SELECT organizations.id, COUNT(DISTINCT tenant_users.id) AS member_count
+				 FROM organizations
+				 LEFT JOIN tenant_user_organizations
+				   ON tenant_user_organizations.organization_id = organizations.id
+				 LEFT JOIN tenant_users
+				   ON tenant_users.id = tenant_user_organizations.tenant_user_id
+				  AND tenant_users.tenant_id = organizations.tenant_id
+				  AND tenant_users.status = 'active'
+				 WHERE organizations.tenant_id = ?
+				 GROUP BY organizations.id`,
+			)
+			.bind(tenantId)
+			.all<{ id: string; member_count: number }>();
+		return new Map(result.results.map((row) => [row.id, row.member_count]));
 	}
 
 	async save(organization: Organization): Promise<void> {

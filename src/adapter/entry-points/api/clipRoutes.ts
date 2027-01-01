@@ -36,6 +36,7 @@ import { listStyleGuides } from "../../../domain/usecase/styleGuide/listStyleGui
 import { D1TenantUserOrganizationRepository } from "../../repository/d1/D1TenantUserOrganizationRepository";
 import {
 	downloadExport,
+	listAdoptedClipCandidates,
 	listExports,
 	requestExport,
 	runExport,
@@ -44,8 +45,6 @@ import {
 import { createClipDependencies } from "../../../worker/clipDependencies";
 import { isRecord } from "../../external/workersAi/workersAiRunner";
 import type { WorkerEnv } from "../../../worker/env";
-import { permitMediaAccess } from "../../../domain/usecase/clip/permitMediaAccess";
-import { organizationIdsOfMedia } from "../../../domain/usecase/clip/mediaOrganizations";
 import { attachmentContentDisposition } from "./contentDisposition";
 
 type Variables = { actor: PermissionActor | undefined };
@@ -482,51 +481,28 @@ clipRoutes.get("/clip-candidates/:clipCandidateId/checks", async (c) => {
 });
 
 clipRoutes.get("/exports", async (c) => {
-	const result = await listExports(createClipDependencies(c.env), {
-		actor: actorOf(c),
-		tenantId: tenantIdOf(c),
-	});
-	if (!result.ok) {
-		return respond(c, result, 200);
+	const deps = createClipDependencies(c.env);
+	const input = { actor: actorOf(c), tenantId: tenantIdOf(c) };
+	const history = await listExports(deps, input);
+	if (!history.ok) {
+		return respond(c, history, 200);
 	}
-	const adoptedCandidates = [];
-	for (const media of await createClipDependencies(c.env).sourceMedia.findAll(
-		tenantIdOf(c),
-	)) {
-		const deps = createClipDependencies(c.env);
-		const organizationIds = await organizationIdsOfMedia(deps, media);
-		if (
-			!permitMediaAccess({
-				actor: actorOf(c),
-				tenantId: tenantIdOf(c),
-				permissionCode: "export",
-				operation: "view",
-				createdByTenantUserId: media.registeredByTenantUserId,
-				organizationIds,
-			}) ||
-			!permitMediaAccess({
-				actor: actorOf(c),
-				tenantId: tenantIdOf(c),
-				permissionCode: "media",
-				operation: "view",
-				createdByTenantUserId: media.registeredByTenantUserId,
-				organizationIds,
-			})
-		)
-			continue;
-		for (const candidate of await deps.clipCandidates.findBySourceMedia(
-			tenantIdOf(c),
-			media.id,
-		))
-			if (candidate.status === "adopted")
-				adoptedCandidates.push({
-					id: candidate.id,
-					title: candidate.title,
-					startSeconds: candidate.startSeconds,
-					endSeconds: candidate.endSeconds,
-				});
+	const adopted = await listAdoptedClipCandidates(deps, input);
+	if (!adopted.ok) {
+		return respond(c, adopted, 200);
 	}
-	return c.json({ adoptedCandidates, history: result.value }, 200);
+	return c.json(
+		{
+			adoptedCandidates: adopted.value.map((candidate) => ({
+				id: candidate.id,
+				title: candidate.title,
+				startSeconds: candidate.startSeconds,
+				endSeconds: candidate.endSeconds,
+			})),
+			history: history.value,
+		},
+		200,
+	);
 });
 
 clipRoutes.post("/exports", async (c) => {

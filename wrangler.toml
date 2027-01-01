@@ -42,3 +42,43 @@ dead_letter_queue = "stylecut-clip-jobs-dead-letter"
 # Daily work at 00:00 UTC: retention deletion of expired source media (criterion 11)
 # and marking processing that made no progress as failed.
 crons = ["0 0 * * *"]
+
+# Without an environment name the Worker keeps retention deletion off. Deploy with
+# `wrangler deploy --env production` to run it (see README).
+[vars]
+RETENTION_DELETION_ENABLED = "false"
+
+# The deployed environment declares its own bindings, triggers and vars, because
+# wrangler does not inherit them into an environment.
+[env.production.assets]
+directory = "./dist/web"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "stylecut"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[env.production.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "stylecut-media"
+
+[env.production.ai]
+binding = "AI"
+
+[[env.production.queues.producers]]
+binding = "CLIP_QUEUE"
+queue = "stylecut-clip-jobs"
+
+[[env.production.queues.consumers]]
+queue = "stylecut-clip-jobs"
+max_retries = 3
+dead_letter_queue = "stylecut-clip-jobs-dead-letter"
+
+[env.production.triggers]
+crons = ["0 0 * * *"]
+
+[env.production.vars]
+RETENTION_DELETION_ENABLED = "true"
