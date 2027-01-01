@@ -66,8 +66,8 @@ test("Owner imports organizations and users, creates a role, invites a member an
 		.getByLabel("ファイルを選ぶ")
 		.setInputFiles(
 			csvFile([
-				"email,name,displayLanguage,organizationName",
-				`${memberEmail},${memberName},ja,Example Org A`,
+				"email,name,organizationName",
+				`${memberEmail},${memberName},Example Org A`,
 			]),
 		);
 	await owner.getByRole("button", { name: "検証", exact: true }).click();
