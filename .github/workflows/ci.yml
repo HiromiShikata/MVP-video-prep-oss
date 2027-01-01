@@ -102,3 +102,35 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+  e2e-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Choose a free port for the real worker
+        id: port
+        run: |
+          PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{process.stdout.write(String(s.address().port));s.close()})")
+          echo "port=$PORT" >> "$GITHUB_OUTPUT"
+      - name: Run the real-worker specs shard
+        env:
+          REAL_SERVER_PORT: ${{ steps.port.outputs.port }}
+        run: pnpm exec playwright test --config playwright.real.config.ts --shard=${{ matrix.shard }}/3
+      - name: Upload the traces of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-real-traces-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore

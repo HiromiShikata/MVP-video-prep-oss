@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 8787;
+const port = Number(process.env.REAL_SERVER_PORT ?? 8787);
 
 /** The end-to-end run against the real worker with local D1, R2 and queue. */
 export default defineConfig({
@@ -11,7 +11,7 @@ export default defineConfig({
 	workers: 1,
 	use: {
 		baseURL: `http://127.0.0.1:${port}`,
-		trace: "off",
+		trace: "retain-on-failure",
 		actionTimeout: 20_000,
 	},
 	projects: [
