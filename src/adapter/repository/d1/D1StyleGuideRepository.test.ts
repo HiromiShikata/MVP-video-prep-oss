@@ -110,6 +110,7 @@ describe("D1StyleGuideRepository", () => {
 				fileKey: "tenants/tenant-a/reference-videos/video-a",
 				durationSeconds: 30,
 				kind: "finished" as const,
+				fileName: null,
 			};
 			await repository.save(guide);
 			await repository.saveRule(rule);
