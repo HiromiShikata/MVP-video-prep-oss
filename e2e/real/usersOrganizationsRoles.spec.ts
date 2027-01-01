@@ -109,7 +109,10 @@ test("Owner imports organizations and users, creates a role, invites a member an
 	// The invitee accepts the link in a browser of their own, and becomes a member.
 	const inviteeContext = await newBrowserContext(browser);
 	const invitee = await inviteeContext.newPage();
-	const invite = new URL(inviteUrl ?? "", "http://127.0.0.1:8787");
+	const invite = new URL(
+		inviteUrl ?? "",
+		`http://127.0.0.1:${process.env.REAL_SERVER_PORT ?? 8787}`,
+	);
 	await invitee.goto(invite.pathname + invite.search);
 	await invitee.getByLabel("名前").fill("Example Invitee");
 	await invitee.locator("#invitation-password").fill(inviteePassword);

@@ -71,7 +71,9 @@ export const shot = async (page: Page, name: string) => {
 };
 
 export const newBrowserContext = (browser: Browser): Promise<BrowserContext> =>
-	browser.newContext({ baseURL: "http://127.0.0.1:8787" });
+	browser.newContext({
+		baseURL: `http://127.0.0.1:${process.env.REAL_SERVER_PORT ?? 8787}`,
+	});
 
 export type TenantFixture = {
 	tenantBase: string;
@@ -117,7 +119,10 @@ export const createTenantWithOwner = async (
 
 	const ownerContext = await newBrowserContext(browser);
 	const ownerPage = await ownerContext.newPage();
-	const invite = new URL(inviteUrl, "http://127.0.0.1:8787");
+	const invite = new URL(
+		inviteUrl,
+		`http://127.0.0.1:${process.env.REAL_SERVER_PORT ?? 8787}`,
+	);
 	await ownerPage.goto(invite.pathname + invite.search);
 	await ownerPage.getByLabel("名前").fill("Example Owner");
 	await ownerPage.locator("#invitation-password").fill(ownerPassword);

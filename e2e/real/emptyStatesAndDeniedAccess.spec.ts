@@ -56,7 +56,10 @@ test("a new tenant shows its empty states, and a member without the permission i
 
 	const viewerContext = await newBrowserContext(browser);
 	const viewer = await viewerContext.newPage();
-	const invite = new URL(inviteUrl ?? "", "http://127.0.0.1:8787");
+	const invite = new URL(
+		inviteUrl ?? "",
+		`http://127.0.0.1:${process.env.REAL_SERVER_PORT ?? 8787}`,
+	);
 	await viewer.goto(invite.pathname + invite.search);
 	await viewer.getByLabel("名前").fill("Example Viewer");
 	await viewer.locator("#invitation-password").fill(viewerPassword);

@@ -4,6 +4,7 @@ const port = process.env.E2E_PORT ?? "4173";
 
 export default defineConfig({
 	testDir: "./e2e",
+	testIgnore: ["**/real/**", "**/capture/**"],
 	timeout: 30_000,
 	expect: { timeout: 15_000 },
 	use: { trace: "retain-on-failure", baseURL: `http://127.0.0.1:${port}` },
