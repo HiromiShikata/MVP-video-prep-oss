@@ -103,6 +103,7 @@ describe("transitionProcessingState", () => {
 		const result = transitionProcessingState(processing, {
 			type: "fail",
 			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
 		});
 		expect(
 			result.ok && result.value.kind === "failed" ? result.value : null,

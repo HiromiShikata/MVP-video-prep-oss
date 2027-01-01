@@ -40,37 +40,33 @@ export type ProcessingTransitionError =
 	  }
 	| { reason: "failure_reason_empty" };
 
-const failureCodeOf = (
-	reason: string,
-	provided: ProcessingFailureCode | undefined,
-): ProcessingFailureCode => {
-	if (provided !== undefined) return provided;
-	if (reason.includes("limit")) return "usage_limit";
-	if (reason.includes("service")) return "service_failed";
-	return "job_failed";
-};
+const failureCodeValues: readonly ProcessingFailureCode[] = [
+	"stale",
+	"job_failed",
+	"usage_limit",
+	"service_failed",
+	"invalid_transcription",
+	"audio_incomplete",
+	"export_storage_failed",
+	"unknown",
+];
 
+/** A stored state without a valid code keeps no code, so a legacy row is not given one. */
 export const decodeProcessingState = (value: unknown): ProcessingState => {
 	if (typeof value !== "object" || value === null) return { kind: "waiting" };
 	const state = value as Record<string, unknown>;
 	if (state.kind !== "failed") return value as ProcessingState;
-	const codes: readonly ProcessingFailureCode[] = [
-		"stale",
-		"job_failed",
-		"usage_limit",
-		"service_failed",
-		"invalid_transcription",
-		"audio_incomplete",
-		"export_storage_failed",
-		"unknown",
-	];
+	const { reasonCode: storedCode, ...rest } = state;
+	const hasValidCode = failureCodeValues.includes(
+		storedCode as ProcessingFailureCode,
+	);
 	return {
-		...state,
+		...rest,
 		kind: "failed",
 		reason: typeof state.reason === "string" ? state.reason : "",
-		reasonCode: codes.includes(state.reasonCode as ProcessingFailureCode)
-			? (state.reasonCode as ProcessingFailureCode)
-			: "unknown",
+		...(hasValidCode
+			? { reasonCode: storedCode as ProcessingFailureCode }
+			: {}),
 	} as ProcessingState;
 };
 
@@ -88,20 +84,14 @@ export const transitionProcessingState = (
 		if (event.reason.trim() === "") {
 			return fail({ reason: "failure_reason_empty" });
 		}
-		return succeed(
-			state.stage === undefined
-				? {
-						kind: "failed",
-						reason: event.reason,
-						reasonCode: failureCodeOf(event.reason, event.reasonCode),
-					}
-				: {
-						kind: "failed",
-						reason: event.reason,
-						reasonCode: failureCodeOf(event.reason, event.reasonCode),
-						stage: state.stage,
-					},
-		);
+		return succeed({
+			kind: "failed",
+			reason: event.reason,
+			...(event.reasonCode === undefined
+				? {}
+				: { reasonCode: event.reasonCode }),
+			...(state.stage === undefined ? {} : { stage: state.stage }),
+		});
 	}
 	if (state.kind === "failed" && event.type === "retry") {
 		return succeed({ kind: "waiting" });
