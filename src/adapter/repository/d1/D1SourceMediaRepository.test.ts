@@ -132,4 +132,29 @@ describe("D1SourceMediaRepository", () => {
 		await repository.delete("media-a");
 		expect(await repository.findById("tenant-a", "media-a")).toBeNull();
 	});
+
+	it("reads a session stored before part sizes were kept as full-size parts", async () => {
+		if (platform === undefined) throw new Error("Platform was not started");
+		const env = toEnv(platform.env as Record<string, unknown>);
+		await applyMigration(env.DB);
+		await env.DB.prepare(
+			"INSERT INTO source_media_upload_sessions VALUES (?,?,?,?)",
+		)
+			.bind(
+				"tenant-legacy",
+				"media-legacy",
+				"upload-legacy",
+				JSON.stringify([{ partNumber: 1, etag: "etag-1" }]),
+			)
+			.run();
+		const repository = new D1SourceMediaRepository(env.DB);
+		expect(
+			await repository.findUploadSession("tenant-legacy", "media-legacy"),
+		).toEqual({
+			storageUploadId: "upload-legacy",
+			uploadedParts: [
+				{ partNumber: 1, etag: "etag-1", sizeBytes: 8 * 1024 * 1024 },
+			],
+		});
+	});
 });

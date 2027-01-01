@@ -3,6 +3,7 @@ import {
 	MEDIA_UPLOAD_MAX_TOTAL_BYTES,
 	UPLOAD_PART_MAX_BYTES,
 	UPLOAD_PART_MAX_NUMBER,
+	partsWithSizes,
 	uploadPartRefusal,
 } from "./mediaUploadLimit";
 
@@ -94,5 +95,17 @@ describe("media upload limits", () => {
 				name: c.name,
 				refusal: c.expected,
 			});
+	});
+
+	it("treats a stored part without a size as a full part", () => {
+		expect(
+			partsWithSizes([
+				{ partNumber: 1, etag: "e1", sizeBytes: 5 },
+				{ partNumber: 2, etag: "e2" },
+			]),
+		).toEqual([
+			{ partNumber: 1, etag: "e1", sizeBytes: 5 },
+			{ partNumber: 2, etag: "e2", sizeBytes: UPLOAD_PART_MAX_BYTES },
+		]);
 	});
 });
