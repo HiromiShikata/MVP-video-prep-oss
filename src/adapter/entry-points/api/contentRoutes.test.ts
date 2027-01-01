@@ -25,8 +25,6 @@ import type { ClipObservation } from "../../../domain/entity/clipCandidateCheck"
 import type { TranscriptSegment } from "../../../domain/entity/sourceMediaTranscript";
 import type { ExternalServiceError } from "../../../domain/usecase/adapter-interface/external/ExternalServiceError";
 
-vi.setConfig({ testTimeout: 30_000 });
-
 type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
 let platform: Platform | undefined;
 
