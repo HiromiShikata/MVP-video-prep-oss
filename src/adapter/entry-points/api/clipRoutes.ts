@@ -99,8 +99,6 @@ const statusOf = (reason: ClipUseCaseError["reason"]): ContentfulStatusCode => {
 		case "service_failed":
 		case "limit_reached":
 			return 502;
-		case "subtitle_lines_missing":
-			return 409;
 	}
 };
 
