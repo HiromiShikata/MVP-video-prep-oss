@@ -17,7 +17,6 @@ test("a new tenant shows its empty states, and a member without the permission i
 	const viewerEmail = `viewer-${suffix}@example.com`;
 	const viewerPassword = `e2e-viewer-${suffix}-pass`;
 
-	// Empty states of a tenant with nothing in it yet.
 	await owner.goto(`${fixture.tenantBase}/style-guides`);
 	await expect(owner.getByText("制作基準はまだありません")).toBeVisible();
 	await owner.goto(`${fixture.tenantBase}/source-media`);
@@ -29,7 +28,6 @@ test("a new tenant shows its empty states, and a member without the permission i
 		owner.getByRole("cell", { name: "Owner", exact: true }),
 	).toBeVisible();
 
-	// A role with no permission, given to a member through an invitation.
 	await owner.goto(`${fixture.tenantBase}/roles`);
 	await owner.getByRole("button", { name: "+ ロールを作成" }).click();
 	await owner.locator("#role-name").fill("Example no access");
@@ -67,7 +65,6 @@ test("a new tenant shows its empty states, and a member without the permission i
 	await viewer.getByRole("button", { name: "登録" }).click();
 	await viewer.waitForURL((url) => url.pathname === fixture.tenantBase);
 
-	// The member has no user permission, so the users screen is denied.
 	await viewer.goto(`${fixture.tenantBase}/users`);
 	await expect(
 		viewer.getByText("この画面を見る権限がありません"),

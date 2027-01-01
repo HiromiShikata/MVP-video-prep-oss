@@ -13,13 +13,28 @@ describe("wrangler.toml retention settings", () => {
 		expect(config.vars.RETENTION_DELETION_ENABLED).toBe("false");
 	});
 
-	it("turns retention deletion on in the production environment", () => {
+	it("keeps retention deletion off in the production environment until the owner approves it", () => {
 		const config = unstable_readConfig(
 			{ config: configPath, env: "production" },
 			readOptions,
 		);
 		expect(config.definedEnvironments).toContain("production");
-		expect(config.vars.RETENTION_DELETION_ENABLED).toBe("true");
+		expect(config.vars.RETENTION_DELETION_ENABLED).toBe("false");
+	});
+
+	it('sets retention deletion to "true" in no environment', () => {
+		const top = unstable_readConfig({ config: configPath }, readOptions);
+		const names = top.definedEnvironments ?? [];
+		expect(names).toContain("production");
+		const values = [
+			top.vars.RETENTION_DELETION_ENABLED,
+			...names.map(
+				(name) =>
+					unstable_readConfig({ config: configPath, env: name }, readOptions)
+						.vars.RETENTION_DELETION_ENABLED,
+			),
+		];
+		expect(values).not.toContain("true");
 	});
 
 	it("declares the bindings and the daily trigger again in the production environment", () => {

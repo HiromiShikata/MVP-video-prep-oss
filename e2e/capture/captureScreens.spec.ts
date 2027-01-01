@@ -9,14 +9,7 @@ import {
 	seedSampleData,
 } from "./seedSampleData";
 
-// Captures every screen of the app from the real local worker, at 1280 px
-// (PC) and 390 px (phone). The output directory comes from CAPTURE_DIR, set by
-// scripts/captureScreens.sh. The route list follows web/src/routing/routes.ts;
-// each path is checked against the router so a stale path fails the run.
-
 const outputDirectory = process.env.CAPTURE_DIR ?? "";
-// The content directory given to the capture, when it is given. With content,
-// no neutral sample text may remain on a page.
 const contentDirectory = process.env.CAPTURE_CONTENT_DIR || undefined;
 const neutralText = /Example|example\.com|サンプル/;
 const phoneScreenHeight = 844;
@@ -194,10 +187,6 @@ const screens: readonly ScreenSpec[] = [
 	},
 ];
 
-// Runs in the page. Each video is seeked to a frame inside it and the capture
-// waits until that frame is presented, so a screenshot never shows the grey
-// box of a video that has not decoded. A video that does not present a frame
-// makes the script reject with the reason.
 const drawVideoFramesScript = `(async () => {
 	const limitMs = 15000;
 	const withLimit = (promise, reason) =>
@@ -263,16 +252,12 @@ const drawVideoFramesScript = `(async () => {
 		if (video.videoWidth === 0 || video.readyState < 2) {
 			throw new Error("the video presented no picture");
 		}
-		// The browser draws its loading spinner over the frame until the data
-		// for the current position is buffered, so wait for that state too.
 		await withLimit(loaded(video), "the video never finished loading");
 		await withLimit(twoAnimationFrames(), "the page never repainted");
 	}
 	return videos.length;
 })()`;
 
-// Runs in the page just before the screenshot. It records each video's loading
-// state, so a capture shows whether the browser still loads or seeks the file.
 const videoStatesScript = `Array.from(document.querySelectorAll("video")).map((video) => {
 	const buffered = video.buffered.length
 		? video.buffered.end(video.buffered.length - 1).toFixed(1)
@@ -296,8 +281,6 @@ type Finding = {
 
 const settle = async (page: Page) => {
 	await page.waitForLoadState("load");
-	// Loading texts disappear when the data has arrived; a page that never
-	// shows one is ready as soon as the load event fired.
 	await page
 		.waitForFunction(
 			"!/読み込み中|Loading/.test(document.body.textContent)",
@@ -350,9 +333,6 @@ const capture = async (
 	const scrollHeight = (await page.evaluate(
 		"document.documentElement.scrollHeight",
 	)) as number;
-	// The viewport is made as tall as the page, so a bar fixed to the bottom
-	// of the screen sits at the bottom of the image, as on a device, instead
-	// of in the middle of a full-page capture.
 	const file = join(outputDirectory, `${screen.name}-${width.key}.png`);
 	await page.setViewportSize({
 		width: width.width,
@@ -441,8 +421,6 @@ test("captures every screen at PC and phone width", async ({ browser }) => {
 		}
 	}
 
-	// Each list screen once with no data: the empty tenant has no source media
-	// or style guide, so its list screens show the empty state.
 	const emptyScreens: readonly ScreenSpec[] = [
 		"tenant-users",
 		"tenant-organizations",

@@ -9,7 +9,6 @@ import type { InvitationLookup } from "../../domain/invitationAccept";
  */
 const invitationRepository = {
 	lookupInvitation: async (token: string): Promise<InvitationLookup> => {
-		// The worker answers with a flat `tenantName`; the screen reads `tenant.name`.
 		const answer = await browserApiClient.request<{
 			tenantName: string;
 			email: string;
@@ -29,7 +28,6 @@ const invitationRepository = {
 		browserApiClient.request<SessionState>({
 			method: "POST",
 			path: "/api/invitation-acceptances",
-			// The Japanese UI sets the display language to "ja".
 			body: { token, name, password, displayLanguage: "ja" },
 			expectUnauthenticated: true,
 		}),

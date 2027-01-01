@@ -39,6 +39,7 @@ export function AppShellScreen({
 			userMenuItems={userMenuItems}
 			isSidebarOpen={isSidebarOpen}
 			onToggleSidebar={() => setIsSidebarOpen((current) => !current)}
+			onCloseSidebar={() => setIsSidebarOpen(false)}
 		>
 			{children}
 		</AppShell>

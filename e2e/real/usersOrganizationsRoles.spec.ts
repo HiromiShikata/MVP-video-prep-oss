@@ -29,7 +29,6 @@ test("Owner imports organizations and users, creates a role, invites a member an
 	const memberName = `Example Member ${suffix}`;
 	const memberEmail = `member-${suffix}@example.com`;
 
-	// Organizations, from a CSV file on the import screen.
 	await owner.goto(`${fixture.tenantBase}/organizations`);
 	await expect(owner.getByText("組織はまだありません")).toBeVisible();
 	await owner.goto(`${fixture.tenantBase}/organizations/imports/new`);
@@ -45,7 +44,6 @@ test("Owner imports organizations and users, creates a role, invites a member an
 		owner.getByRole("cell", { name: "Example Org A" }),
 	).toBeVisible();
 
-	// A role, created from the roles list.
 	await owner.goto(`${fixture.tenantBase}/roles`);
 	await owner.getByRole("button", { name: "+ ロールを作成" }).click();
 	await owner.locator("#role-name").fill("Example reviewer");
@@ -57,7 +55,6 @@ test("Owner imports organizations and users, creates a role, invites a member an
 		owner.getByRole("heading", { level: 1, name: "Example reviewer" }),
 	).toBeVisible();
 
-	// Users, from a CSV file on the user import screen.
 	await owner.goto(`${fixture.tenantBase}/users/imports/new`);
 	await owner
 		.getByLabel("ロール", { exact: true })
@@ -74,7 +71,6 @@ test("Owner imports organizations and users, creates a role, invites a member an
 	await expect(owner.getByText("1 行を検証しました。")).toBeVisible();
 	await owner.getByRole("button", { name: "取り込む", exact: true }).click();
 	await expect(owner.getByText("1 行を登録しました。")).toBeVisible();
-	// The import invites the users it registers: an unused invitation to the organization.
 	await owner.goto(`${fixture.tenantBase}/invitations`);
 	await expect(
 		owner
@@ -83,7 +79,6 @@ test("Owner imports organizations and users, creates a role, invites a member an
 			.filter({ hasText: "未使用" }),
 	).toHaveCount(1);
 
-	// An invitation for a second member, with the role just created.
 	const inviteeEmail = `invitee-${suffix}@example.com`;
 	const inviteePassword = `invitee-${suffix}-pw`;
 	await owner.getByRole("button", { name: "招待を作成" }).first().click();
@@ -106,7 +101,6 @@ test("Owner imports organizations and users, creates a role, invites a member an
 			.filter({ hasText: "未使用" }),
 	).toHaveCount(2);
 
-	// The invitee accepts the link in a browser of their own, and becomes a member.
 	const inviteeContext = await newBrowserContext(browser);
 	const invitee = await inviteeContext.newPage();
 	const invite = new URL(
@@ -121,7 +115,6 @@ test("Owner imports organizations and users, creates a role, invites a member an
 	await invitee.waitForURL((url) => url.pathname === fixture.tenantBase);
 	await inviteeContext.close();
 
-	// Stopping the new member takes effect in the list.
 	await owner.goto(`${fixture.tenantBase}/users`);
 	await waitForScreenLoaded(owner);
 	const memberRow = owner

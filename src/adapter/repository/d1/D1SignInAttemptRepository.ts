@@ -14,10 +14,6 @@ const minutesBefore = (timestamp: string, minutes: number): string =>
 export class D1SignInAttemptRepository implements SignInAttemptRepository {
 	constructor(private readonly db: D1Database) {}
 
-	// One conditional upsert: it resets an expired window, counts the attempt,
-	// sets the lock at the limit, and writes nothing when the attempt is refused.
-	// SQLite evaluates the WHERE clause and the SET values against the stored row,
-	// so parallel attempts cannot pass the limit.
 	async reserveAttempt(email: string, now: string): Promise<boolean> {
 		const windowCutoff = minutesBefore(now, SIGN_IN_WINDOW_MINUTES);
 		const lockedUntil = minutesAfter(now, SIGN_IN_LOCK_MINUTES);

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { ClipCandidate } from "../../entity/clipCandidate";
 import type { ClipExportJob } from "../../entity/clipExportJob";
 import {
 	downloadExport,

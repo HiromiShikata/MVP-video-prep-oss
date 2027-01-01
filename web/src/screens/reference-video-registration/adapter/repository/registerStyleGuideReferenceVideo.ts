@@ -29,7 +29,6 @@ export const registerStyleGuideReferenceVideo = async (
 	if (contentType === null) {
 		throw new Error("The reference video is not an MP4 or MOV file");
 	}
-	// Refused before any request, so that nothing is registered for a file the server would refuse.
 	if (exceedsSourceMediaLimit(input.file.size)) {
 		throw new ApiError(413, "total_too_large");
 	}

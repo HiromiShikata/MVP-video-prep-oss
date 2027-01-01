@@ -15,7 +15,6 @@ test("Owner makes a clip candidate, writes its subtitles, checks it against a st
 	const fixture = await createTenantWithOwner(browser, "Clips");
 	const owner = fixture.ownerPage;
 
-	// The check compares the candidate with a confirmed style guide.
 	const guideName = "Example style guide";
 	await owner.goto(`${fixture.tenantBase}/style-guides`);
 	await owner.getByRole("button", { name: "制作基準を作成" }).first().click();
@@ -42,9 +41,6 @@ test("Owner makes a clip candidate, writes its subtitles, checks it against a st
 			timeout: 600_000,
 		},
 	);
-	// The queue transcribes the video after the upload. The list reads the state
-	// again while it is processing and shows 完了 once the transcript is ready;
-	// candidates cannot be made before then.
 	await expect(owner.getByText("完了", { exact: true }).first()).toBeVisible({
 		timeout: 600_000,
 	});
@@ -56,15 +52,12 @@ test("Owner makes a clip candidate, writes its subtitles, checks it against a st
 	const candidateRows = owner
 		.getByRole("table", { name: "切り抜き候補の一覧" })
 		.getByRole("row");
-	// The candidates are made by the queue after the click. The screen reads the
-	// state again while it runs and shows the rows when it ends, so no reload.
 	await expect
 		.poll(() => candidateRows.count(), {
 			timeout: 600_000,
 			intervals: [10_000],
 		})
 		.toBeGreaterThan(1);
-	// A time beyond the media is refused at its field; a valid time is saved.
 	const startField = owner.getByLabel("開始").first();
 	const endField = owner.getByLabel("終了").first();
 	await endField.fill("00:01:00");
@@ -102,7 +95,6 @@ test("Owner makes a clip candidate, writes its subtitles, checks it against a st
 	await owner.getByRole("button", { name: "保存", exact: true }).click();
 	await shot(owner, "e2e-subtitles");
 
-	// Back to the candidates of the media, then the check of the adopted candidate.
 	await owner
 		.getByRole("link", { name: "切り抜き候補", exact: true })
 		.first()
@@ -124,7 +116,6 @@ test("Owner makes a clip candidate, writes its subtitles, checks it against a st
 		.toBeGreaterThan(1);
 	await shot(owner, "e2e-clip-check");
 
-	// The export of the adopted candidate as SRT, then its download.
 	await owner
 		.getByRole("link", { name: "書き出し", exact: true })
 		.first()

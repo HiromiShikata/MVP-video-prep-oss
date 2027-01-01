@@ -28,7 +28,6 @@ export function ClipCandidatesScreen({
 	session,
 }: ClipCandidatesScreenProps) {
 	const transcript = useSourceMediaTranscript(tenantId, sourceMediaId);
-	// The transcription and the candidate step share the media's processing state.
 	const isProcessing =
 		transcript.state.status === "loaded" &&
 		isProcessingActive(transcript.state.data.processingState);
@@ -44,7 +43,6 @@ export function ClipCandidatesScreen({
 	const [playback, setPlayback] = useState<PlaybackRequest | null>(null);
 	const wasProcessing = useRef(false);
 
-	// The last read during processing may predate its end, so the list is read once more when it ends.
 	const reloadCandidates = candidates.reload;
 	useEffect(() => {
 		if (wasProcessing.current && !isProcessing) {

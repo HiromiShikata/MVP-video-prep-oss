@@ -8,7 +8,6 @@ import {
 	signIn,
 } from "./support/realFlowSupport";
 
-// Not run on this machine: this spec runs in the real-browser suite on CI, against the real worker.
 type MediaElement = {
 	muted: boolean;
 	play: () => Promise<void>;
@@ -56,7 +55,6 @@ test("pages and API send the security headers, sign-in loads the font, and a cli
 	expect(violations).toEqual([]);
 	await context.close();
 
-	// A clip page with a seeded video: the CSP must let the video load its data.
 	test.setTimeout(900_000);
 	const fixture = await createTenantWithOwner(browser, "Headers");
 	const owner = fixture.ownerPage;
@@ -75,7 +73,6 @@ test("pages and API send the security headers, sign-in loads the font, and a cli
 		(url) => url.pathname === `${fixture.tenantBase}/source-media`,
 		{ timeout: 600_000 },
 	);
-	// The queue transcribes the video; candidates are made only after 完了 shows.
 	await expect(owner.getByText("完了", { exact: true }).first()).toBeVisible({
 		timeout: 600_000,
 	});
@@ -83,7 +80,6 @@ test("pages and API send the security headers, sign-in loads the font, and a cli
 	await owner.getByRole("button", { name: "候補を作成" }).first().click();
 	const video = owner.getByLabel("元の動画");
 	await expect(video).toBeVisible({ timeout: 600_000 });
-	// Playing (muted) is what brings a paused video to current data.
 	await video.evaluate(async (element) => {
 		const media = element as unknown as MediaElement;
 		media.muted = true;

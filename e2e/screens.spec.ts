@@ -78,7 +78,6 @@ test("tenants: the SuperAdmin sees the tenant list and the create action", async
 			}),
 	});
 	await page.goto("/tenants");
-	// The table is shown from the medium width up; below it each row is a card.
 	const list =
 		testInfo.project.name === "mobile"
 			? page.getByRole("list", { name: "テナント一覧" })
@@ -227,6 +226,12 @@ test("navigation: a member sees only the sections the permissions allow", async 
 		"GET /api/session": (route) => respondJson(route, 200, sessionWithoutMedia),
 	});
 	await page.goto("/tenants/tenant-1");
+	await expect(
+		page
+			.getByRole("button", { name: "メニューを開く" })
+			.or(page.getByRole("navigation", { name: "主要メニュー" }))
+			.first(),
+	).toBeVisible();
 	if (testInfo.project.name === "mobile") {
 		await page.getByRole("button", { name: "メニューを開く" }).click();
 	}

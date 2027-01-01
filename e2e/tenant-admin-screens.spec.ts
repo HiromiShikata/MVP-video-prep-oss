@@ -223,6 +223,12 @@ test("tenant administration navigation keeps parent selection and invited email"
 	);
 	await mockApi(page, tenantApi);
 	await page.goto("/");
+	await expect(
+		page
+			.getByRole("button", { name: "メニューを開く" })
+			.or(page.getByRole("navigation", { name: "主要メニュー" }))
+			.first(),
+	).toBeVisible();
 	const openMenu = page.getByRole("button", { name: "メニューを開く" });
 	if (await openMenu.isVisible()) {
 		await openMenu.click();
@@ -267,6 +273,12 @@ test("role detail displays saved operations and visible scope", async ({
 	);
 	await mockApi(page, tenantApi);
 	await page.goto("/");
+	await expect(
+		page
+			.getByRole("button", { name: "メニューを開く" })
+			.or(page.getByRole("navigation", { name: "主要メニュー" }))
+			.first(),
+	).toBeVisible();
 	const openMenu = page.getByRole("button", { name: "メニューを開く" });
 	if (await openMenu.isVisible()) {
 		await openMenu.click();

@@ -97,8 +97,6 @@ export const uploadSourceMedia = async (
 		}
 		await client.request({ method: "POST", path: `${uploadPath}/complete` });
 		await uploadAudioChunks(client, input, base, created.id);
-		// The audio is complete, so the transcript can start. The clip candidates
-		// screen shows it once it is ready.
 		await client.request({
 			method: "POST",
 			path: `${base}/${encodeURIComponent(created.id)}/transcript`,

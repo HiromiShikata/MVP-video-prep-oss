@@ -9,7 +9,7 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
 	BottomBarHeightContext,
 	bottomBarSpacePx,
@@ -40,6 +40,8 @@ export type AppShellProps = {
 	userMenuItems: ReadonlyArray<AppShellUserMenuItem>;
 	isSidebarOpen: boolean;
 	onToggleSidebar: () => void;
+	/** Closes the sidebar; used when a menu link is tapped. */
+	onCloseSidebar: () => void;
 	children: ReactNode;
 };
 
@@ -63,9 +65,15 @@ export function AppShell({
 	userMenuItems,
 	isSidebarOpen,
 	onToggleSidebar,
+	onCloseSidebar,
 	children,
 }: AppShellProps) {
 	const [barHeight, setBarHeight] = useState(0);
+	const menuButtonRef = useRef<HTMLButtonElement>(null);
+	const closeMenuFromLink = () => {
+		onCloseSidebar();
+		menuButtonRef.current?.focus();
+	};
 	const sidebarVisibilityClassName = isSidebarOpen
 		? "fixed top-14 bottom-0 left-0 z-20 flex lg:static lg:z-auto"
 		: "hidden lg:flex";
@@ -78,6 +86,7 @@ export function AppShell({
 			<header className="flex h-14 items-center justify-between gap-3 border-b border-border bg-background px-4">
 				<div className="flex min-w-0 items-center gap-3">
 					<button
+						ref={menuButtonRef}
 						type="button"
 						aria-label={isSidebarOpen ? "メニューを閉じる" : "メニューを開く"}
 						aria-expanded={isSidebarOpen}
@@ -150,6 +159,7 @@ export function AppShell({
 							href={item.href}
 							aria-current={item.isCurrent ? "page" : undefined}
 							className={navigationLinkClassName(item.isCurrent)}
+							onClick={closeMenuFromLink}
 						>
 							{item.label}
 						</a>
