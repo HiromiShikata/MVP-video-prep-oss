@@ -35,7 +35,8 @@ export const activeCueText = (
 export const overlayPositionClass: Record<SubtitlePosition, string> = {
 	top: "top-3",
 	middle: "top-1/2 -translate-y-1/2",
-	bottom: "bottom-3",
+	// The control bar of the native player takes the bottom 3.5rem; the overlay sits above it.
+	bottom: "bottom-14",
 };
 
 const pad = (value: number, width: number): string =>

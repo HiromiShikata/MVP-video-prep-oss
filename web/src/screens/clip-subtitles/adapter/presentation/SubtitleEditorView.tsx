@@ -115,8 +115,8 @@ export function SubtitleEditorView({
 					{notice}
 				</p>
 			)}
-			<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-				<div className="sticky top-0 z-10 flex flex-col gap-3 bg-background md:static">
+			<div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+				<div className="sticky top-0 z-10 flex flex-col gap-3 bg-background md:sticky md:top-6">
 					<SourceVideoPlayer
 						src={sourceMediaUrl}
 						label="字幕の元の動画"
@@ -126,71 +126,68 @@ export function SubtitleEditorView({
 					/>
 				</div>
 				{hasDraft ? (
-					<ol className="flex flex-col gap-3">
+					<ol className="flex min-w-0 flex-col gap-2">
 						{lines.map((line, index) => (
 							<li
 								key={line.key}
-								className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3"
+								className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-background p-2"
 							>
-								<div className="flex items-center gap-2">
-									<span className="w-8 shrink-0 tabular-nums text-muted-foreground">
-										{index + 1}
-									</span>
-									<input
-										aria-label={`${index + 1}行目の開始`}
-										className={`${inputClassName} min-w-0 flex-1 md:w-40 md:flex-none`}
-										value={line.startText}
-										disabled={isBusy}
-										onChange={(event) =>
-											onLineChange(index, "startText", event.target.value)
-										}
-									/>
-									<span
-										aria-hidden="true"
-										className="shrink-0 text-muted-foreground"
-									>
-										〜
-									</span>
-									<input
-										aria-label={`${index + 1}行目の終了`}
-										className={`${inputClassName} min-w-0 flex-1 md:w-40 md:flex-none`}
-										value={line.endText}
-										disabled={isBusy}
-										onChange={(event) =>
-											onLineChange(index, "endText", event.target.value)
-										}
-									/>
-								</div>
-								<div className="flex items-center gap-2">
-									<Button
-										variant="secondary"
-										disabled={isBusy}
-										onClick={() => onPlayLine(index)}
-									>
-										<Play aria-hidden="true" size={16} />
-										再生
-									</Button>
-									<Button
-										variant="secondary"
-										aria-label={`${index + 1}行目を削除`}
-										disabled={isBusy}
-										onClick={() => onRemoveLine(index)}
-										className="ml-auto"
-									>
-										<Trash2 aria-hidden="true" size={16} />
-									</Button>
-								</div>
+								<span className="w-8 shrink-0 tabular-nums text-muted-foreground">
+									{index + 1}
+								</span>
+								<input
+									aria-label={`${index + 1}行目の開始`}
+									className={`${inputClassName} w-32 min-w-0 shrink-0 px-2`}
+									value={line.startText}
+									disabled={isBusy}
+									onChange={(event) =>
+										onLineChange(index, "startText", event.target.value)
+									}
+								/>
+								<span
+									aria-hidden="true"
+									className="shrink-0 text-muted-foreground"
+								>
+									〜
+								</span>
+								<input
+									aria-label={`${index + 1}行目の終了`}
+									className={`${inputClassName} w-32 min-w-0 shrink-0 px-2`}
+									value={line.endText}
+									disabled={isBusy}
+									onChange={(event) =>
+										onLineChange(index, "endText", event.target.value)
+									}
+								/>
 								<input
 									aria-label={`${index + 1}行目の文字`}
-									className={`${inputClassName} w-full`}
+									className={`${inputClassName} min-w-0 basis-full md:basis-0 md:flex-1`}
 									value={line.text}
 									disabled={isBusy}
 									onChange={(event) =>
 										onLineChange(index, "text", event.target.value)
 									}
 								/>
+								<Button
+									variant="secondary"
+									aria-label={`${index + 1}行目を再生`}
+									disabled={isBusy}
+									onClick={() => onPlayLine(index)}
+								>
+									<Play aria-hidden="true" size={16} />
+								</Button>
+								<Button
+									variant="secondary"
+									aria-label={`${index + 1}行目を削除`}
+									disabled={isBusy}
+									onClick={() => onRemoveLine(index)}
+								>
+									<Trash2 aria-hidden="true" size={16} />
+								</Button>
 								{lineErrors[index] === undefined ? null : (
-									<p className="text-sm text-danger">{lineErrors[index]}</p>
+									<p className="basis-full text-sm text-danger">
+										{lineErrors[index]}
+									</p>
 								)}
 							</li>
 						))}

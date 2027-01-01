@@ -131,4 +131,28 @@ describe("SubtitleEditorView", () => {
 		expect(withPermission).toContain("行を追加");
 		expect(withoutPermission).not.toContain("行を追加");
 	});
+
+	it("keeps each line's start, end, text and delete control in one row that wraps on a phone", () => {
+		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
+		const row =
+			markup
+				.split("<li")
+				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
+		expect(row).not.toBe("");
+		for (const label of [
+			'aria-label="1行目の開始"',
+			'aria-label="1行目の終了"',
+			'aria-label="1行目の文字"',
+			'aria-label="1行目を削除"',
+		]) {
+			expect(row).toContain(label);
+		}
+		expect(row).toContain("flex-wrap");
+	});
+
+	it("keeps the video in a pane that stays fixed beside the list on a wide screen", () => {
+		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
+		expect(markup).toContain("md:sticky");
+		expect(markup).toContain('aria-label="字幕の元の動画"');
+	});
 });

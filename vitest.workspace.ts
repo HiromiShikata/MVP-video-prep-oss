@@ -50,6 +50,7 @@ export default defineWorkspace([
 				"src/**/*.test.ts",
 				"web/src/**/*.test.{ts,tsx}",
 				"scripts/**/*.test.ts",
+				"e2e/capture/**/*.test.ts",
 			],
 			exclude: [...workersRuntimeTests, "**/node_modules/**"],
 		},

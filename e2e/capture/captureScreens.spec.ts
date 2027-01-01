@@ -193,9 +193,54 @@ const screens: readonly ScreenSpec[] = [
 	},
 ];
 
+// Runs in the page. Each video is seeked to a frame inside it and the capture
+// waits until that frame is presented, so a screenshot never shows the grey
+// box of a video that has not decoded. A video that does not present a frame
+// makes the script reject with the reason.
+const drawVideoFramesScript = `(async () => {
+	const limitMs = 15000;
+	const withLimit = (promise, reason) =>
+		new Promise((resolve, reject) => {
+			const timer = setTimeout(() => reject(new Error(reason)), limitMs);
+			promise.then(
+				(value) => {
+					clearTimeout(timer);
+					resolve(value);
+				},
+				(error) => {
+					clearTimeout(timer);
+					reject(error);
+				},
+			);
+		});
+	const eventOf = (video, name) =>
+		new Promise((resolve) =>
+			video.addEventListener(name, () => resolve(), { once: true }),
+		);
+	const presentedFrame = (video) =>
+		new Promise((resolve) => video.requestVideoFrameCallback(() => resolve()));
+	const videos = Array.from(document.querySelectorAll("video"));
+	for (const video of videos) {
+		if (video.readyState < 2) {
+			await withLimit(eventOf(video, "loadeddata"), "metadata never loaded");
+		}
+		const target = Math.min(0.5, video.duration / 2);
+		const presented = presentedFrame(video);
+		const seeked = eventOf(video, "seeked");
+		video.currentTime = target;
+		await withLimit(seeked, "seek never finished");
+		await withLimit(presented, "no frame was presented after the seek");
+		if (video.videoWidth === 0 || video.readyState < 2) {
+			throw new Error("the video presented no picture");
+		}
+	}
+	return videos.length;
+})()`;
+
 type Finding = {
 	name: string;
 	width: (typeof widths)[number]["key"];
+	videoFrames: number;
 	file: string;
 	finalPath: string;
 	httpErrors: string[];
@@ -269,6 +314,7 @@ const capture = async (
 		width: width.width,
 		height: Math.max(scrollHeight, width.height),
 	});
+	const videoFrames = (await page.evaluate(drawVideoFramesScript)) as number;
 	await page.waitForTimeout(300);
 	await page.screenshot({ path: file });
 	if (width.key === "phone" && scrollHeight > phoneScreenHeight) {
@@ -295,6 +341,7 @@ const capture = async (
 	return {
 		name: screen.name,
 		width: width.key,
+		videoFrames,
 		file,
 		finalPath,
 		httpErrors,
@@ -394,6 +441,7 @@ test("captures every screen at PC and phone width", async ({ browser }) => {
 		[
 			`${finding.name}/${finding.width}`,
 			finding.file,
+			`videos=${finding.videoFrames} drawn`,
 			`final=${finding.finalPath}`,
 			`http=[${finding.httpErrors.join(", ")}]`,
 			`console=[${finding.consoleErrors.join(" | ")}]`,

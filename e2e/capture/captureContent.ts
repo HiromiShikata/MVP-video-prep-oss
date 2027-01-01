@@ -1,5 +1,12 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import {
+	type PermissionCode,
+	type PermissionOperation,
+	permissionCodes,
+	permissionDefinitions,
+	type VisibleScope,
+} from "../../src/domain/entity/permission";
 
 // The content the capture shows. It is read from a directory outside the
 // repository, given as the capture's second argument; without it the capture
@@ -15,9 +22,17 @@ export type CaptureUser = {
 	roleName: string;
 };
 
+export type CapturePermission = {
+	permissionCode: PermissionCode;
+	operations: PermissionOperation[];
+	visibleScope: VisibleScope;
+};
+
 export type CaptureRole = {
 	name: string;
 	organizationNames: string[];
+	/** The permissions the role grants; none when the content omits them. */
+	permissions: CapturePermission[];
 };
 
 export type CaptureRule =
@@ -148,15 +163,53 @@ const ruleOf = (item: unknown, field: string): CaptureRule => {
 	return fail(`${field}.itemCode`);
 };
 
+const permissionOf = (item: unknown, field: string): CapturePermission => {
+	const record = recordOf(item, field);
+	const code = stringOf(record.permissionCode, `${field}.permissionCode`);
+	const permissionCode = permissionCodes.find((known) => known === code);
+	if (permissionCode === undefined) return fail(`${field}.permissionCode`);
+	const definition = permissionDefinitions[permissionCode];
+	const operations = arrayOf(
+		record.operations,
+		`${field}.operations`,
+		(value, valueField) => {
+			const operation = stringOf(value, valueField);
+			return (
+				definition.operations.find((known) => known === operation) ??
+				fail(valueField)
+			);
+		},
+	);
+	const scope = stringOf(record.visibleScope, `${field}.visibleScope`);
+	const visibleScope = definition.visibleScopes.find(
+		(known) => known === scope,
+	);
+	if (visibleScope === undefined) return fail(`${field}.visibleScope`);
+	return { permissionCode, operations, visibleScope };
+};
+
+const permissionsOf = (value: unknown, field: string): CapturePermission[] => {
+	if (value === undefined) return [];
+	if (!Array.isArray(value)) return fail(field);
+	return value.map((item, index) => permissionOf(item, `${field}[${index}]`));
+};
+
 /**
  * Reads content.json from the directory and checks every field the seed uses.
  * Media paths in the file are relative to the directory and become absolute.
  */
-export const readCaptureContent = (directory: string): CaptureContent => {
-	const raw = recordOf(
+export const readCaptureContent = (directory: string): CaptureContent =>
+	parseCaptureContent(
 		JSON.parse(readFileSync(join(directory, "content.json"), "utf8")),
-		"root",
+		directory,
 	);
+
+/** Checks the parsed content.json of the directory; media paths become absolute. */
+export const parseCaptureContent = (
+	parsed: unknown,
+	directory: string,
+): CaptureContent => {
+	const raw = recordOf(parsed, "root");
 	const owner = recordOf(raw.owner, "owner");
 	const mediaPath = (value: unknown, field: string) => {
 		const relative = stringOf(value, field);
@@ -187,6 +240,7 @@ export const readCaptureContent = (directory: string): CaptureContent => {
 					`${field}.organizationNames`,
 					stringOf,
 				),
+				permissions: permissionsOf(record.permissions, `${field}.permissions`),
 			};
 		}),
 		users: arrayOf(raw.users, "users", (item, field) => {
