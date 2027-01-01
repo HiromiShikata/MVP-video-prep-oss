@@ -58,7 +58,8 @@ const positionLabel: Record<SubtitlePosition, string> = {
 };
 
 /** The criterion as the user reads it, such as `60 秒以下`. */
-export const describeRule = (rule: StyleRuleValue): string => {
+export const describeRule = (rule: StyleRuleValue | null): string => {
+	if (rule === null) return "";
 	switch (rule.itemCode) {
 		case "duration":
 			return `${rule.targetSeconds} 秒以下`;

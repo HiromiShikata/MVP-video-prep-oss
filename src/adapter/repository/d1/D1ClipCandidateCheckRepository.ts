@@ -90,7 +90,7 @@ export class D1ClipCandidateCheckRepository
 					itemCode: String(row.item_code) as ClipCandidateCheck["itemCode"],
 					verdict: String(row.verdict) as CheckVerdict,
 				},
-				rule: JSON.parse(String(row.rule_json)) as StyleRuleValue,
+				rule: JSON.parse(String(row.rule_json)) as StyleRuleValue | null,
 				observation: JSON.parse(
 					String(row.observation_json),
 				) as ClipObservation,

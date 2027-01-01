@@ -23,7 +23,7 @@ export type ClipCandidateCheck = {
 /** One criterion of a check run: the rule as it was when checked, what the candidate showed, and the verdict. */
 export type ClipCheckRow = {
 	check: ClipCandidateCheck;
-	rule: StyleRuleValue;
+	rule: StyleRuleValue | null;
 	observation: ClipObservation;
 };
 
