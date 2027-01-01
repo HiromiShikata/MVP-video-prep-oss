@@ -663,7 +663,7 @@ async function mainSet(browser: Browser) {
 			response: `POST ${r.status}; candidates ${items.length}; titles ${Object.keys(S.cand).join(" | ").replace(/\t/g, "\\t")}`,
 		};
 	});
-	const c = (t: string) => S.cand[t];
+	const c = (t: string) => S.cand?.[t];
 	await scene(8, "8c", "Adopt, exclude and revise candidates", "Owner A", "200 each", async () => {
 		const a1 = await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("Normal clip")}`, { action: "adopt" });
 		const a2 = await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("=1+1")}`, { action: "adopt" });
