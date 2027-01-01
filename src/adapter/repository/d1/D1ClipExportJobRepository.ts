@@ -2,10 +2,7 @@ import type {
 	ClipExportFormat,
 	ClipExportJob,
 } from "../../../domain/entity/clipExportJob";
-import {
-	decodeProcessingState,
-	type ProcessingState,
-} from "../../../domain/entity/processingState";
+import type { ProcessingState } from "../../../domain/entity/processingState";
 import type { Timestamp } from "../../../domain/entity/timestamp";
 import type { ClipExportJobRepository } from "../../../domain/usecase/adapter-interface/repository/ClipExportJobRepository";
 
@@ -13,7 +10,7 @@ type ExportJobRow = {
 	id: string;
 	tenant_id: string;
 	source_media_id: string;
-	clip_candidate_id: string | null;
+	clip_candidate_ids_json: string;
 	format: ClipExportFormat;
 	status_json: string;
 	file_key: string | null;
@@ -25,7 +22,7 @@ const toJob = (row: ExportJobRow, fileName: string): ClipExportJob => ({
 	sourceMediaId: row.source_media_id,
 	clipCandidateIds: JSON.parse(row.clip_candidate_ids_json) as string[],
 	format: row.format,
-	status: decodeProcessingState(JSON.parse(row.status_json)) as ProcessingState,
+	status: JSON.parse(row.status_json) as ProcessingState,
 	fileKey: row.file_key,
 	fileName,
 });
@@ -36,13 +33,13 @@ export class D1ClipExportJobRepository implements ClipExportJobRepository {
 	async save(job: ClipExportJob, createdAt?: Timestamp): Promise<void> {
 		await this.db
 			.prepare(
-				"INSERT OR REPLACE INTO clip_export_jobs (id, tenant_id, source_media_id, clip_candidate_id, format, status_json, file_key) VALUES (?,?,?,?,?,?,?)",
+				"INSERT OR REPLACE INTO clip_export_jobs (id, tenant_id, source_media_id, clip_candidate_ids_json, format, status_json, file_key) VALUES (?,?,?,?,?,?,?)",
 			)
 			.bind(
 				job.id,
 				job.tenantId,
 				job.sourceMediaId,
-				job.clipCandidateId,
+				JSON.stringify(job.clipCandidateIds),
 				job.format,
 				JSON.stringify(job.status),
 				job.fileKey,

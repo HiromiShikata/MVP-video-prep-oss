@@ -48,11 +48,10 @@ const setup = () => {
 		id: "job-a",
 		tenantId,
 		sourceMediaId: "media-a",
-		clipCandidateId: null,
+		clipCandidateIds: [],
 		format: "csv",
 		status: { kind: "failed", reason: "stored failed" },
 		fileKey: null,
-		fileName: "failed.srt",
 	});
 	return fakes;
 };

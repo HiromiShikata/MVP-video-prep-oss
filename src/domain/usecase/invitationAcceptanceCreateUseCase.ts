@@ -8,6 +8,7 @@ import type { InvitationRepository } from "./adapter-interface/repository/Invita
 import type { OrganizationRepository } from "./adapter-interface/repository/OrganizationRepository";
 import type { RoleRepository } from "./adapter-interface/repository/RoleRepository";
 import type { SessionRepository } from "./adapter-interface/repository/SessionRepository";
+import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
 import type { TenantRepository } from "./adapter-interface/repository/TenantRepository";
 import type { TenantUserRepository } from "./adapter-interface/repository/TenantUserRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
