@@ -414,4 +414,42 @@ describe("identity flows", () => {
 		expect(crossTenant.status).toBe(404);
 		expect(await crossTenant.json()).toEqual({ error: { code: "not_found" } });
 	});
+	it("rejects cancelling another tenant's link as not found", async () => {
+		const superAdminCookie = await login(superAdminEmail, superAdminPassword);
+		const tenantA = await createTenant(
+			superAdminCookie,
+			"Cross Cancel Tenant A",
+			"cross-cancel-a@example.com",
+		);
+		const tenantB = await createTenant(
+			superAdminCookie,
+			"Cross Cancel Tenant B",
+			"cross-cancel-b@example.com",
+		);
+		const roleB = await database.db
+			.prepare("SELECT id FROM roles WHERE tenant_id = ? AND kind = 'owner'")
+			.bind(tenantB.tenantId)
+			.first<{ id: string }>();
+		const foreign = await call(
+			"POST",
+			`/api/tenants/${tenantB.tenantId}/invitations`,
+			{
+				cookie: tenantB.ownerCookie,
+				body: {
+					email: "foreign-cancel@example.com",
+					roleId: roleB?.id,
+					organizationIds: [],
+				},
+			},
+		);
+		const foreignId = ((await foreign.json()) as { invitation: { id: string } })
+			.invitation.id;
+		const crossTenant = await call(
+			"POST",
+			`/api/tenants/${tenantA.tenantId}/invitations/${foreignId}/cancel`,
+			{ cookie: tenantA.ownerCookie },
+		);
+		expect(crossTenant.status).toBe(404);
+		expect(await crossTenant.json()).toEqual({ error: { code: "not_found" } });
+	});
 });

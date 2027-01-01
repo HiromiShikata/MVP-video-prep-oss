@@ -62,10 +62,20 @@ export const parseCsv = (text: string): readonly CsvRecord[] => {
 	);
 };
 
+const spreadsheetFormulaPattern = /^[=+\-@\t\r]/;
+
+/** Prefixes a cell that a spreadsheet would read as a formula. Idempotent: an already prefixed cell starts with `'`, which is not matched. */
+export const neutralizeSpreadsheetFormula = (value: string): string =>
+	spreadsheetFormulaPattern.test(value) ? `'${value}` : value;
+
 const needsQuoting = (value: string): boolean => /[",\r\n]/.test(value);
 
-export const escapeCsvCell = (value: string): string =>
-	needsQuoting(value) ? `"${value.replaceAll('"', '""')}"` : value;
+export const escapeCsvCell = (value: string): string => {
+	const neutralized = neutralizeSpreadsheetFormula(value);
+	return needsQuoting(neutralized)
+		? `"${neutralized.replaceAll('"', '""')}"`
+		: neutralized;
+};
 
 export const buildCsvText = (rows: readonly (readonly string[])[]): string =>
 	rows.map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");

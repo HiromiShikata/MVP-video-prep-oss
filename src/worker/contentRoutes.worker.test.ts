@@ -18,14 +18,17 @@ let env: Env;
 let disposePlatform: (() => Promise<void>) | undefined;
 
 const applyMigrations = async (database: D1Database): Promise<void> => {
-	for (const file of readdirSync(join(process.cwd(), "migrations")).sort()) {
+	for (const file of readdirSync(join(process.cwd(), "migrations"))
+		.filter((name) => name.endsWith(".sql"))
+		.sort()) {
 		const sql = readFileSync(join(process.cwd(), "migrations", file), "utf8");
-		for (const statement of sql
-			.split(";")
-			.map((value) => value.trim())
-			.filter((value) => value.length > 0)) {
-			await database.prepare(statement).run();
-		}
+		await database.batch(
+			sql
+				.split(";")
+				.map((value) => value.trim())
+				.filter((value) => value.length > 0)
+				.map((statement) => database.prepare(statement)),
+		);
 	}
 };
 
