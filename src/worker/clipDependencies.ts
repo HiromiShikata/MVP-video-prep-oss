@@ -56,7 +56,7 @@ export const createClipDependencies = (env: WorkerEnv) => {
 			usage: new D1TranscriptionUsageRepository(env.DB),
 			clock: new JavaScriptDateClock(),
 			limitSeconds: transcriptionDailyLimitSeconds(
-				env.TRANSCRIPTION_DAILY_LIMIT_MINUTES,
+				env.TRANSCRIPTION_DAILY_LIMIT_MINUTES ?? null,
 			),
 		}),
 		candidateGenerator: new WorkersAiClipCandidateGenerator(ai),

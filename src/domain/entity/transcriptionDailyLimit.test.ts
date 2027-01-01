@@ -9,7 +9,7 @@ import {
 
 describe("transcription daily limit", () => {
 	it.each([
-		{ name: "unset env uses 180 minutes", value: undefined, expected: 10_800 },
+		{ name: "unset env uses 180 minutes", value: null, expected: 10_800 },
 		{ name: "empty env uses 180 minutes", value: "", expected: 10_800 },
 		{ name: "env sets minutes", value: "60", expected: 3_600 },
 	])("$name", ({ value, expected }) => {
