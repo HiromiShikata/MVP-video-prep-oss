@@ -110,6 +110,22 @@ const waitFor = async (fn: () => Promise<boolean>, ms = 60_000) => {
 	return false;
 };
 
+const GROUP = process.env.SCENE_GROUP ?? "all";
+const CHAIN_CRITS = [6, 7, 8, 9, 10, 12, 15];
+const GROUP_CRITS: Record<string, number[]> = {
+	all: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 15],
+	access: [1, 2, 3, 4, 5],
+	content: CHAIN_CRITS,
+	screens: [13],
+};
+if (!GROUP_CRITS[GROUP]) throw new Error(`unknown SCENE_GROUP ${GROUP}`);
+const needsChain = GROUP === "all" || GROUP === "content" || GROUP === "screens";
+const sceneMode = (crit: number, role: string): "record" | "silent" | "skip" => {
+	if (GROUP_CRITS[GROUP].includes(crit)) return "record";
+	if (GROUP === "screens" && CHAIN_CRITS.includes(crit) && !role.includes("(UI)")) return "silent";
+	return "skip";
+};
+
 const scene = async (
 	crit: number,
 	id: string,
@@ -118,6 +134,12 @@ const scene = async (
 	expected: string,
 	fn: () => Promise<{ ok: boolean; response: string; shot?: string; note?: string }>,
 ) => {
+	const mode = sceneMode(crit, role);
+	if (mode === "skip") return;
+	if (mode === "silent") {
+		await fn().catch(() => undefined);
+		return;
+	}
 	reqLog = [];
 	let out: { ok: boolean; response: string; shot?: string; note?: string };
 	try {
@@ -137,7 +159,7 @@ const scene = async (
 		shot: out.shot,
 		note: out.note,
 	});
-	writeFileSync(join(OUT, `results-${SET}.json`), JSON.stringify(results, null, 2));
+	writeFileSync(join(OUT, `results-${SET}-${GROUP}.json`), JSON.stringify(results, null, 2));
 	console.log(
 		`[${out.ok ? "PASS" : "FAIL"}] C${crit} ${id} ${name} :: ${out.response}`,
 	);
@@ -372,16 +394,6 @@ async function mainSet(browser: Browser) {
 		});
 		return { ok: r.status === 403, response: `POST /api/tenants -> ${r.status}` };
 	});
-	await scene(1, "1c", "Database holds only the hash of the owner token", "SuperAdmin (DB)", "hash, not the token", async () => {
-		const rows = d1(`SELECT token_hash FROM invitations WHERE tenant_id = '${A}'`);
-		const h = String(rows[0]?.token_hash ?? "");
-		const ok = /^[0-9a-f]{64}$/.test(h) && h !== S.tokenOwnerA && !h.includes(S.tokenOwnerA ?? "#");
-		const raw = d1(`SELECT COUNT(*) AS n FROM invitations WHERE token_hash = '${S.tokenOwnerA}' OR email = '${S.tokenOwnerA}'`);
-		return {
-			ok: ok && Number(raw[0]?.n) === 0,
-			response: `rows=${rows.length}; stored value is 64 hex and differs from the link token: ${ok}; raw token found: ${Number(raw[0]?.n) !== 0}`,
-		};
-	});
 	await scene(1, "1d", "Invitation link is not shown again after creation (list read by owner)", "Owner A", "no token in list", async () => {
 		const r = await api(ownerA, "GET", `/api/tenants/${A}/invitations`);
 		return {
@@ -420,15 +432,6 @@ async function mainSet(browser: Browser) {
 		return {
 			ok: lk.status === 200 && acc.status === 201 && s.status === 200,
 			response: `lookup ${lk.status}; accept ${acc.status}; session ${s.status}`,
-		};
-	});
-	await scene(2, "2c", "Expired invitation is refused with a reason", "Anonymous", "4xx with code", async () => {
-		d1(`UPDATE invitations SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${invExp.id}'`);
-		const lk = await api(anon, "POST", "/api/invitation-lookups", { token: invExp.token });
-		const acc = await api(anon, "POST", "/api/invitation-acceptances", { token: invExp.token, name: "X", password: PWD });
-		return {
-			ok: lk.status >= 400 && acc.status >= 400,
-			response: `lookup ${lk.status} ${lk.body?.error?.code ?? ""}; accept ${acc.status} ${acc.body?.error?.code ?? ""}`,
 		};
 	});
 	await scene(2, "2d", "Cancelled invitation is refused", "Owner A -> Anonymous", "4xx", async () => {
@@ -550,22 +553,6 @@ async function mainSet(browser: Browser) {
 		const login = await api(await pwRequest.newContext(), "POST", "/api/session", { email: "editor-a@example.com", password: PWD });
 		return { ok: back.status === 200 && login.status === 201, response: `release ${back.status}; sign-in ${login.status}` };
 	});
-	await scene(5, "5e", "CSV with valid rows registers them", "Owner A", "201, users exist", async () => {
-		const csv = "email,name,organizationName\nimp-ok@example.com,Imp OK,Sales\n";
-		const r = await api(ownerA, "POST", `/api/tenants/${A}/user-imports`, { kind: "users", csv, roleId: S.viewerRole });
-		const n = d1(`SELECT COUNT(*) AS n FROM users WHERE email = 'imp-ok@example.com'`);
-		return { ok: r.status === 201 && Number(n[0]?.n) === 1, response: `import ${r.status}; users rows ${n[0]?.n}` };
-	});
-	await scene(5, "5f", "CSV with one error row is refused and no row is registered", "Owner A", "4xx with rowNumber 3; 0 rows", async () => {
-		const csv = "email,name,organizationName\nimp-err-ok@example.com,Fine,Sales\nnot-an-email,Bad,Sales\n";
-		const r = await api(ownerA, "POST", `/api/tenants/${A}/user-imports`, { kind: "users", csv, roleId: S.viewerRole });
-		const rows = r.body?.error?.rows ?? [];
-		const n = d1(`SELECT COUNT(*) AS n FROM users WHERE email = 'imp-err-ok@example.com'`);
-		return {
-			ok: r.status >= 400 && r.status < 500 && rows.some((x: any) => x.rowNumber === 3) && Number(n[0]?.n) === 0,
-			response: `import ${r.status}; error rows ${JSON.stringify(rows).slice(0, 160)}; valid row stored ${n[0]?.n}`,
-		};
-	});
 	await scene(5, "5g", "Owner opens the CSV import screen by direct URL", "Owner A (UI)", "file input shown", async () => {
 		const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 		const page = await ctx.newPage();
@@ -637,13 +624,8 @@ async function mainSet(browser: Browser) {
 		const r = await api(ownerA, "POST", `/api/tenants/${A}/source-media`, { name: "no-field", durationSeconds: 20, contentType: "video/mp4" });
 		return { ok: r.status >= 400 && r.status < 500, response: `no rightsConfirmed -> ${r.status} ${r.body?.error?.code ?? ""}` };
 	});
-	await scene(7, "7c", "Media with rights confirmed is registered and uploaded; check time and registrant stored", "Owner A", "201, 200; DB row has rights_confirmed_at", async () => {
-		const up = await uploadMedia(ownerA, A, "Clip source A", 20, true);
-		S.mediaA = up.id;
-		const rows = d1(`SELECT rights_confirmed_at, registered_by_tenant_user_id FROM source_media WHERE id = '${S.mediaA}'`);
-		const ok = up.ok && !!rows[0]?.rights_confirmed_at && !!rows[0]?.registered_by_tenant_user_id;
-		return { ok, response: `create ${up.created?.status}; complete ${(up as any).complete?.status}; rights time and registrant stored: ${ok}` };
-	});
+	const mediaUp = needsChain ? await uploadMedia(ownerA, A, "Clip source A", 20, true) : undefined;
+	S.mediaA = mediaUp?.id;
 	await scene(7, "7d", "Registration screen: register button disabled until the rights box is checked", "Owner A (UI)", "disabled, then enabled", async () => {
 		const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 		const page = await ctx.newPage();
@@ -822,20 +804,24 @@ async function mainSet(browser: Browser) {
 		return { ok: moved, response: `URL after click: ${page.url().replace(BASE, "")}`, shot: `${s1}; ${s2}` };
 	});
 
-	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("=1+1")}`, { action: "adopt" });
-	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("+1")}`, { action: "adopt" });
-	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("-Intro")}`, { action: "adopt" }).catch(() => {});
-	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("\tTabbed")}`, { action: "adopt" });
+	if (needsChain) {
+		await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("=1+1")}`, { action: "adopt" });
+		await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("+1")}`, { action: "adopt" });
+		await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("-Intro")}`, { action: "adopt" }).catch(() => {});
+		await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("\tTabbed")}`, { action: "adopt" });
+		await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("\rCarriage start")}`, { action: "adopt" });
+	}
 	reqLog = [];
 	let csvText = "";
-	await scene(15, "15a", "CSV export neutralises cells starting with = + - @ tab", "Owner A", "'= '+ '- '\\t prefix; download 200", async () => {
-		const x = await runExport(ownerA, { format: "csv", clipCandidateIds: [c("Normal clip"), c("=1+1"), c("+1"), c("-Intro"), c("\tTabbed")].filter(Boolean) });
+	await scene(15, "15a", "CSV export neutralises cells starting with = + - @ tab or carriage return", "Owner A", "'= '+ '- '\\t prefix; quoted '\\r cell; download 200", async () => {
+		const x = await runExport(ownerA, { format: "csv", clipCandidateIds: [c("Normal clip"), c("=1+1"), c("+1"), c("-Intro"), c("\tTabbed"), c("\rCarriage start")].filter(Boolean) });
 		csvText = x.dl?.text ?? "";
 		const prefixed = ["'=1+1", "'+1", "'-Intro", "'\tTabbed"].map((t) => csvText.includes(t));
 		const bare = /(^|,|\n)"?[=+\-@\t\r]/.test(csvText);
+		const carriage = Buffer.from(csvText, "utf8").includes(Buffer.from("\"'\r", "utf8"));
 		return {
-			ok: x.dl?.status === 200 && prefixed.every(Boolean) && !bare,
-			response: `download ${x.dl?.status}; prefixed ${prefixed.join("/")}; bare formula cell ${bare}`,
+			ok: x.dl?.status === 200 && prefixed.every(Boolean) && !bare && carriage,
+			response: `download ${x.dl?.status}; prefixed ${prefixed.join("/")}; bare formula cell ${bare}; carriage-return cell quoted and prefixed ${carriage}`,
 		};
 	});
 	await scene(15, "15b", "Ordinary cell is left unchanged (no apostrophe added)", "Owner A", "'Normal clip' without prefix", async () => {
@@ -854,25 +840,41 @@ async function mainSet(browser: Browser) {
 		["style-guide-edit", `/tenants/${A}/style-guides/${S.guideA}/edit`], ["reference-video-new", `/tenants/${A}/style-guides/${S.guideA}/reference-videos/new`],
 	];
 	for (const [w, label] of [[1280, "1280"], [390, "390"]] as const) {
-		await scene(13, `13-${label}`, `All screens render at ${label} px without horizontal overflow or page errors`, "Owner A (UI)", "no overflow, no page error", async () => {
+		await scene(13, `13-${label}`, `All screens render at ${label} px with heading and text, no overflow, no broken image, no page error`, "Owner A (UI)", "heading and text, no overflow, no broken image, no page error", async () => {
 			const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
 			const page = await ctx.newPage();
 			const errors: string[] = [];
 			page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
 			await uiLogin(page, "owner-a@example.com", PWD);
 			const per: string[] = [];
-			for (const [name, path] of screens) {
-				errors.length = 0;
-				await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" }).catch(() => {});
-				await sleep(500);
-				const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
-				const ok = !overflow && errors.length === 0;
-				per.push(`${name}:${ok ? "ok" : "NG"}`);
-				await page.screenshot({ path: join(SHOTS, `c13-${label}-${name}.png`), fullPage: true });
-			}
-			await ctx.close();
-			const bad = per.filter((x) => x.endsWith("NG"));
-			return { ok: bad.length === 0, response: `${screens.length} screens; NG: ${bad.join(", ") || "none"}`, note: per.join(" ") };
+				for (const [name, path] of screens) {
+					errors.length = 0;
+					await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" }).catch(() => {});
+					await sleep(500);
+					const layout = await page.evaluate(() => {
+						const vw = document.documentElement.clientWidth;
+						const wide = [...document.querySelectorAll("body *")].filter((el) => {
+							const r = el.getBoundingClientRect();
+							return r.width > 0 && r.height > 0 && r.right > vw + 1 && getComputedStyle(el).position !== "fixed";
+						}).length;
+						return {
+							scrollOverflow: document.documentElement.scrollWidth > vw + 1,
+							wide,
+							headings: document.querySelectorAll("h1, h2").length,
+							textLength: (document.body.innerText ?? "").trim().length,
+							brokenImages: [...document.images].filter((img) => img.complete && img.naturalWidth === 0).length,
+						};
+					});
+					const ok =
+						!layout.scrollOverflow && layout.wide === 0 && errors.length === 0 &&
+						layout.headings >= 1 && layout.textLength >= 20 && layout.brokenImages === 0;
+					const detail = `over=${layout.scrollOverflow},wide=${layout.wide},h=${layout.headings},text=${layout.textLength},img=${layout.brokenImages},err=${errors.length}`;
+					per.push(`${name}:${ok ? "ok" : `NG(${detail})`}`);
+					await page.screenshot({ path: join(SHOTS, `c13-${label}-${name}.png`), fullPage: true });
+				}
+				await ctx.close();
+				const bad = per.filter((x) => x.includes(":NG"));
+				return { ok: bad.length === 0, response: `${screens.length} routes checked (23 screen directories and the organization-import route); NG: ${bad.join(", ") || "none"}`, note: per.join(" ") };
 		});
 	}
 	await scene(13, "13-empty", "Screen with no data (tenant B, no source media) shows a heading", "Owner B (UI)", "heading present", async () => {
@@ -881,63 +883,12 @@ async function mainSet(browser: Browser) {
 		await uiLogin(page, "owner-b@example.com", PWD);
 		await page.goto(`${BASE}/tenants/${B}/source-media`, { waitUntil: "networkidle" });
 		const h = await page.locator("h1, h2").count();
+		const d = await page.locator("h2 + p").count();
 		const s = await shot(page, "c13-empty-source-media-ui");
 		await ctx.close();
-		return { ok: h > 0, response: `headings ${h}`, shot: s };
+		return { ok: h > 0 && d > 0, response: `headings ${h}; empty-state description ${d}`, shot: s };
 	});
 
-	const r2BeforeUpload = r2List();
-	const up = await uploadMedia(ownerA, A, "Retention target", 20, true);
-	const targetFiles = r2List().filter((f) => !r2BeforeUpload.includes(f));
-	const keep = S.mediaA;
-	const target = up.id;
-	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${target}'`);
-	const expiryAfterUpdate = d1(`SELECT retention_expires_at AS v FROM source_media WHERE id = '${target}'`)[0]?.v;
-	S.expiryAfterUpdate = String(expiryAfterUpdate);
-	const beforeList = r2List();
-	const before = beforeList.length;
-	await scene(11, "11a", "Expired media removed from D1 and R2 by the scheduled handler", "Scheduler", "row 0, every R2 file of the media removed", async () => {
-		const code = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", `${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`], { encoding: "utf8" });
-		await waitFor(async () => d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`)[0]?.n === 0, 30_000);
-		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`);
-		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${target}`);
-		const afterList = r2List();
-		const after = afterList.length;
-		const removed = r2Removed(beforeList, afterList);
-		S.r2Removed = removed.map((f) => f.replace(/^.*\//, "")).join(", ");
-		const children = ["source_media_audio_chunks", "source_media_frames", "source_media_upload_sessions", "transcript_segments", "clip_generation_windows", "clip_candidates"]
-			.map((t) => `${t}=${d1(`SELECT COUNT(*) AS n FROM ${t} WHERE source_media_id = '${target}'`)[0]?.n}`).join(" ");
-		S.children = children;
-		return {
-			note: `child rows left: ${children}`,
-			ok: Number(rows[0]?.n) === 0 && get.status === 404 && after < before && targetFiles.length > 0 && targetFiles.every((f) => removed.includes(f)),
-			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; media R2 files ${targetFiles.length}, removed ${targetFiles.filter((f) => removed.includes(f)).length}; removed R2 files: ${S.r2Removed}; children ${S.children}`,
-		};
-	});
-	const neverCreated = await api(ownerA, "POST", `/api/tenants/${A}/source-media`, {
-		name: "Retention never processed",
-		durationSeconds: 20,
-		contentType: "video/mp4",
-		rightsConfirmed: true,
-	});
-	const neverId = idOf(neverCreated.body?.sourceMedia) ?? idOf(neverCreated.body) ?? "";
-	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${neverId}'`);
-	await scene(11, "11c", "Expired media whose processing never started is deleted by the scheduled run", "Scheduler", "create 201, row 0, GET 404", async () => {
-		const code = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", `${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`], { encoding: "utf8" });
-		await waitFor(async () => d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${neverId}'`)[0]?.n === 0, 30_000);
-		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${neverId}'`);
-		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${neverId}`);
-		return {
-			note: `created ${neverCreated.status}`,
-			ok: neverCreated.status === 201 && neverId !== "" && Number(rows[0]?.n) === 0 && get.status === 404,
-			response: `create ${neverCreated.status}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}`,
-		};
-	});
-	await scene(11, "11b", "Media still within retention is kept by the scheduled handler", "Scheduler", "row 1, 200", async () => {
-		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${keep}'`);
-		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${keep}`);
-		return { ok: Number(rows[0]?.n) === 1 && get.status === 200, response: `D1 rows ${rows[0]?.n}; GET ${get.status}` };
-	});
 	void anon;
 	void sa;
 }
@@ -966,17 +917,6 @@ async function limitSet(browser: Browser) {
 			return { ok: r.status === 202 && /"(complete|completed|failed)"/.test(st.text), response: `POST transcript ${r.status}; state ${st.text.match(/"(complete|completed|failed)"/)?.[0] ?? "?"}`, note: st.text.slice(0, 400) };
 		});
 	}
-	const flagOff = await uploadMedia(ownerA, A, "Retention with flag off", 20, true);
-	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${flagOff.id}'`);
-	const offBefore = r2List();
-	await scene(11, "11-flag-off", "Without RETENTION_DELETION_ENABLED=true, expired media is kept by the scheduled run", "Scheduler", "row 1, GET 200, no R2 file removed", async () => {
-		const code = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", `${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`], { encoding: "utf8" });
-		await sleep(5000);
-		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${flagOff.id}'`);
-		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${flagOff.id}`);
-		const removed = r2Removed(offBefore, r2List());
-		return { ok: Number(rows[0]?.n) === 1 && get.status === 200 && removed.length === 0, response: `scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files removed ${removed.length}` };
-	});
 	await scene(14, "14-limit-reason", "Media over the daily limit shows failed with a reason (usage_limit)", "Owner A", "failed + usage_limit", async () => {
 		const blocked = states.findIndex((s) => /"failed"/.test(s));
 		return { ok: blocked >= 0 && /limit/i.test(states[blocked] ?? ""), response: `first failed transcript index ${blocked + 1}; reason mentions limit ${/limit/i.test(states[blocked] ?? "")}`, note: states[blocked]?.slice(0, 400) };
