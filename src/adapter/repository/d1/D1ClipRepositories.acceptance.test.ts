@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ClipCandidateStatus } from "../../../domain/entity/clipCandidate";
 import { D1ClipCandidateCheckRepository } from "./D1ClipCandidateCheckRepository";
 import { D1ClipCandidateRepository } from "./D1ClipCandidateRepository";
 import { D1ClipExportJobRepository } from "./D1ClipExportJobRepository";
@@ -20,7 +21,7 @@ afterAll(async () => {
 const candidate = (
 	id: string,
 	sourceMediaId: string,
-	status = "proposed" as const,
+	status: ClipCandidateStatus = "proposed",
 ) => ({
 	id,
 	sourceMediaId,
