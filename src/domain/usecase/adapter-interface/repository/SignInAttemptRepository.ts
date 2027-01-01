@@ -1,7 +1,7 @@
-import type { SignInAttemptState } from "../../../entity/signInAttempt";
+import type { Timestamp } from "../../../entity/timestamp";
 
 export interface SignInAttemptRepository {
-	findByEmail(email: string): Promise<SignInAttemptState | null>;
-	save(state: SignInAttemptState): Promise<void>;
+	// Counts one attempt atomically. Returns false when the attempt is refused.
+	reserveAttempt(email: string, now: Timestamp): Promise<boolean>;
 	deleteByEmail(email: string): Promise<void>;
 }

@@ -11,33 +11,33 @@ export type SignInAttemptState = {
 	lockedUntil: Timestamp | null;
 };
 
-export type SignInGate =
-	{ kind: "open" } | { kind: "locked"; lockedUntil: Timestamp };
-
 const minutesAfter = (timestamp: Timestamp, minutes: number): Timestamp =>
 	new Date(Date.parse(timestamp) + minutes * 60_000).toISOString();
 
-export const signInGate = (
-	state: SignInAttemptState | null,
-	now: Timestamp,
-): SignInGate =>
-	state?.lockedUntil !== null &&
-	state?.lockedUntil !== undefined &&
-	Date.parse(state.lockedUntil) > Date.parse(now)
-		? { kind: "locked", lockedUntil: state.lockedUntil }
-		: { kind: "open" };
-
-export const recordSignInFailure = (
+// Reserves one sign-in attempt before its password is checked. Returns the
+// state to store, or null when the attempt must be refused. Every attempt is
+// counted, so a failure cannot be raced past the limit.
+export const reserveSignInAttempt = (
 	state: SignInAttemptState | null,
 	email: string,
 	now: Timestamp,
-): SignInAttemptState => {
+): SignInAttemptState | null => {
+	if (
+		state?.lockedUntil !== null &&
+		state?.lockedUntil !== undefined &&
+		Date.parse(state.lockedUntil) > Date.parse(now)
+	) {
+		return null;
+	}
 	const current =
 		state !== null &&
 		Date.parse(now) <
 			Date.parse(minutesAfter(state.windowStartedAt, SIGN_IN_WINDOW_MINUTES))
 			? state
 			: null;
+	if (current !== null && current.failureCount >= SIGN_IN_FAILURE_LIMIT) {
+		return null;
+	}
 	const failureCount = current === null ? 1 : current.failureCount + 1;
 	return {
 		email,

@@ -26,7 +26,6 @@ import {
 import type { TenantUser } from "../entity/tenantUser";
 import type { User } from "../entity/user";
 import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
-import { recordSignInFailure, signInGate } from "../entity/signInAttempt";
 import { addSecondsToTimestamp } from "../entity/timestamp";
 import { type DomainResult, fail, succeed } from "../result";
 import {
@@ -133,20 +132,17 @@ export const InvitationAcceptanceCreateUseCase =
 				user = { ...existing, passwordHash };
 				passwordUpdate = { userId: existing.id, passwordHash };
 			} else {
-				const attempt = await d.signInAttemptRepository.findByEmail(
+				const reserved = await d.signInAttemptRepository.reserveAttempt(
 					existing.email,
+					now,
 				);
-				if (signInGate(attempt, now).kind === "locked")
-					return fail({ reason: "too_many_sign_in_attempts" });
+				if (!reserved) return fail({ reason: "too_many_sign_in_attempts" });
 				if (
 					!(await d.passwordHasher.verify(
 						input.password,
 						existing.passwordHash,
 					))
 				) {
-					await d.signInAttemptRepository.save(
-						recordSignInFailure(attempt, existing.email, now),
-					);
 					return fail({ reason: "password_mismatch" });
 				}
 				await d.signInAttemptRepository.deleteByEmail(existing.email);

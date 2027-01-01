@@ -6,7 +6,6 @@ import type { TokenHasher } from "./adapter-interface/external/TokenHasher";
 import type { SessionRepository } from "./adapter-interface/repository/SessionRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
 import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
-import { recordSignInFailure, signInGate } from "../entity/signInAttempt";
 import type { User } from "../entity/user";
 import { type DomainResult, fail, succeed } from "../result";
 import { issueSession } from "./sessionIssue";
@@ -43,21 +42,17 @@ export const SessionCreateUseCase =
 			return invalid;
 		}
 		const now = dependencies.clock.now();
-		const attempt = await dependencies.signInAttemptRepository.findByEmail(
+		const reserved = await dependencies.signInAttemptRepository.reserveAttempt(
 			email.value,
+			now,
 		);
-		if (signInGate(attempt, now).kind === "locked") {
+		if (!reserved) {
 			return fail<SessionCreateError>({ reason: "too_many_sign_in_attempts" });
 		}
-		const recordFailure = () =>
-			dependencies.signInAttemptRepository.save(
-				recordSignInFailure(attempt, email.value, now),
-			);
 		const user = await dependencies.userRepository.findByEmail(email.value);
 		if (user === null || user.passwordHash === null) {
 			// Hash anyway so that an unknown email takes as long as a wrong password.
 			await dependencies.passwordHasher.hash(input.password);
-			await recordFailure();
 			return invalid;
 		}
 		const matches = await dependencies.passwordHasher.verify(
@@ -65,7 +60,6 @@ export const SessionCreateUseCase =
 			user.passwordHash,
 		);
 		if (!matches) {
-			await recordFailure();
 			return invalid;
 		}
 		await dependencies.signInAttemptRepository.deleteByEmail(email.value);

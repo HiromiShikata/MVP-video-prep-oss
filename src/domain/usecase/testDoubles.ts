@@ -1,4 +1,7 @@
-import type { SignInAttemptState } from "../entity/signInAttempt";
+import {
+	type SignInAttemptState,
+	reserveSignInAttempt,
+} from "../entity/signInAttempt";
 import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
 import type { Invitation } from "../entity/invitation";
 import type { Organization } from "../entity/organization";
@@ -211,12 +214,15 @@ export class InMemorySignInAttemptRepository
 {
 	readonly states = new Map<string, SignInAttemptState>();
 
-	async findByEmail(email: string): Promise<SignInAttemptState | null> {
-		return this.states.get(email) ?? null;
-	}
-
-	async save(state: SignInAttemptState): Promise<void> {
-		this.states.set(state.email, state);
+	async reserveAttempt(email: string, now: string): Promise<boolean> {
+		const state = reserveSignInAttempt(
+			this.states.get(email) ?? null,
+			email,
+			now,
+		);
+		if (state === null) return false;
+		this.states.set(email, state);
+		return true;
 	}
 
 	async deleteByEmail(email: string): Promise<void> {
