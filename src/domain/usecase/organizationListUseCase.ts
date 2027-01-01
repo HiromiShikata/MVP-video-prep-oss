@@ -25,7 +25,14 @@ export const OrganizationListUseCase =
 				...row,
 				memberCount: memberCounts.get(row.id) ?? 0,
 			}));
-		if (visible.length === 0 && !input.actor.isSuperAdmin)
+		// An empty list is the answer for a tenant with no organizations yet, so the
+		// refusal is only for an actor with no view grant at all.
+		const access = decision(input.actor, []);
+		if (
+			visible.length === 0 &&
+			!access.allowed &&
+			access.reason === "not_granted"
+		)
 			return fail({ reason: "not_granted" });
 		return succeed(visible);
 	};

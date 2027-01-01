@@ -81,12 +81,6 @@ class TenantUsers implements TenantUserRepository {
 	async save() {}
 }
 class Roles implements RoleRepository {
-	async findActiveMemberCountsByTenant(
-		_tenantId: string,
-	): Promise<ReadonlyMap<string, number>> {
-		return new Map();
-	}
-
 	async findById() {
 		return null;
 	}

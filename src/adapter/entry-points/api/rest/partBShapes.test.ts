@@ -191,6 +191,7 @@ describe("role response shapes", () => {
 				memberCount: 0,
 			},
 			permissions: [],
+			organizationIds: [],
 		});
 		const missing = await call(
 			"POST",

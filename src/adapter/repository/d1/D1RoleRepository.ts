@@ -51,22 +51,11 @@ export class D1RoleRepository implements RoleRepository {
 	async findActiveMemberCountsByTenant(
 		tenantId: string,
 	): Promise<ReadonlyMap<string, number>> {
-		const result = await this.db
-			.prepare(
-				`SELECT roles.id, COUNT(DISTINCT tenant_users.id) AS member_count
-				 FROM roles
-				 LEFT JOIN tenant_user_roles
-				   ON tenant_user_roles.role_id = roles.id
-				 LEFT JOIN tenant_users
-				   ON tenant_users.id = tenant_user_roles.tenant_user_id
-				  AND tenant_users.tenant_id = roles.tenant_id
-				  AND tenant_users.status = 'active'
-				 WHERE roles.tenant_id = ?
-				 GROUP BY roles.id`,
-			)
-			.bind(tenantId)
-			.all<{ id: string; member_count: number }>();
-		return new Map(result.results.map((row) => [row.id, row.member_count]));
+		return findActiveMemberCountsByTenant(this.db, tenantId, {
+			parentTable: "roles",
+			assignmentTable: "tenant_user_roles",
+			parentIdColumn: "role_id",
+		});
 	}
 
 	async findPermissions(roleId: string): Promise<readonly RolePermission[]> {
@@ -116,12 +105,7 @@ export class D1RoleRepository implements RoleRepository {
 	async countAssignments(roleId: string): Promise<number> {
 		const row = await this.db
 			.prepare(
-				`SELECT COUNT(*) AS count FROM tenant_user_roles
-				 JOIN tenant_users
-				   ON tenant_users.id = tenant_user_roles.tenant_user_id
-				  AND tenant_users.tenant_id = tenant_user_roles.tenant_id
-				 WHERE tenant_user_roles.role_id = ?
-				   AND tenant_users.status = 'active'`,
+				"SELECT COUNT(*) AS count FROM tenant_user_roles WHERE role_id = ?",
 			)
 			.bind(roleId)
 			.first<{ count: number }>();
