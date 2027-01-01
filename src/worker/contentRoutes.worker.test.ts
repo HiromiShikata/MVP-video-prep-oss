@@ -22,6 +22,7 @@ const applyMigrations = async (database: D1Database): Promise<void> => {
 		.filter((name) => name.endsWith(".sql"))
 		.sort()) {
 		const sql = readFileSync(join(process.cwd(), "migrations", file), "utf8");
+		// One batch per file: each D1 round trip is slow on a loaded host.
 		await database.batch(
 			sql
 				.split(";")

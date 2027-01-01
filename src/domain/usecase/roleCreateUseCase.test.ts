@@ -53,12 +53,6 @@ class Organizations implements OrganizationRepository {
 	async save() {}
 }
 class Roles implements RoleRepository {
-	async findActiveMemberCountsByTenant(
-		_tenantId: string,
-	): Promise<ReadonlyMap<string, number>> {
-		return new Map();
-	}
-
 	rows: Role[] = [];
 	async findById(id: string) {
 		return this.rows.find((role) => role.id === id) ?? null;

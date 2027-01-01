@@ -21,6 +21,7 @@ const toEnv = (env: Record<string, unknown>): Env => {
 type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
 let platform: Platform | undefined;
 
+// The runtime starts once in beforeAll, outside the test's time limit, which a loaded host otherwise exhausts.
 beforeAll(async () => {
 	platform = await getPlatformProxy({
 		persist: false,

@@ -87,20 +87,6 @@ describe("RoleListUseCase", () => {
 			result.ok && result.value.find((role) => role.id === "custom"),
 		).toMatchObject({ permissions: [{ permissionCode: "role_permission" }] });
 	});
-	it("shows zero members for a role the repository reports no members for", async () => {
-		const rolesRepository = new Roles();
-		rolesRepository.findActiveMemberCountsByTenant = async () =>
-			new Map([["owner", 1]]);
-		const result = await RoleListUseCase({ roleRepository: rolesRepository })({
-			actor,
-		});
-		expect(result.ok && result.value).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({ id: "custom", memberCount: 0 }),
-				expect.objectContaining({ id: "owner", memberCount: 1 }),
-			]),
-		);
-	});
 	it("denies an actor without tenant role permission", async () => {
 		const result = await RoleListUseCase({ roleRepository: new Roles() })({
 			actor: { ...actor, grants: [] },

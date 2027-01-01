@@ -16,6 +16,7 @@ type RoleDetail = {
 		operations: readonly string[];
 		visibleScope: string;
 	}[];
+	organizationIds: string[];
 };
 
 export const RoleGetUseCase =
@@ -38,18 +39,24 @@ export const RoleGetUseCase =
 			role.kind === "superAdmin"
 		)
 			return fail({ reason: "role_target_not_found" });
+		const memberCounts =
+			(await d.roleRepository.findActiveMemberCountsByTenant?.(
+				input.actor.tenantId,
+			)) ?? new Map<string, number>();
 
+		const roleOrganizations =
+			(await d.roleRepository.findRoleOrganizations?.(role.id)) ?? [];
 		const permissions = effectivePermissionsOfRole(
 			role,
 			(await d.roleRepository.findPermissions?.(role.id)) ?? [],
-			(await d.roleRepository.findRoleOrganizations?.(role.id)) ?? [],
+			roleOrganizations,
 		);
 		return succeed({
 			role: {
 				id: role.id,
 				name: role.name,
 				kind: role.kind,
-				memberCount: await d.roleRepository.countAssignments(role.id),
+				memberCount: memberCounts.get(role.id) ?? 0,
 			},
 			permissions: permissions.map(
 				({ permissionCode, operations, visibleScope }) => ({
@@ -58,5 +65,6 @@ export const RoleGetUseCase =
 					visibleScope,
 				}),
 			),
+			organizationIds: roleOrganizations.map((row) => row.organizationId),
 		});
 	};
