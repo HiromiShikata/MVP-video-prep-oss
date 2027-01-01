@@ -425,20 +425,17 @@ describe("profile and session lifecycle", () => {
 		expect(signedIn.status).toBe(201);
 	});
 
-	it("updates the profile name and rejects an unknown display language", async () => {
+	it("updates the profile name without exposing display language", async () => {
 		const renamed = await call("PATCH", "/api/profile", {
 			cookie: state.ownerCookie,
-			body: { name: "Owner Renamed", displayLanguage: "ja" },
+			body: { name: "Owner Renamed" },
 		});
 		expect(renamed.status).toBe(200);
-		expect(await renamed.json()).toMatchObject({
-			user: { name: "Owner Renamed", displayLanguage: "ja" },
-		});
-		const invalid = await call("PATCH", "/api/profile", {
-			cookie: state.ownerCookie,
-			body: { displayLanguage: "fr" },
-		});
-		expect(invalid.status).toBe(422);
+		const body = (await renamed.json()) as { user: Record<string, unknown> };
+		expect(body.user).toEqual(
+			expect.objectContaining({ name: "Owner Renamed" }),
+		);
+		expect(body.user).not.toHaveProperty("displayLanguage");
 	});
 
 	it("ends the session on DELETE /api/session so the old cookie stops working", async () => {

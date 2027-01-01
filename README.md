@@ -36,7 +36,11 @@ pnpm install
 | `pnpm storybook` | Run Storybook on port 6006 |
 | `pnpm test:e2e` | Playwright end-to-end tests against the built web app |
 
-The Worker runs locally with `pnpm exec wrangler dev --local`. The D1 database ID in `wrangler.toml` is a placeholder; production IDs are supplied at deploy time and never committed.
+### Test groups
+
+`vitest.workspace.ts` defines two groups. The `workers-runtime` group lists the test files that start a Workers runtime (Miniflare or the wrangler platform proxy, which runs workerd). The `unit` group holds every other test file. Together they are every test file.
+
+The pre-push hook runs lint and typecheck, then the tests related to the pushed commits: the `unit` group, and the `workers-runtime` files one at a time (`--no-file-parallelism`). `pnpm test` runs both groups in full. The CI `unit-test` check runs the tests related to the pull request in both groups. A new test file that starts a runtime should be added to the `workers-runtime` list.
 
 ### First SuperAdmin in the local D1
 

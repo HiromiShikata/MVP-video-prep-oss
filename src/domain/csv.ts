@@ -1,5 +1,5 @@
 export type CsvRecord = {
-	lineNumber: number;
+	rowNumber: number;
 	cells: readonly string[];
 };
 
@@ -17,7 +17,7 @@ export const parseCsv = (text: string): readonly CsvRecord[] => {
 	};
 	const endRecord = () => {
 		endCell();
-		records.push({ lineNumber: recordLine, cells });
+		records.push({ rowNumber: recordLine, cells });
 		cells = [];
 	};
 	while (index < text.length) {

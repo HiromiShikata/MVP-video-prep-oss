@@ -1,5 +1,20 @@
 #!/bin/sh
 set -e
+ZERO=0000000000000000000000000000000000000000
+PUSHED_REFS=$(mktemp)
+trap 'rm -f "$PUSHED_REFS"' EXIT
+cat > "$PUSHED_REFS"
 pnpm lint
 pnpm typecheck
-pnpm exec vitest run --changed origin/main
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$local_sha" = "$ZERO" ]; then
+    continue
+  fi
+  if [ "$remote_sha" = "$ZERO" ]; then
+    base=origin/main
+  else
+    base=$remote_sha
+  fi
+  pnpm exec vitest run --changed "$base" --project unit --passWithNoTests
+  pnpm exec vitest run --changed "$base" --project workers-runtime --no-file-parallelism --passWithNoTests
+done < "$PUSHED_REFS"

@@ -1,9 +1,31 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
+import { emptyLocalEnv } from "../../repository/d1/testDatabase";
 import { R2FileStorage } from "./R2FileStorage";
 import type { Env } from "../../../worker/env";
 
 vi.setConfig({ testTimeout: 120_000 });
+
+type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
+let platform: Platform | undefined;
+
+beforeAll(async () => {
+	platform = await getPlatformProxy({
+		persist: false,
+		remoteBindings: false,
+	});
+});
+
+afterAll(async () => {
+	await platform?.dispose();
+});
+
+const platformEnv = async () => {
+	if (platform === undefined) throw new Error("Platform was not started");
+	const bindings = platform.env as Record<string, unknown>;
+	await emptyLocalEnv(bindings);
+	return { env: bindings, dispose: async () => undefined };
+};
 
 const isD1Database = (value: unknown): value is D1Database =>
 	typeof value === "object" && value !== null;
@@ -20,10 +42,7 @@ const toEnv = (env: Record<string, unknown>): Env => {
 
 describe("R2FileStorage", () => {
 	it("uploads three multipart parts and reads the exact bytes", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			const storage = new R2FileStorage(env.MEDIA);
@@ -51,10 +70,7 @@ describe("R2FileStorage", () => {
 		}
 	});
 	it("aborts a multipart upload without leaving an object", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			const storage = new R2FileStorage(env.MEDIA);
@@ -67,10 +83,7 @@ describe("R2FileStorage", () => {
 		}
 	});
 	it("heads an object and opens full and ranged streams without changing bytes", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
 			const storage = new R2FileStorage(env.MEDIA) as R2FileStorage & {

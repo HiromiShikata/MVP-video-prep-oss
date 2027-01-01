@@ -117,13 +117,24 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 		if (!result.ok) return failureResponse(c, result.error.reason);
 		return c.json({ items: result.value, total: result.value.length });
 	})
+	.get("/:tenantId/roles/:roleId", async (c) => {
+		const result = await buildApiUseCases(c.env.DB).roleGet({
+			actor: c.get("actor"),
+			roleId: c.req.param("roleId"),
+		});
+		if (!result.ok) return failureResponse(c, result.error.reason);
+		return c.json(result.value);
+	})
 	.post("/:tenantId/roles", async (c) => {
 		const body = await readRequestBody(c.req.raw);
-		const name = body && readOptionalString(body, "name");
+		const name = body ? readOptionalString(body, "name") : undefined;
 		const organizationIds =
-			body && readOptionalStringArray(body, "organizationIds");
-		const rolePermissions = body && permissions(body.permissions);
-		if (!name || !organizationIds || !rolePermissions)
+			body?.organizationIds === undefined
+				? []
+				: readOptionalStringArray(body, "organizationIds");
+		const rolePermissions =
+			body?.permissions === undefined ? [] : permissions(body.permissions);
+		if (name === undefined || !organizationIds || !rolePermissions)
 			return errorResponse(c, 400, "invalid_request");
 		const result = await buildApiUseCases(c.env.DB).roleCreate({
 			actor: c.get("actor"),
@@ -182,13 +193,17 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 		const kind = body?.kind;
 		const csv = body ? readOptionalString(body, "csv") : undefined;
 		const roleId = body ? (readOptionalString(body, "roleId") ?? null) : null;
+		const dryRun = body?.dryRun;
 		if ((kind !== "users" && kind !== "organizations") || csv === undefined)
+			return errorResponse(c, 400, "invalid_request");
+		if (dryRun !== undefined && typeof dryRun !== "boolean")
 			return errorResponse(c, 400, "invalid_request");
 		const result = await buildApiUseCases(c.env.DB).userImportCreate({
 			actor: c.get("actor"),
 			kind,
 			roleId,
 			csvText: csv,
+			dryRun,
 		});
 		if (!result.ok)
 			return result.error.reason === "csv_invalid"
@@ -197,13 +212,15 @@ export const tenantManagementRoutes = new Hono<ApiEnvironment>()
 						rows: result.error.rowErrors ?? [],
 					})
 				: failureResponse(c, result.error.reason);
+		if (dryRun) return c.json({ rowCount: result.value.rowCount });
 		return c.json(
 			{
+				rowCount: result.value.rowCount,
 				import: {
 					...result.value.record,
 					registeredCount: result.value.registeredCount,
 				},
-				invitations: result.value.invitations.map((invitation) => ({
+				invitations: (result.value.invitations ?? []).map((invitation) => ({
 					id: invitation.invitationId,
 					email: invitation.email,
 					acceptUrl: `${new URL(c.req.url).origin}/invitations/accept?token=${encodeURIComponent(invitation.token)}`,

@@ -1,10 +1,35 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
-import { readFileSync } from "node:fs";
+import {
+	applyMigrations,
+	emptyLocalEnv,
+} from "../../repository/d1/testDatabase";
 import { D1StyleGuideRepository } from "./D1StyleGuideRepository";
 import type { Env } from "../../../worker/env";
 
 vi.setConfig({ testTimeout: 30_000 });
+
+type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
+let platform: Platform | undefined;
+
+beforeAll(async () => {
+	platform = await getPlatformProxy({
+		persist: false,
+		remoteBindings: false,
+	});
+	await createSchema(toEnv(platform.env as Record<string, unknown>).DB);
+});
+
+afterAll(async () => {
+	await platform?.dispose();
+});
+
+const platformEnv = async () => {
+	if (platform === undefined) throw new Error("Platform was not started");
+	const bindings = platform.env as Record<string, unknown>;
+	await emptyLocalEnv(bindings);
+	return { env: bindings, dispose: async () => undefined };
+};
 
 const isD1Database = (value: unknown): value is D1Database =>
 	typeof value === "object" && value !== null;
@@ -19,30 +44,15 @@ const toEnv = (env: Record<string, unknown>): Env => {
 	return { DB: env.DB, MEDIA: env.MEDIA, AI: env.AI };
 };
 
-const applyMigration = async (db: D1Database) => {
-	const migration = readFileSync(
-		new URL(
-			"../../../../migrations/0003_style_guides_and_source_media.sql",
-			import.meta.url,
-		),
-		"utf8",
-	);
-	for (const statement of migration
-		.split(";")
-		.map((value) => value.trim())
-		.filter(Boolean))
-		await db.prepare(statement).run();
+const createSchema = async (db: D1Database) => {
+	await applyMigrations(db, ["0003_style_guides_and_source_media.sql"]);
 };
 
 describe("D1StyleGuideRepository", () => {
 	it("round-trips guides, rules, and reference videos with tenant and guide scoping", async () => {
-		const { env: rawEnv, dispose } = await getPlatformProxy({
-			persist: false,
-			remoteBindings: false,
-		});
+		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
 		try {
-			await applyMigration(env.DB);
 			const repository = new D1StyleGuideRepository(env.DB);
 			const guide = {
 				id: "guide-a",
