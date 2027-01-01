@@ -25,8 +25,6 @@ import type { ClipObservation } from "../../../domain/entity/clipCandidateCheck"
 import type { TranscriptSegment } from "../../../domain/entity/sourceMediaTranscript";
 import type { ExternalServiceError } from "../../../domain/usecase/adapter-interface/external/ExternalServiceError";
 
-vi.setConfig({ testTimeout: 30_000 });
-
 type Platform = Awaited<ReturnType<typeof getPlatformProxy>>;
 let platform: Platform | undefined;
 
@@ -1419,6 +1417,182 @@ describe("contentRoutes", () => {
 				total: 1,
 				items: [expect.objectContaining({ id: insideMedia.id })],
 			});
+		} finally {
+			await dispose();
+		}
+	});
+	it("covers reference video multipart playback, ranges, and own scope", async () => {
+		const { env: rawEnv, dispose } = await platformEnv();
+		const env = toEnv(rawEnv);
+		try {
+			const currentActor = actor([
+				"create",
+				"view",
+				"edit",
+				"register",
+				"delete",
+			]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
+			const register = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						durationSeconds: 42,
+						contentType: "video/mp4",
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			expect(register.status).toBe(201);
+			const video = (await register.json()) as { id: string; fileKey: string };
+			const base = `/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos/${video.id}`;
+			expect(
+				(await request(`${base}/content`, {}, currentActor, env)).status,
+			).toBe(404);
+			expect(
+				(
+					await request(
+						`${base}/upload-parts`,
+						{ method: "POST" },
+						currentActor,
+						env,
+					)
+				).status,
+			).toBe(201);
+			const bytes = new Uint8Array([0, 1, 2, 3, 4, 5, 6]);
+			const part = await request(
+				`${base}/upload-parts/1`,
+				{
+					method: "PUT",
+					body: bytes,
+					headers: { "content-type": "application/octet-stream" },
+				},
+				currentActor,
+				env,
+			);
+			expect(part.status).toBe(200);
+			expect(
+				(
+					await request(
+						`${base}/upload-parts/complete`,
+						{ method: "POST" },
+						currentActor,
+						env,
+					)
+				).status,
+			).toBe(200);
+			for (const [range, expected] of [
+				["bytes=2-5", [2, 3, 4, 5]],
+				["bytes=-3", [4, 5, 6]],
+				["bytes=4-", [4, 5, 6]],
+			] as const) {
+				const response = await request(
+					`${base}/content`,
+					{ headers: { range } },
+					currentActor,
+					env,
+				);
+				expect(response.status).toBe(206);
+				expect(response.headers.get("cache-control")).toBe("private, no-store");
+				expect(response.headers.get("accept-ranges")).toBe("bytes");
+				expect(response.headers.get("content-type")).toBe("video/mp4");
+				expect(
+					Array.from(new Uint8Array(await response.arrayBuffer())),
+				).toEqual(expected);
+			}
+			for (const range of ["bytes=999-", "bytes=5-2", "bytes=1-2,4-5"]) {
+				const response = await request(
+					`${base}/content`,
+					{ headers: { range } },
+					currentActor,
+					env,
+				);
+				expect(response.status).toBe(416);
+				expect(await response.json()).toEqual({
+					error: { code: "range_not_satisfiable" },
+				});
+			}
+			expect(
+				Array.from(
+					(await new R2FileStorage(env.MEDIA).get(video.fileKey)) ?? [],
+				),
+			).toEqual(Array.from(bytes));
+			const aborted = await request(
+				`${base}/upload-parts`,
+				{ method: "DELETE" },
+				currentActor,
+				env,
+			);
+			expect(aborted.status).toBe(204);
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos/${video.id}`,
+						{},
+						currentActor,
+						env,
+					)
+				).status,
+			).toBe(404);
+			const member = actor(["view"], {
+				tenantUserId: "user-b",
+				visibleScope: "own",
+			});
+			const list = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{},
+				member,
+				env,
+			);
+			expect(
+				(await list.json()) as { items: unknown[]; total: number },
+			).toEqual({
+				items: [],
+				total: 0,
+			});
+			expect(
+				(
+					await request(
+						`/api/tenants/tenant-a/style-guides/${guide.id}`,
+						{},
+						member,
+						env,
+					)
+				).status,
+			).toBe(403);
+			expect(
+				(
+					await request(
+						"/api/tenants/tenant-a/style-guides",
+						{},
+						actor(["view"], { tenantUserStatus: "suspended" }),
+						env,
+					)
+				).status,
+			).toBe(403);
+			expect(
+				(
+					await request(
+						"/api/tenants/tenant-a/style-guides",
+						{},
+						actor([], { isSuperAdmin: true }),
+						env,
+					)
+				).status,
+			).toBe(200);
 		} finally {
 			await dispose();
 		}

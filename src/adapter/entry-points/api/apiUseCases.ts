@@ -24,6 +24,7 @@ import { ProfileUpdateUseCase } from "../../../domain/usecase/profileUpdateUseCa
 import { SessionCreateUseCase } from "../../../domain/usecase/sessionCreateUseCase";
 import { SessionDeleteUseCase } from "../../../domain/usecase/sessionDeleteUseCase";
 import { SessionGetUseCase } from "../../../domain/usecase/sessionGetUseCase";
+import { SessionSummaryGetUseCase } from "../../../domain/usecase/sessionSummaryGetUseCase";
 import { TenantCreateUseCase } from "../../../domain/usecase/tenantCreateUseCase";
 import { TenantGetUseCase } from "../../../domain/usecase/tenantGetUseCase";
 import { TenantListUseCase } from "../../../domain/usecase/tenantListUseCase";
@@ -35,6 +36,7 @@ import { RoleCreateUseCase } from "../../../domain/usecase/roleCreateUseCase";
 import { RoleListUseCase } from "../../../domain/usecase/roleListUseCase";
 import { RoleUpdateUseCase } from "../../../domain/usecase/roleUpdateUseCase";
 import { RoleDeleteUseCase } from "../../../domain/usecase/roleDeleteUseCase";
+import { RoleGetUseCase } from "../../../domain/usecase/roleGetUseCase";
 import { UserListUseCase } from "../../../domain/usecase/userListUseCase";
 import { UserUpdateUseCase } from "../../../domain/usecase/userUpdateUseCase";
 import { UserImportCreateUseCase } from "../../../domain/usecase/userImportCreateUseCase";
@@ -81,6 +83,11 @@ export const buildApiUseCases = (db: D1Database) => {
 			userRepository,
 			tokenHasher,
 			clock,
+		}),
+		sessionSummaryGet: SessionSummaryGetUseCase({
+			tenantUserRepository,
+			tenantRepository,
+			permissionGrantRepository,
 		}),
 		sessionDelete: SessionDeleteUseCase({ sessionRepository, tokenHasher }),
 		profileUpdate: ProfileUpdateUseCase({ userRepository }),
@@ -146,6 +153,7 @@ export const buildApiUseCases = (db: D1Database) => {
 		}),
 		organizationUpdate: OrganizationUpdateUseCase({ organizationRepository }),
 		roleList: RoleListUseCase({ roleRepository }),
+		roleGet: RoleGetUseCase({ roleRepository }),
 		roleCreate: RoleCreateUseCase({
 			roleRepository,
 			organizationRepository,

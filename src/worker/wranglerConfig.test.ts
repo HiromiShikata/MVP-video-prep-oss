@@ -34,7 +34,7 @@ describe("wrangler.toml retention settings", () => {
 		expect(config.r2_buckets.map((bucket) => bucket.binding)).toEqual([
 			"MEDIA",
 		]);
-		expect(config.ai.binding).toBe("AI");
+		expect(config.ai?.binding).toBe("AI");
 		expect(
 			config.queues.producers?.map((producer) => producer.binding),
 		).toEqual(["CLIP_QUEUE"]);

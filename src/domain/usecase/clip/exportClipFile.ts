@@ -29,7 +29,10 @@ import {
 
 export type ExportClipFileDependencies = {
 	sourceMedia: SourceMediaRepository;
-	clipCandidates: Pick<ClipCandidateRepository, "findById">;
+	clipCandidates: Pick<
+		ClipCandidateRepository,
+		"findById" | "findBySourceMedia"
+	>;
 	subtitleDrafts: {
 		findByClipCandidate(
 			tenantId: string,
@@ -371,6 +374,31 @@ export const listExports = async (
 			right.createdAt.localeCompare(left.createdAt),
 		),
 	);
+};
+
+export const listAdoptedClipCandidates = async (
+	deps: ExportClipFileDependencies,
+	input: ExportContext,
+): Promise<DomainResult<readonly ClipCandidate[], ClipUseCaseError>> => {
+	const allMedia = await deps.sourceMedia.findAll(input.tenantId);
+	const adopted: ClipCandidate[] = [];
+	for (const media of allMedia) {
+		const organizationIds = await organizationIdsOfMedia(deps, media);
+		if (
+			!mediaAllowed(input, media, "export", "view", organizationIds) ||
+			!mediaAllowed(input, media, "media", "view", organizationIds)
+		) {
+			continue;
+		}
+		const candidates = await deps.clipCandidates.findBySourceMedia(
+			input.tenantId,
+			media.id,
+		);
+		adopted.push(
+			...candidates.filter((candidate) => candidate.status === "adopted"),
+		);
+	}
+	return succeed(adopted);
 };
 
 export const getExport = async (

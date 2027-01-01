@@ -22,6 +22,7 @@ const actor: PermissionActor = {
 	],
 };
 class Roles implements RoleRepository {
+	aggregateCountCalls = 0;
 	roles: Role[] = [
 		{ id: "owner", tenantId: "tenant-a", name: "Owner", kind: "owner" },
 		{ id: "custom", tenantId: "tenant-a", name: "Editor", kind: "custom" },
@@ -51,6 +52,14 @@ class Roles implements RoleRepository {
 	async findRoleOrganizations(): Promise<readonly RoleOrganization[]> {
 		return [];
 	}
+	async findActiveMemberCountsByTenant(tenantId: string) {
+		this.aggregateCountCalls += 1;
+		return new Map(
+			this.roles
+				.filter((role) => role.tenantId === tenantId)
+				.map((role) => [role.id, role.id === "custom" ? 2 : 1]),
+		);
+	}
 	async countAssignments() {
 		return 0;
 	}
@@ -59,16 +68,38 @@ class Roles implements RoleRepository {
 
 describe("RoleListUseCase", () => {
 	it("lists owner and custom roles with their definitions", async () => {
-		const result = await RoleListUseCase({ roleRepository: new Roles() })({
+		const rolesRepository = new Roles();
+		const result = await RoleListUseCase({ roleRepository: rolesRepository })({
 			actor,
 		});
 		expect(result.ok && result.value.map((role) => role.id)).toEqual([
 			"custom",
 			"owner",
 		]);
+		expect(result.ok && result.value).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ id: "custom", memberCount: 2 }),
+				expect.objectContaining({ id: "owner", memberCount: 1 }),
+			]),
+		);
+		expect(rolesRepository.aggregateCountCalls).toBe(1);
 		expect(
 			result.ok && result.value.find((role) => role.id === "custom"),
 		).toMatchObject({ permissions: [{ permissionCode: "role_permission" }] });
+	});
+	it("shows zero members for a role the repository reports no members for", async () => {
+		const rolesRepository = new Roles();
+		rolesRepository.findActiveMemberCountsByTenant = async () =>
+			new Map([["owner", 1]]);
+		const result = await RoleListUseCase({ roleRepository: rolesRepository })({
+			actor,
+		});
+		expect(result.ok && result.value).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ id: "custom", memberCount: 0 }),
+				expect.objectContaining({ id: "owner", memberCount: 1 }),
+			]),
+		);
 	});
 	it("denies an actor without tenant role permission", async () => {
 		const result = await RoleListUseCase({ roleRepository: new Roles() })({

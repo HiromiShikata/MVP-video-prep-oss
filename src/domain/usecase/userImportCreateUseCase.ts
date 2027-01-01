@@ -42,12 +42,14 @@ export const UserImportCreateUseCase =
 		kind: "users" | "organizations";
 		roleId: string | null;
 		csvText: string;
+		dryRun?: boolean;
 	}): Promise<
 		DomainResult<
 			{
-				record: UserOrganizationImport;
-				registeredCount: number;
-				invitations: readonly {
+				rowCount: number;
+				record?: UserOrganizationImport;
+				registeredCount?: number;
+				invitations?: readonly {
 					invitationId: string;
 					email: string;
 					token: string;
@@ -55,7 +57,7 @@ export const UserImportCreateUseCase =
 			},
 			{
 				reason: string;
-				rowErrors?: readonly { lineNumber: number; reason: string }[];
+				rowErrors?: readonly { rowNumber: number; reason: string }[];
 			}
 		>
 	> => {
@@ -119,13 +121,13 @@ export const UserImportCreateUseCase =
 			});
 			if (!invitePermission.ok) return fail({ reason: invitePermission.error });
 		}
-		const rowErrors: { lineNumber: number; reason: string }[] = [];
+		const rowErrors: { rowNumber: number; reason: string }[] = [];
 		if (input.kind === "organizations") {
 			const names = new Set(organizations.map((row) => row.name));
 			for (const row of parsed.value as readonly import("../entity/userOrganizationImport").OrganizationImportRow[])
 				if (names.has(row.name))
 					rowErrors.push({
-						lineNumber: row.lineNumber,
+						rowNumber: row.rowNumber,
 						reason: "name_already_exists",
 					});
 		} else
@@ -139,11 +141,12 @@ export const UserImportCreateUseCase =
 					))
 				)
 					rowErrors.push({
-						lineNumber: row.lineNumber,
+						rowNumber: row.rowNumber,
 						reason: "already_member",
 					});
 			}
 		if (rowErrors.length > 0) return fail({ reason: "csv_invalid", rowErrors });
+		if (input.dryRun) return succeed({ rowCount: parsed.value.length });
 		const newOrganizations: Organization[] = [];
 		const users: User[] = [];
 		const invitations: InvitationRecord[] = [];
@@ -167,7 +170,7 @@ export const UserImportCreateUseCase =
 					id: d.idGenerator.generate(),
 					email: row.email,
 					name: row.name.trim(),
-					displayLanguage: row.displayLanguage,
+					displayLanguage: "ja",
 					passwordHash: null,
 					accountKind: "member" as const,
 				};
@@ -215,6 +218,7 @@ export const UserImportCreateUseCase =
 			invitations,
 		});
 		return succeed({
+			rowCount: parsed.value.length,
 			record,
 			registeredCount: parsed.value.length,
 			invitations: invitationTokens,

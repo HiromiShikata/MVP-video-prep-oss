@@ -215,7 +215,7 @@ describe("tenant management routes", () => {
 			error: {
 				code: string;
 				reason: string;
-				rows: { lineNumber: number; reason: string }[];
+				rows: { rowNumber: number; reason: string }[];
 			};
 		};
 		const after = await Promise.all(
@@ -231,7 +231,7 @@ describe("tenant management routes", () => {
 		expect(body.error).toEqual({
 			code: "validation_failed",
 			reason: "csv_invalid",
-			rows: [{ lineNumber: 3, reason: "name_duplicated" }],
+			rows: [{ rowNumber: 3, reason: "name_duplicated" }],
 		});
 		expect(after).toEqual(before);
 	});
@@ -268,7 +268,7 @@ describe("tenant management routes", () => {
 				body: {
 					kind: "users",
 					roleId: ownerRole?.id,
-					csv: "email,name,displayLanguage,organizationName\nuser-b@example.com,User B,en,Org A\nuser-c@example.com,User C,en,Org A\n",
+					csv: "email,name,organizationName\nuser-b@example.com,User B,Org A\nuser-c@example.com,User C,Org A\n",
 				},
 			},
 		);

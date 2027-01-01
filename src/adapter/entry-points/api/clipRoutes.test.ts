@@ -480,6 +480,15 @@ describe("clip API routes", () => {
 				}),
 			],
 		});
+		const byId = await request(
+			`/api/tenants/tenant-a/exports/${job.id}`,
+			"full",
+		);
+		expect(byId.status).toBe(200);
+		expect(byId.headers.get("content-type")).toContain("subrip");
+		expect(await byId.text()).toBe(
+			"1\n00:00:00,000 --> 00:00:01,000\nHi\n\n2\n00:00:09,000 --> 00:00:10,000\nSecond\n",
+		);
 		const download = await request(
 			`/api/tenants/tenant-a/exports/${job.id}`,
 			"full",
