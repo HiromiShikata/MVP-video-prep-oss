@@ -150,6 +150,8 @@ describe("CsvImportView", () => {
 		const markup = renderToStaticMarkup(
 			<CsvImportView {...baseProps} fileName="members.csv" />,
 		);
-		expect(markup).toMatch(/<a [^>]*whitespace-nowrap[^>]*>ひな形をダウンロード<\/a>/);
+		expect(markup).toMatch(
+			/<a [^>]*whitespace-nowrap[^>]*>ひな形をダウンロード<\/a>/,
+		);
 	});
 });
