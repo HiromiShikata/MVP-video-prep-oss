@@ -10,6 +10,8 @@ import {
 
 const screenshotDirectory = process.env.SCREENSHOT_DIR ?? "";
 
+test.use({ timezoneId: "Asia/Tokyo" });
+
 const capture = async (
 	page: import("@playwright/test").Page,
 	name: string,
