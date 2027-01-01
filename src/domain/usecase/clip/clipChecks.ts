@@ -9,8 +9,9 @@ import { judgeCheckVerdict } from "../../entity/clipCandidateCheck";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleGuide } from "../../entity/styleGuide";
 import type {
-	SubtitlePosition,
 	StyleGuideRule,
+	StyleRuleValue,
+	SubtitlePosition,
 } from "../../entity/styleGuideRule";
 import { fail, succeed, type DomainResult } from "../../result";
 import type { SubtitlePositionReader } from "../adapter-interface/external/SubtitlePositionReader";
@@ -68,6 +69,26 @@ export const latestStyleGuide = (
 		(latest, guide) =>
 			latest === null || guide.updatedAt > latest.updatedAt ? guide : latest,
 		null,
+	);
+
+const checkItemOrder: Record<StyleRuleValue["itemCode"], number> = {
+	duration: 0,
+	subtitle_position: 1,
+	subtitle_chars_per_line: 2,
+};
+
+/**
+ * Puts the check rows in the order the screens list the items (duration,
+ * subtitle position, characters per line), whatever order the store returns.
+ */
+export const orderCheckItems = <
+	T extends { check: { itemCode: StyleRuleValue["itemCode"] } },
+>(
+	items: readonly T[],
+): T[] =>
+	[...items].sort(
+		(a, b) =>
+			checkItemOrder[a.check.itemCode] - checkItemOrder[b.check.itemCode],
 	);
 
 /** What the checks screen shows: the candidate, the style guide the checks ran against, and the rows. */
@@ -138,17 +159,19 @@ export const runClipChecks = async (
 		subtitlePosition: position.value,
 		maxSubtitleCharsPerLine: longestLineCharacters(stored?.lines ?? []),
 	};
-	const items: ClipCheckRow[] = rules.map((rule) => ({
-		check: {
-			id: `${candidate.id}-${guide.id}-${rule.id}`,
-			clipCandidateId: candidate.id,
-			styleGuideId: guide.id,
-			itemCode: rule.value.itemCode,
-			verdict: judgeCheckVerdict(rule, observation),
-		},
-		rule: rule.value,
-		observation,
-	}));
+	const items: ClipCheckRow[] = orderCheckItems(
+		rules.map((rule) => ({
+			check: {
+				id: `${candidate.id}-${guide.id}-${rule.id}`,
+				clipCandidateId: candidate.id,
+				styleGuideId: guide.id,
+				itemCode: rule.value.itemCode,
+				verdict: judgeCheckVerdict(rule, observation),
+			},
+			rule: rule.value,
+			observation,
+		})),
+	);
 	const run: ClipCheckRun = {
 		styleGuide: { id: guide.id, name: guide.name },
 		items,
@@ -194,6 +217,6 @@ export const listClipChecks = async (
 		styleGuide:
 			run?.styleGuide ??
 			(fallback ? { id: fallback.id, name: fallback.name } : null),
-		items: run?.items ?? [],
+		items: orderCheckItems(run?.items ?? []),
 	});
 };
