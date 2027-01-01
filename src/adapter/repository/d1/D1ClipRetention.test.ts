@@ -79,6 +79,78 @@ describe("retention deletion against real D1 and R2", () => {
 		expect(await audioChunks.findAll("tenant-a", "kept-a")).toHaveLength(1);
 	});
 
+	it("deletes an export holding candidates of an expired and a retained media with its file, and keeps the retained media", async () => {
+		const db = local.env.DB;
+		const sourceMedia = new D1SourceMediaRepository(db);
+		const files = new R2FileStorage(local.env.MEDIA);
+		const expiredMedia = media("mixed-expired", "2026-02-01T00:00:00.000Z");
+		const keptMedia = media("mixed-kept", "2026-03-01T00:00:00.000Z");
+		for (const item of [expiredMedia, keptMedia]) {
+			await sourceMedia.save(item);
+			await files.put(item.fileKey, new TextEncoder().encode(item.id));
+		}
+		const exportFileKey = "tenants/tenant-a/exports/mixed-export.srt";
+		await db.batch([
+			db
+				.prepare(
+					"INSERT INTO clip_candidates (id, tenant_id, source_media_id, start_seconds, end_seconds, title, reason, status) VALUES (?, ?, ?, 0, 10, 'Expired clip', 'Reason', 'adopted')",
+				)
+				.bind("mixed-candidate-expired", "tenant-a", "mixed-expired"),
+			db
+				.prepare(
+					"INSERT INTO clip_candidates (id, tenant_id, source_media_id, start_seconds, end_seconds, title, reason, status) VALUES (?, ?, ?, 0, 10, 'Kept clip', 'Reason', 'adopted')",
+				)
+				.bind("mixed-candidate-kept", "tenant-a", "mixed-kept"),
+			db
+				.prepare(
+					"INSERT INTO clip_export_jobs (id, tenant_id, source_media_id, clip_candidate_ids_json, format, status_json, file_key) VALUES (?, ?, ?, ?, 'srt', ?, ?)",
+				)
+				.bind(
+					"mixed-export",
+					"tenant-a",
+					"mixed-expired",
+					JSON.stringify(["mixed-candidate-expired", "mixed-candidate-kept"]),
+					JSON.stringify({ kind: "completed" }),
+					exportFileKey,
+				),
+		]);
+		await files.put(exportFileKey, new TextEncoder().encode("1\n"));
+
+		const result = await deleteExpiredSourceMedia(
+			{
+				sourceMedia,
+				mediaData: new D1SourceMediaDataRepository(db),
+				files,
+			},
+			{ now: "2026-02-15T00:00:00.000Z" },
+		);
+
+		expect(result).toEqual({
+			ok: true,
+			value: { deletedSourceMediaIds: ["mixed-expired"] },
+		});
+		expect(
+			await db
+				.prepare(
+					"SELECT id FROM clip_export_jobs WHERE tenant_id = ? AND id = ?",
+				)
+				.bind("tenant-a", "mixed-export")
+				.first(),
+		).toBeNull();
+		expect(await files.get(exportFileKey)).toBeNull();
+		expect(await files.get(expiredMedia.fileKey)).toBeNull();
+		expect(await sourceMedia.findById("tenant-a", "mixed-kept")).not.toBeNull();
+		expect(await files.get(keptMedia.fileKey)).not.toBeNull();
+		expect(
+			await db
+				.prepare(
+					"SELECT id FROM clip_candidates WHERE tenant_id = ? AND id = ?",
+				)
+				.bind("tenant-a", "mixed-candidate-kept")
+				.first(),
+		).not.toBeNull();
+	});
+
 	it("deletes the clip check runs of the deleted media's candidates", async () => {
 		const db = local.env.DB;
 		await db

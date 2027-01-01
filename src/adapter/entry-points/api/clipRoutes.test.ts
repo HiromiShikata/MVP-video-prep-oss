@@ -50,6 +50,13 @@ const actors: Record<string, PermissionActor> = {
 		tenantUserStatus: "active",
 		grants: [grant("media", ["view"])],
 	},
+	exportOnly: {
+		isSuperAdmin: false,
+		tenantId: "tenant-a",
+		tenantUserId: "user-e",
+		tenantUserStatus: "active",
+		grants: [grant("export", ["view"])],
+	},
 	orgScoped: {
 		isSuperAdmin: false,
 		tenantId: "tenant-a",
@@ -66,6 +73,13 @@ const actors: Record<string, PermissionActor> = {
 			{
 				roleKind: "custom" as const,
 				permissionCode: "export" as const,
+				operations: ["view"] as const,
+				visibleScope: "organization" as const,
+				roleOrganizationIds: ["org-in"],
+			},
+			{
+				roleKind: "custom" as const,
+				permissionCode: "media" as const,
 				operations: ["view"] as const,
 				visibleScope: "organization" as const,
 				roleOrganizationIds: ["org-in"],
@@ -242,6 +256,65 @@ describe("clip API routes", () => {
 		expect(own.status).toBe(200);
 	});
 
+	it("omits an export job from the history of an actor without view of its source media", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-hidden-media",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Hidden media title",
+				"R",
+				"adopted",
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"job-hidden-media",
+				"tenant-a",
+				"media-a",
+				JSON.stringify(["cand-hidden-media"]),
+				"srt",
+				JSON.stringify({ kind: "completed" }),
+				null,
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-hidden-media", "2026-01-01T00:00:00.000Z")
+			.run();
+		const mediaViewer = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await mediaViewer.json()).toMatchObject({
+			history: [
+				expect.objectContaining({
+					id: "job-hidden-media",
+					clipCandidateIds: ["cand-hidden-media"],
+				}),
+			],
+		});
+		const exportViewer = await request(
+			"/api/tenants/tenant-a/exports",
+			"exportOnly",
+		);
+		expect(exportViewer.status).toBe(200);
+		expect(await exportViewer.json()).toMatchObject({ history: [] });
+	});
+
+	it("returns the exports object shape for a fresh tenant", async () => {
+		const response = await request("/api/tenants/tenant-a/exports", "full");
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			adoptedCandidates: [],
+			history: [],
+		});
+	});
+
 	it("runs the pipeline, leaves a failed state with a reason on a usage limit, and re-runs without duplicating candidates", async () => {
 		const upload = await request(
 			"/api/tenants/tenant-a/source-media/media-a/audio-chunks/0?startMs=0&durationMs=60000",
@@ -310,11 +383,20 @@ describe("clip API routes", () => {
 		expect(body.items[0]?.title).toBe("Opening");
 	});
 
-	it("exports an adopted candidate as SRT and reports the dashboard counts", async () => {
+	it("creates a multi-candidate SRT export and returns the new history contract", async () => {
 		await local.env.DB.prepare(
 			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
 		)
-			.bind("cand-b", "tenant-a", "media-a", 1, 9, "Adopted", "R", "adopted")
+			.bind(
+				"cand-b",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"字幕A",
+				"Example reason",
+				"adopted",
+			)
 			.run();
 		await local.env.DB.prepare(
 			"INSERT INTO clip_subtitle_drafts VALUES (?,?,?,?)",
@@ -326,37 +408,106 @@ describe("clip API routes", () => {
 		)
 			.bind("cand-b-subtitles", 1, "l1", 0, 1000, "Hi")
 			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-c",
+				"tenant-a",
+				"media-a",
+				12,
+				20,
+				"Example second",
+				"Example second reason",
+				"adopted",
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_subtitle_drafts VALUES (?,?,?,?)",
+		)
+			.bind("cand-c-subtitles", "tenant-a", "cand-c", "draft")
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_subtitle_lines VALUES (?,?,?,?,?,?)",
+		)
+			.bind("cand-c-subtitles", 1, "l2", 1000, 2000, "Second")
+			.run();
 		const exported = await request("/api/tenants/tenant-a/exports", "full", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ format: "srt", clipCandidateIds: ["cand-b"] }),
+			body: JSON.stringify({
+				format: "srt",
+				clipCandidateIds: ["cand-b", "cand-c"],
+			}),
 		});
 		expect(exported.status).toBe(201);
-		const job = (await exported.json()) as { id: string; status: unknown };
+		const job = (await exported.json()) as {
+			id: string;
+			status: unknown;
+			clipCandidateIds: string[];
+			fileName: string;
+		};
 		expect(job.status).toEqual({ kind: "completed" });
+		expect(job.clipCandidateIds).toEqual(["cand-b", "cand-c"]);
+		expect(job.fileName).toBe("字幕A ほか 1 件.srt");
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
-		expect(await listed.json()).toEqual(
-			expect.objectContaining({
-				history: [expect.objectContaining({ id: job.id })],
-				adoptedCandidates: [expect.objectContaining({ id: "cand-b" })],
-			}),
-		);
+		const listedBody = await listed.json();
+		expect(Object.keys(listedBody as object).sort()).toEqual([
+			"adoptedCandidates",
+			"history",
+		]);
+		expect(listedBody).toEqual({
+			adoptedCandidates: [
+				{
+					id: "cand-b",
+					title: "字幕A",
+					startSeconds: 1,
+					endSeconds: 9,
+				},
+				{
+					id: "cand-c",
+					title: "Example second",
+					startSeconds: 12,
+					endSeconds: 20,
+				},
+			],
+			history: [
+				expect.objectContaining({
+					id: job.id,
+					clipCandidateIds: ["cand-b", "cand-c"],
+					fileName: "字幕A ほか 1 件.srt",
+					createdAt: expect.any(String),
+				}),
+			],
+		});
 		const byId = await request(
 			`/api/tenants/tenant-a/exports/${job.id}`,
 			"full",
 		);
 		expect(byId.status).toBe(200);
 		expect(byId.headers.get("content-type")).toContain("subrip");
-		expect(await byId.text()).toBe("1\n00:00:00,000 --> 00:00:01,000\nHi\n");
+		expect(await byId.text()).toBe(
+			"1\n00:00:00,000 --> 00:00:01,000\nHi\n\n2\n00:00:09,000 --> 00:00:10,000\nSecond\n",
+		);
 		const download = await request(
-			`/api/tenants/tenant-a/exports/${job.id}/download`,
+			`/api/tenants/tenant-a/exports/${job.id}`,
 			"full",
 		);
 		expect(download.status).toBe(200);
 		expect(download.headers.get("content-type")).toContain("subrip");
-		expect(await download.text()).toBe(
-			"1\n00:00:00,000 --> 00:00:01,000\nHi\n",
+		expect(download.headers.get("content-disposition")).toBe(
+			"attachment; filename=\"__A __ 1 _.srt\"; filename*=UTF-8''%E5%AD%97%E5%B9%95A%20%E3%81%BB%E3%81%8B%201%20%E4%BB%B6.srt",
 		);
+		const directDownload = await request(
+			`/api/tenants/tenant-a/exports/${job.id}/download`,
+			"full",
+		);
+		expect(directDownload.headers.get("content-disposition")).toBe(
+			download.headers.get("content-disposition"),
+		);
+		const downloadBody = await download.text();
+		expect(downloadBody).toContain("Hi");
+		expect(downloadBody).toContain("00:00:09,000 --> 00:00:10,000");
 
 		const dashboard = await request("/api/tenants/tenant-a/dashboard", "full");
 		expect(await dashboard.json()).toEqual({
@@ -365,6 +516,189 @@ describe("clip API routes", () => {
 			failedSourceMediaCount: 0,
 			failedExportCount: 0,
 		});
+	});
+
+	it("rejects invalid export candidates with the contract error codes", async () => {
+		const cases = [
+			{
+				name: "missing candidate",
+				body: { format: "csv", clipCandidateIds: ["unknown"] },
+				status: 404,
+				code: "not_found",
+			},
+			{
+				name: "non-adopted candidate",
+				body: { format: "csv", clipCandidateIds: ["proposed"] },
+				status: 409,
+				code: "candidate_not_adopted",
+			},
+			{
+				name: "empty candidate list",
+				body: { format: "csv", clipCandidateIds: [] },
+				status: 400,
+				code: "invalid_input",
+			},
+		] as const;
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"proposed",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example proposed",
+				"Example reason",
+				"proposed",
+			)
+			.run();
+		for (const item of cases) {
+			const response = await request("/api/tenants/tenant-a/exports", "full", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(item.body),
+			});
+			expect(response.status, item.name).toBe(item.status);
+			expect(await response.json(), item.name).toEqual({
+				error: { code: item.code },
+			});
+		}
+	});
+
+	it("rejects duplicate candidate ids with 400 and leaves no export job behind", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-dup",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example duplicate",
+				"Example reason",
+				"adopted",
+			)
+			.run();
+		const response = await request("/api/tenants/tenant-a/exports", "full", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				format: "csv",
+				clipCandidateIds: ["cand-dup", "cand-dup"],
+			}),
+		});
+		expect(response.status).toBe(400);
+		const listed = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await listed.json()).toMatchObject({ history: [] });
+		const rows = await local.env.DB.prepare(
+			"SELECT COUNT(*) AS count FROM clip_export_jobs",
+		).first<{ count: number }>();
+		expect(rows?.count).toBe(0);
+	});
+
+	it.each([
+		{
+			name: "an actor holding media view sees the adopted candidate",
+			actor: "full",
+			expectedIds: ["cand-visible"],
+		},
+		{
+			name: "an actor holding export view only sees no candidate of that media",
+			actor: "exportOnly",
+			expectedIds: [],
+		},
+	])("$name", async ({ actor, expectedIds }) => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-visible",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example visible",
+				"Example reason",
+				"adopted",
+			)
+			.run();
+		const response = await request("/api/tenants/tenant-a/exports", actor);
+		expect(response.status).toBe(200);
+		const body = (await response.json()) as {
+			adoptedCandidates: { id: string }[];
+		};
+		expect(body.adoptedCandidates.map((candidate) => candidate.id)).toEqual(
+			expectedIds,
+		);
+	});
+
+	it("rejects the removed body forms", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-removed-body",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example adopted",
+				"Example reason",
+				"adopted",
+			)
+			.run();
+		const responses = await Promise.all([
+			request("/api/tenants/tenant-a/exports", "full", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					format: "csv",
+					clipCandidateIds: ["cand-removed-body"],
+				}),
+			}),
+			request("/api/tenants/tenant-a/exports", "full", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					format: "csv",
+					clipCandidateIds: ["cand-removed-body"],
+				}),
+			}),
+		]);
+		for (const response of responses) expect(response.status).toBe(201);
+	});
+
+	it("returns 403 without export permission and 404 for another tenant export", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"job-a",
+				"tenant-a",
+				"media-a",
+				"[]",
+				"csv",
+				JSON.stringify({ kind: "completed" }),
+				null,
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-a", "2026-01-01T00:00:00.000Z")
+			.run();
+		const forbidden = await request(
+			"/api/tenants/tenant-a/exports/job-a",
+			"viewOnly",
+		);
+		expect(forbidden.status).toBe(403);
+		const crossTenant = await request(
+			"/api/tenants/tenant-b/exports/job-a",
+			"otherTenant",
+		);
+		expect(crossTenant.status).toBe(404);
 	});
 
 	it("returns the error envelope with a code, and lists with items and total", async () => {
@@ -483,9 +817,21 @@ describe("clip API routes", () => {
 				null,
 			)
 			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-f", "2026-01-01T00:00:00.000Z")
+			.run();
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
-		expect(await listed.json()).toMatchObject({
-			history: [expect.objectContaining({ id: "job-f" })],
+		expect(await listed.json()).toEqual({
+			adoptedCandidates: [],
+			history: [
+				expect.objectContaining({
+					id: "job-f",
+					createdAt: expect.any(String),
+					clipCandidateIds: [],
+				}),
+			],
 		});
 		const rerun = await request(
 			"/api/tenants/tenant-a/exports/job-f/run",
@@ -755,10 +1101,13 @@ describe("Part A item 2: organization scope", () => {
 				"INSERT INTO clip_candidates VALUES ('cand-out','tenant-a','media-out',1,9,'Closing','R','adopted')",
 			),
 			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES ('job-in','tenant-a','media-in',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
+				"INSERT INTO clip_export_jobs VALUES ('job-in','tenant-a','media-in','[\"cand-in\"]','csv','{\"kind\":\"completed\"}',NULL)",
 			),
 			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES ('job-out','tenant-a','media-out',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
+				"INSERT OR REPLACE INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES ('tenant-a','job-in','2026-01-01T00:00:00.000Z')",
+			),
+			local.env.DB.prepare(
+				"INSERT INTO clip_export_jobs VALUES ('job-out','tenant-a','media-out','[\"cand-out\"]','csv','{\"kind\":\"completed\"}',NULL)",
 			),
 		]);
 	});
@@ -786,6 +1135,9 @@ describe("Part A item 2: organization scope", () => {
 		);
 		expect(response.status).toBe(200);
 		expect(await response.json()).toMatchObject({
+			adoptedCandidates: [
+				{ id: "cand-in", title: "Opening", startSeconds: 1, endSeconds: 9 },
+			],
 			history: [{ id: "job-in" }],
 		});
 	});

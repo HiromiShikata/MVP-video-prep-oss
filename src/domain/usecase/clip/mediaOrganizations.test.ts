@@ -43,6 +43,10 @@ const seedMixedList = () => {
 	);
 	fakes.state.exportJobs.set("job-in", exportJob("job-in", "media-in"));
 	fakes.state.exportJobs.set("job-out", exportJob("job-out", "media-out"));
+	fakes.exportJobs.findCreatedAt = (_tenantId, exportJobId) =>
+		Promise.resolve(
+			exportJobId === "job-in" ? "2026-01-01T00:00:00.000Z" : null,
+		);
 	fakes.state.tenantUserOrganizations.push(
 		membership("user-a", "org-in"),
 		membership("user-b", "org-out"),

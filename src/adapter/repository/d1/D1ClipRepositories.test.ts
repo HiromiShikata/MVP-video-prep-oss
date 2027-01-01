@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { D1ClipCandidateCheckRepository } from "./D1ClipCandidateCheckRepository";
 import { D1ClipCandidateRepository } from "./D1ClipCandidateRepository";
+import { D1ClipExportJobRepository } from "./D1ClipExportJobRepository";
 import { D1ClipGenerationWindowRepository } from "./D1ClipGenerationWindowRepository";
 import { D1ClipSubtitleDraftRepository } from "./D1ClipSubtitleDraftRepository";
 import { D1SourceMediaAudioChunkRepository } from "./D1SourceMediaAudioChunkRepository";
@@ -32,6 +33,22 @@ const candidate = (id: string, mediaId: string, start: number) => ({
 });
 
 describe("D1 clip repositories", () => {
+	it("round trips an export filename without recomputing it", async () => {
+		const repository = new D1ClipExportJobRepository(local.env.DB);
+		await repository.save({
+			id: "export-file-name",
+			tenantId: "tenant-a",
+			sourceMediaId: "m-1",
+			clipCandidateIds: [],
+			format: "srt",
+			status: { kind: "completed" },
+			fileKey: "exports/export-file-name.srt",
+			fileName: "字幕A.srt",
+		});
+		expect(
+			(await repository.findById("tenant-a", "export-file-name"))?.fileName,
+		).toBe("字幕A.srt");
+	});
 	it("inserts candidates once, updates them, and reads them only within their tenant", async () => {
 		const repository = new D1ClipCandidateRepository(local.env.DB);
 		expect(
@@ -252,6 +269,38 @@ describe("D1 clip repositories", () => {
 			),
 		).toBeNull();
 	});
+	it("deletes the export file names of the jobs removed with their source media", async () => {
+		const jobs = new D1ClipExportJobRepository(local.env.DB);
+		const candidates = new D1ClipCandidateRepository(local.env.DB);
+		const data = new D1SourceMediaDataRepository(local.env.DB);
+		const countNames = async (): Promise<number> =>
+			(
+				await local.env.DB.prepare(
+					"SELECT COUNT(*) AS count FROM clip_export_job_names WHERE tenant_id=? AND export_job_id=?",
+				)
+					.bind("tenant-a", "job-names")
+					.first<{ count: number }>()
+			)?.count ?? -1;
+		await candidates.insertIfAbsent(
+			"tenant-a",
+			candidate("cand-names", "m-names", 1),
+		);
+		await jobs.save({
+			id: "job-names",
+			tenantId: "tenant-a",
+			sourceMediaId: "m-names",
+			clipCandidateIds: ["cand-names"],
+			format: "csv",
+			status: { kind: "completed" },
+			fileKey: "exports/job-names.csv",
+			fileName: "names.csv",
+		});
+		expect(await countNames()).toBe(1);
+		await data.deleteStoredRows("tenant-a", "m-names");
+		expect(await jobs.findById("tenant-a", "job-names")).toBeNull();
+		expect(await countNames()).toBe(0);
+	});
+
 	it("counts proposed candidates and fix items per source media in one tenant", async () => {
 		const candidates = new D1ClipCandidateRepository(local.env.DB);
 		const checks = new D1ClipCandidateCheckRepository(local.env.DB);

@@ -17,6 +17,7 @@ export type ClipExportJob = {
 	format: ClipExportFormat;
 	status: ProcessingState;
 	fileKey: string | null;
+	fileName?: string;
 };
 
 export type ClipTableRow = {
@@ -29,6 +30,16 @@ export type ClipTableRow = {
 
 const pad = (value: number, width: number): string =>
 	String(value).padStart(width, "0");
+
+export const buildExportFileName = (input: {
+	firstTitle: string;
+	additionalCount: number;
+	format: ClipExportFormat;
+}): string => {
+	const suffix =
+		input.additionalCount > 0 ? ` ほか ${input.additionalCount} 件` : "";
+	return `${input.firstTitle}${suffix}.${input.format}`;
+};
 
 export const formatClockTimestamp = (seconds: number): string => {
 	const whole = Math.floor(seconds);

@@ -102,4 +102,36 @@ describe("getClipDashboard", () => {
 			expect(result).toEqual({ ok: true, value: expected });
 		},
 	);
+	it("counts only visible failed exports, not processing or completed ones", async () => {
+		const fakes = setup();
+		const failedJob = fakes.state.exportJobs.get("job-a");
+		if (!failedJob)
+			throw new Error("Expected the dashboard fixture to include a failed job");
+		fakes.state.exportJobs.set("job-processing", {
+			...failedJob,
+			id: "job-processing",
+			status: { kind: "processing" },
+		});
+		fakes.state.exportJobs.set("job-completed", {
+			...failedJob,
+			id: "job-completed",
+			status: { kind: "completed" },
+		});
+		const result = await getClipDashboard(fakes, {
+			actor: actorWith([
+				grantFor("media", ["view"]),
+				grantFor("export", ["view"]),
+			]),
+			tenantId,
+		});
+		expect(result).toEqual({
+			ok: true,
+			value: {
+				proposedClipCandidateCount: 1,
+				fixCheckCount: 1,
+				failedSourceMediaCount: 1,
+				failedExportCount: 1,
+			},
+		});
+	});
 });

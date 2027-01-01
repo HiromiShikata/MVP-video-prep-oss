@@ -45,6 +45,7 @@ import {
 import { createClipDependencies } from "../../../worker/clipDependencies";
 import { isRecord } from "../../external/workersAi/workersAiRunner";
 import type { WorkerEnv } from "../../../worker/env";
+import { attachmentContentDisposition } from "./contentDisposition";
 
 type Variables = { actor: PermissionActor | undefined };
 type RouteContext = {
@@ -127,7 +128,7 @@ const respond = <Value>(
 	return c.json(errorBody(error.reason, error.detail), statusOf(error.reason));
 };
 
-const invalid = (c: RouteContext, detail: string): Response =>
+const invalid = (c: RouteContext, detail?: string): Response =>
 	c.json(errorBody("invalid_input", detail), 400);
 
 const actorOf = (c: {
@@ -195,14 +196,12 @@ const parseExportRequest = (value: unknown): ExportClipFileInput | null => {
 		return null;
 	}
 	if (
-		value.format === "srt" &&
+		(value.format === "srt" || value.format === "csv") &&
 		Array.isArray(value.clipCandidateIds) &&
-		value.clipCandidateIds.every((item) => typeof item === "string")
+		value.clipCandidateIds.every((id) => typeof id === "string") &&
+		new Set(value.clipCandidateIds).size === value.clipCandidateIds.length
 	) {
-		return { format: "srt", clipCandidateIds: value.clipCandidateIds };
-	}
-	if (value.format === "csv" && typeof value.sourceMediaId === "string") {
-		return { format: "csv", sourceMediaId: value.sourceMediaId };
+		return { format: value.format, clipCandidateIds: value.clipCandidateIds };
 	}
 	return null;
 };
@@ -501,7 +500,7 @@ clipRoutes.get("/exports", async (c) => {
 clipRoutes.post("/exports", async (c) => {
 	const request = parseExportRequest(await readJson(c.req));
 	if (request === null) {
-		return invalid(c, "export");
+		return invalid(c);
 	}
 	return respond(
 		c,
@@ -513,6 +512,24 @@ clipRoutes.post("/exports", async (c) => {
 		}),
 		201,
 	);
+});
+
+clipRoutes.get("/exports/:exportJobId", async (c) => {
+	const result = await downloadExport(createClipDependencies(c.env), {
+		actor: actorOf(c),
+		tenantId: tenantIdOf(c),
+		exportJobId: pathParam(c, "exportJobId"),
+	});
+	if (!result.ok) return respond(c, result, 200);
+	return new Response(result.value.body, {
+		status: 200,
+		headers: {
+			"Content-Type": result.value.contentType,
+			"Content-Disposition": attachmentContentDisposition(
+				result.value.fileName,
+			),
+		},
+	});
 });
 
 clipRoutes.post("/exports/:exportJobId/run", async (c) =>
@@ -527,24 +544,6 @@ clipRoutes.post("/exports/:exportJobId/run", async (c) =>
 	),
 );
 
-clipRoutes.get("/exports/:exportJobId", async (c) => {
-	const result = await downloadExport(createClipDependencies(c.env), {
-		actor: actorOf(c),
-		tenantId: tenantIdOf(c),
-		exportJobId: pathParam(c, "exportJobId"),
-	});
-	if (!result.ok) {
-		return respond(c, result, 200);
-	}
-	return new Response(result.value.body, {
-		status: 200,
-		headers: {
-			"Content-Type": result.value.contentType,
-			"Content-Disposition": `attachment; filename="${result.value.fileName}"`,
-		},
-	});
-});
-
 clipRoutes.get("/exports/:exportJobId/download", async (c) => {
 	const result = await downloadExport(createClipDependencies(c.env), {
 		actor: actorOf(c),
@@ -558,7 +557,9 @@ clipRoutes.get("/exports/:exportJobId/download", async (c) => {
 		status: 200,
 		headers: {
 			"Content-Type": result.value.contentType,
-			"Content-Disposition": `attachment; filename="${result.value.fileName}"`,
+			"Content-Disposition": attachmentContentDisposition(
+				result.value.fileName,
+			),
 		},
 	});
 });

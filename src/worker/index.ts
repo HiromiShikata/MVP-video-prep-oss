@@ -103,6 +103,9 @@ export const handleRetentionSchedule = async (
 	env: WorkerEnv,
 	now: string,
 ): Promise<void> => {
+	if (env.RETENTION_DELETION_ENABLED !== "true") {
+		return;
+	}
 	const result = await deleteExpiredSourceMedia(createClipDependencies(env), {
 		now,
 	});
