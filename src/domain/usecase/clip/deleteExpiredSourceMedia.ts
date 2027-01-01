@@ -9,8 +9,9 @@ export type DeleteExpiredSourceMediaError = {
 	errors: readonly { sourceMediaId: string; message: string }[];
 };
 
+// Only media whose processing is running is kept. Waiting media has not started, so nothing can still read it.
 const isInProgress = (processingState: ProcessingState): boolean =>
-	processingState.kind === "waiting" || processingState.kind === "processing";
+	processingState.kind === "processing";
 
 export const deleteExpiredSourceMedia = async (
 	deps: {

@@ -65,20 +65,16 @@ export const buildSubtitleSrt = (
 	return succeed(blocks.length === 0 ? "" : `${blocks.join("\n\n")}\n`);
 };
 
-const spreadsheetFormulaPattern = /^[=+\-@\t\r]/;
-
-export const neutralizeSpreadsheetFormula = (value: string): string => {
-	return spreadsheetFormulaPattern.test(value) ? `'${value}` : value;
-};
+export { neutralizeSpreadsheetFormula } from "../csv";
 
 export const buildClipTableCsv = (rows: readonly ClipTableRow[]): string => {
 	const header = ["No", "Title", "Start", "End", "Reason"];
 	const body = rows.map((row) => [
 		String(row.number),
-		neutralizeSpreadsheetFormula(row.title),
+		row.title,
 		formatClockTimestamp(row.startSeconds),
 		formatClockTimestamp(row.endSeconds),
-		neutralizeSpreadsheetFormula(row.reason),
+		row.reason,
 	]);
 	return buildCsvText([header, ...body]);
 };
