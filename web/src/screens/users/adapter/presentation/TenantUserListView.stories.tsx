@@ -29,6 +29,7 @@ const meta = {
 		canImport: true,
 		canInvite: true,
 		canSuspend: true,
+		currentUserEmail: "owner@example.com",
 		suspendTarget: null,
 		isSuspending: false,
 		actionErrorMessage: null,

@@ -219,6 +219,35 @@ const drawVideoFramesScript = `(async () => {
 		);
 	const presentedFrame = (video) =>
 		new Promise((resolve) => video.requestVideoFrameCallback(() => resolve()));
+	const loadedEvents = [
+		"loadeddata",
+		"canplay",
+		"canplaythrough",
+		"seeked",
+		"progress",
+	];
+	const isLoaded = (video) => video.readyState >= 4 && !video.seeking;
+	const loaded = (video) =>
+		new Promise((resolve) => {
+			if (isLoaded(video)) {
+				resolve();
+				return;
+			}
+			const check = () => {
+				if (!isLoaded(video)) return;
+				for (const name of loadedEvents) {
+					video.removeEventListener(name, check);
+				}
+				resolve();
+			};
+			for (const name of loadedEvents) {
+				video.addEventListener(name, check);
+			}
+		});
+	const twoAnimationFrames = () =>
+		new Promise((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
 	const videos = Array.from(document.querySelectorAll("video"));
 	for (const video of videos) {
 		if (video.readyState < 2) {
@@ -233,6 +262,10 @@ const drawVideoFramesScript = `(async () => {
 		if (video.videoWidth === 0 || video.readyState < 2) {
 			throw new Error("the video presented no picture");
 		}
+		// The browser draws its loading spinner over the frame until the data
+		// for the current position is buffered, so wait for that state too.
+		await withLimit(loaded(video), "the video never finished loading");
+		await withLimit(twoAnimationFrames(), "the page never repainted");
 	}
 	return videos.length;
 })()`;

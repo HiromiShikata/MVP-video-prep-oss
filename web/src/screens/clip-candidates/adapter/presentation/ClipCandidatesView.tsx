@@ -13,7 +13,6 @@ import {
 	ErrorState,
 	LoadingState,
 } from "../../../../components/ui/StateViews";
-import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { SourceVideoPlayer } from "../../../../components/media/SourceVideoPlayer";
 import type { PlaybackRequest } from "../../../../components/media/playback";
 import { Tabs } from "../../../../components/ui/Tabs";
@@ -28,7 +27,6 @@ import type { ProcessingState } from "../../../../../../src/domain/entity/proces
 import { processingFailureReason } from "../../../../domain/processingFailure";
 import {
 	clipCandidateDecisions,
-	clipCandidateStatusBadge,
 	clipCandidateTabs,
 	filterClipCandidatesByStatus,
 } from "../../domain/clipCandidateList";
@@ -142,7 +140,12 @@ function ClipCandidatesTable({
 			key: "title",
 			header: "題名案",
 			render: (candidate) => (
-				<span className="block min-w-[12rem] font-bold">{candidate.title}</span>
+				<div className="flex min-w-[12rem] flex-col gap-1">
+					<span className="font-bold">{candidate.title}</span>
+					<span className="text-sm text-muted-foreground">
+						{candidate.reason}
+					</span>
+				</div>
 			),
 		},
 		{
@@ -160,23 +163,6 @@ function ClipCandidatesTable({
 					onCommit={(text) => onReviseRange(candidate.id, text)}
 				/>
 			),
-		},
-		{
-			key: "reason",
-			header: "理由",
-			render: (candidate) => candidate.reason,
-		},
-		{
-			key: "status",
-			header: "状態",
-			render: (candidate) => {
-				const badge = clipCandidateStatusBadge(candidate.status);
-				return (
-					<div className="whitespace-nowrap">
-						<StatusBadge tone={badge.tone} label={badge.label} />
-					</div>
-				);
-			},
 		},
 		{
 			key: "action",

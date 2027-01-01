@@ -81,14 +81,17 @@ export function OrganizationListView({
 		{
 			key: "rename",
 			header: "操作",
+			align: "end",
 			render: (organization) =>
 				canEdit ? (
-					<Button
-						variant="secondary"
-						onClick={() => onRequestRename(organization)}
-					>
-						名前を変える
-					</Button>
+					<div className="flex justify-end">
+						<Button
+							variant="secondary"
+							onClick={() => onRequestRename(organization)}
+						>
+							名前を変える
+						</Button>
+					</div>
 				) : null,
 		},
 	];

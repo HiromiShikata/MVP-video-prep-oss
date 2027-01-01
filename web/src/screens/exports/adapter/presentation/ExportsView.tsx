@@ -152,7 +152,7 @@ function HistoryTable({
 				const badge = exportStatusBadge(job.status);
 				const reason = exportFailureReason(job.status);
 				return (
-					<div className="flex flex-col gap-1">
+					<div className="flex flex-col items-start gap-1">
 						<StatusBadge tone={badge.tone} label={badge.label} />
 						{reason === null ? null : (
 							<span className="text-sm text-danger">{reason}</span>

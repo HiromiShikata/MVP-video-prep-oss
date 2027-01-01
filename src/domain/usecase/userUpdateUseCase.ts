@@ -137,6 +137,8 @@ export const UserUpdateUseCase =
 				1
 		)
 			return fail({ reason: "last_owner" });
+		if (input.status === "suspended" && target.id === input.actor.tenantUserId)
+			return fail({ reason: "self_suspension" });
 		const updated =
 			input.status === "suspended"
 				? (() => {

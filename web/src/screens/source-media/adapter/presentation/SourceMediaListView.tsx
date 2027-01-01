@@ -47,7 +47,7 @@ const columns = (
 		render: (row) => {
 			const view = processingStateView(row.processingState);
 			return (
-				<div className="flex flex-col gap-1">
+				<div className="flex flex-col items-start gap-1">
 					<StatusBadge tone={view.tone} label={view.label} />
 					{row.processingState.kind === "failed" ? (
 						<span className="text-sm text-danger">
@@ -80,7 +80,7 @@ const columns = (
 		header: "操作",
 		align: "end",
 		render: (row) => (
-			<div className="flex gap-2">
+			<div className="flex justify-end gap-2">
 				<Button variant="secondary" onClick={() => onOpen(row.id)}>
 					開く
 				</Button>

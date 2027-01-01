@@ -160,47 +160,49 @@ export function SubtitleEditorView({
 										onLineChange(index, "endText", event.target.value)
 									}
 								/>
-								<Button
-									variant="secondary"
-									size="icon"
-									aria-label={`${index + 1}行目を再生`}
-									disabled={isBusy}
-									onClick={() => onPlayLine(index)}
-								>
-									<Play aria-hidden="true" size={16} />
-								</Button>
-								<Button
-									variant="secondary"
-									size="icon"
-									aria-label={`${index + 1}行目を削除`}
-									disabled={isBusy}
-									onClick={() => onRemoveLine(index)}
-								>
-									<Trash2 aria-hidden="true" size={16} />
-								</Button>
-								<div className="flex min-w-0 basis-full flex-col gap-1 md:basis-0 md:flex-1 order-last md:order-none">
-									<textarea
-										aria-label={`${index + 1}行目の文字`}
-										rows={1}
-										className="field-sizing-content min-h-10 w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-base text-foreground disabled:bg-muted"
-										value={line.text}
-										disabled={isBusy}
-										onKeyDown={(event) => {
-											if (event.key === "Enter") {
-												event.preventDefault();
+								<div className="flex min-w-0 basis-full items-center gap-2 md:basis-0 md:flex-1">
+									<div className="flex min-w-0 flex-1 flex-col gap-1">
+										<textarea
+											aria-label={`${index + 1}行目の文字`}
+											rows={1}
+											className="field-sizing-content min-h-10 w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-base text-foreground disabled:bg-muted"
+											value={line.text}
+											disabled={isBusy}
+											onKeyDown={(event) => {
+												if (event.key === "Enter") {
+													event.preventDefault();
+												}
+											}}
+											onChange={(event) =>
+												onLineChange(
+													index,
+													"text",
+													toSingleLineText(event.target.value),
+												)
 											}
-										}}
-										onChange={(event) =>
-											onLineChange(
-												index,
-												"text",
-												toSingleLineText(event.target.value),
-											)
-										}
-									/>
-									{lineErrors[index] === undefined ? null : (
-										<p className="text-sm text-danger">{lineErrors[index]}</p>
-									)}
+										/>
+										{lineErrors[index] === undefined ? null : (
+											<p className="text-sm text-danger">{lineErrors[index]}</p>
+										)}
+									</div>
+									<Button
+										variant="secondary"
+										size="icon"
+										aria-label={`${index + 1}行目を再生`}
+										disabled={isBusy}
+										onClick={() => onPlayLine(index)}
+									>
+										<Play aria-hidden="true" size={16} />
+									</Button>
+									<Button
+										variant="secondary"
+										size="icon"
+										aria-label={`${index + 1}行目を削除`}
+										disabled={isBusy}
+										onClick={() => onRemoveLine(index)}
+									>
+										<Trash2 aria-hidden="true" size={16} />
+									</Button>
 								</div>
 							</li>
 						))}

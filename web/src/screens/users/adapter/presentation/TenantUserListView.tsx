@@ -40,6 +40,8 @@ export type TenantUserListViewProps = {
 	canImport: boolean;
 	canInvite: boolean;
 	canSuspend: boolean;
+	/** The signed-in member: their own row has no stop action. */
+	currentUserEmail: string;
 	canChange?: boolean;
 	suspendTarget: TenantUserListItem | null;
 	isSuspending: boolean;
@@ -91,6 +93,7 @@ export function TenantUserListView({
 	canImport,
 	canInvite,
 	canSuspend,
+	currentUserEmail,
 	canChange = false,
 	suspendTarget,
 	isSuspending,
@@ -177,7 +180,9 @@ export function TenantUserListView({
 							変更
 						</Button>
 					) : null}
-					{canSuspend && canSuspendTenantUser(user) ? (
+					{canSuspend &&
+					canSuspendTenantUser(user) &&
+					user.email !== currentUserEmail ? (
 						<Button
 							variant="secondary"
 							className="border-danger text-danger hover:bg-danger"

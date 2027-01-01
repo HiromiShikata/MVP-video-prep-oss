@@ -48,6 +48,7 @@ export const failureStatus: Readonly<
 	},
 	tenant_mismatch: { status: 422, code: "validation_failed" },
 	already_suspended: { status: 409, code: "already_suspended" },
+	self_suspension: { status: 409, code: "self_suspension" },
 	tenant_user_not_found: { status: 404, code: "not_found" },
 	organization_target_not_found: { status: 404, code: "not_found" },
 	role_target_not_found: { status: 404, code: "not_found" },

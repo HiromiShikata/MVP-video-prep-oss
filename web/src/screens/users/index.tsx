@@ -189,6 +189,7 @@ function UsersLoaded({ tenantId, session }: UsersScreenProps) {
 			canImport={canOperate(session, "user_invitation", "import")}
 			canInvite={canOperate(session, "user_invitation", "invite")}
 			canSuspend={canOperate(session, "user_invitation", "suspend")}
+			currentUserEmail={session.user.email}
 			canChange={canChangeTenantUser(session)}
 			suspendTarget={suspendTarget}
 			isSuspending={isSuspending}

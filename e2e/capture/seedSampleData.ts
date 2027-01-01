@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
 	type APIRequestContext,
 	type APIResponse,
@@ -29,6 +29,7 @@ export const SAMPLE_OWNER_PASSWORD = "example-owner-pass-1";
 
 export type CaptureMedia = {
 	referenceClip: Buffer;
+	referenceFileName: string;
 	referenceSeconds: number;
 	sourceVideo: Buffer;
 	sourceSeconds: number;
@@ -136,6 +137,7 @@ const makeNeutralMedia = (dir: string): CaptureMedia => {
 	const bytes = readFileSync(video);
 	return {
 		referenceClip: bytes,
+		referenceFileName: "neutral.mp4",
 		referenceSeconds: 20,
 		sourceVideo: bytes,
 		sourceSeconds: 20,
@@ -218,6 +220,7 @@ const makeContentMedia = (
 		});
 	return {
 		referenceClip: readFileSync(content.referenceClipPath),
+		referenceFileName: basename(content.referenceClipPath),
 		referenceSeconds: probeSeconds(content.referenceClipPath),
 		sourceVideo: readFileSync(content.sourceVideoPath),
 		sourceSeconds,
@@ -696,6 +699,7 @@ export const seedSampleData = async (
 					data: {
 						durationSeconds: media.referenceSeconds,
 						contentType: "video/mp4",
+						fileName: media.referenceFileName,
 					},
 				},
 			),
