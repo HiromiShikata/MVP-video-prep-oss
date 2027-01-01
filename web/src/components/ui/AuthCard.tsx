@@ -1,5 +1,10 @@
 import { Film } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import {
+	BottomActionBar,
+	BottomBarHeightContext,
+	bottomBarSpacePx,
+} from "./bottomBar";
 
 export type AuthCardProps = {
 	productName: string;
@@ -15,6 +20,7 @@ export function AuthCard({
 	action,
 	children,
 }: AuthCardProps) {
+	const [barHeight, setBarHeight] = useState(0);
 	return (
 		<div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background p-4">
 			<div className="flex flex-col items-center gap-2">
@@ -23,17 +29,18 @@ export function AuthCard({
 				</span>
 				<span className="text-xl font-bold text-foreground">{productName}</span>
 			</div>
-			<section
-				className={`flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-background p-6 ${action === undefined ? "" : "pb-24 md:pb-6"}`}
-			>
-				<h1 className="text-xl font-bold text-foreground">{title}</h1>
-				{children}
-				{action === undefined ? null : (
-					<div className="fixed inset-x-0 bottom-0 z-10 w-full border-t border-border bg-background p-4 md:static md:w-auto md:border-0 md:bg-transparent md:p-0">
-						{action}
-					</div>
-				)}
-			</section>
+			<BottomBarHeightContext.Provider value={setBarHeight}>
+				<section
+					className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-background p-6"
+					style={{ paddingBottom: `${bottomBarSpacePx(barHeight)}px` }}
+				>
+					<h1 className="text-xl font-bold text-foreground">{title}</h1>
+					{children}
+					{action === undefined ? null : (
+						<BottomActionBar>{action}</BottomActionBar>
+					)}
+				</section>
+			</BottomBarHeightContext.Provider>
 		</div>
 	);
 }

@@ -255,7 +255,7 @@ export function ExportsView({
 		);
 	}
 	return (
-		<div className="flex flex-col gap-6 pb-24 md:pb-0">
+		<div className="flex flex-col gap-6">
 			{header(
 				canExecute ? (
 					<Button

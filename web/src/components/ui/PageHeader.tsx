@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BottomActionBar } from "./bottomBar";
 
 export type Breadcrumb = {
 	label: string;
@@ -48,9 +49,7 @@ export function PageHeader({ breadcrumbs, title, action }: PageHeaderProps) {
 			<div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 				<h1 className="text-2xl font-bold text-foreground">{title}</h1>
 				{action === undefined ? null : (
-					<div className="fixed inset-x-0 bottom-0 z-10 w-full border-t border-border bg-background p-4 md:static md:w-auto md:border-0 md:bg-transparent md:p-0">
-						{action}
-					</div>
+					<BottomActionBar>{action}</BottomActionBar>
 				)}
 			</div>
 		</header>

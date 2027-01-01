@@ -291,7 +291,7 @@ export function ClipCandidatesView({
 	}
 	const { items } = state.data;
 	return (
-		<div className="flex flex-col gap-6 pb-24 md:pb-0">
+		<div className="flex flex-col gap-6">
 			{header(
 				canCreateCandidates ? (
 					<Button onClick={onCreateCandidates} disabled={isBusy}>

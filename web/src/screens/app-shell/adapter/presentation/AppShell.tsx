@@ -9,7 +9,11 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import {
+	BottomBarHeightContext,
+	bottomBarSpacePx,
+} from "../../../../components/ui/bottomBar";
 
 export type AppShellNavigationItem = {
 	key: string;
@@ -61,6 +65,7 @@ export function AppShell({
 	onToggleSidebar,
 	children,
 }: AppShellProps) {
+	const [barHeight, setBarHeight] = useState(0);
 	const sidebarVisibilityClassName = isSidebarOpen
 		? "fixed top-14 bottom-0 left-0 z-20 flex lg:static lg:z-auto"
 		: "hidden lg:flex";
@@ -150,9 +155,14 @@ export function AppShell({
 						</a>
 					))}
 				</nav>
-				{/* On a phone the page action bar is fixed to the bottom; the space keeps the last content above it. */}
-				<main className="min-w-0 flex-1 px-4 py-6 pb-24 md:pb-6">
-					{children}
+				{/* On a phone the page action bar is fixed to the bottom; the space is its real height. */}
+				<main
+					className="min-w-0 flex-1 px-4 py-6"
+					style={{ paddingBottom: `${bottomBarSpacePx(barHeight)}px` }}
+				>
+					<BottomBarHeightContext.Provider value={setBarHeight}>
+						{children}
+					</BottomBarHeightContext.Provider>
 				</main>
 			</div>
 		</div>

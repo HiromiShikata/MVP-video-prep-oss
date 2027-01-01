@@ -240,7 +240,7 @@ export function ClipChecksView({
 		);
 	}
 	return (
-		<div className="flex flex-col gap-6 pb-24 md:pb-0">
+		<div className="flex flex-col gap-6">
 			{header(
 				canCheck ? (
 					<Button onClick={onRunChecks} disabled={isBusy}>

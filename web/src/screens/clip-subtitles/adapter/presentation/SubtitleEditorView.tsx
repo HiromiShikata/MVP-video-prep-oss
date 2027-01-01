@@ -93,7 +93,7 @@ export function SubtitleEditorView({
 	}
 	const hasDraft = state.data.draft !== null;
 	return (
-		<div className="flex flex-col gap-6 pb-24 md:pb-0">
+		<div className="flex flex-col gap-6">
 			<PageHeader
 				breadcrumbs={breadcrumbs}
 				title="字幕の編集"
