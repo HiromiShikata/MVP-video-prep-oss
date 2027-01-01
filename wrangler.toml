@@ -21,6 +21,10 @@ migrations_dir = "migrations"
 binding = "MEDIA"
 bucket_name = "stylecut-media"
 
+[vars]
+# Transcription minutes the whole app may use per UTC day (criterion 6).
+TRANSCRIPTION_DAILY_LIMIT_MINUTES = "180"
+
 [ai]
 binding = "AI"
 

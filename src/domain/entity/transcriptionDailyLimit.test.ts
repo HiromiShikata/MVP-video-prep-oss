@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	transcriptionDailyLimitSeconds,
@@ -38,4 +40,16 @@ describe("transcription daily limit", () => {
 			expect(transcriptionSecondsOf(durationMs)).toBe(seconds);
 		},
 	);
+});
+
+describe("wrangler.toml", () => {
+	it("declares the daily transcription limit as 180 minutes", () => {
+		const config = readFileSync(
+			resolve(process.cwd(), "wrangler.toml"),
+			"utf8",
+		);
+		expect(config).toMatch(
+			/^\[vars\]\s*\n(?:.*\n)*?TRANSCRIPTION_DAILY_LIMIT_MINUTES = "180"/m,
+		);
+	});
 });
