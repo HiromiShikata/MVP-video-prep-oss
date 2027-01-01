@@ -3,7 +3,7 @@ import {
 	buildClipTableCsv,
 	buildSubtitleSrt,
 } from "../../entity/clipExportJob";
-import type { ClipSubtitleLine } from "../../entity/clipSubtitle";
+import type { SubtitleLineInput } from "../../entity/clipSubtitle";
 import type { ClipCandidate } from "../../entity/clipCandidate";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { SourceMedia } from "../../entity/sourceMedia";
@@ -32,7 +32,7 @@ export type ExportClipFileDependencies = {
 };
 
 export type ExportClipFileInput =
-	| { format: "srt"; clipCandidateId: string }
+	| { format: "srt"; clipCandidateIds: readonly string[] }
 	| { format: "csv"; sourceMediaId: string };
 
 export type ExportedFile = {
@@ -75,7 +75,7 @@ const buildCsv = (candidates: readonly ClipCandidate[]): string =>
 	);
 
 const srtFor = (
-	lines: readonly ClipSubtitleLine[],
+	lines: readonly SubtitleLineInput[],
 ): DomainResult<string, ClipUseCaseError> => {
 	const built = buildSubtitleSrt(lines);
 	return built.ok
@@ -89,24 +89,42 @@ const resolveTarget = async (
 	request: ExportClipFileInput,
 ): Promise<
 	DomainResult<
-		{ media: SourceMedia; clipCandidateId: string | null },
+		{ media: SourceMedia; clipCandidateIds: readonly string[] },
 		ClipUseCaseError
 	>
 > => {
 	if (request.format === "srt") {
-		const candidate = await deps.clipCandidates.findById(
-			tenantId,
-			request.clipCandidateId,
-		);
-		if (!candidate) {
-			return fail({ reason: "not_found" });
+		const candidates: ClipCandidate[] = [];
+		for (const clipCandidateId of request.clipCandidateIds) {
+			const candidate = await deps.clipCandidates.findById(
+				tenantId,
+				clipCandidateId,
+			);
+			if (!candidate) {
+				return fail({ reason: "not_found" });
+			}
+			candidates.push(candidate);
+		}
+		const [first] = candidates;
+		if (!first) {
+			return fail({ reason: "invalid_input", detail: "clip_candidate_ids" });
+		}
+		if (
+			candidates.some(
+				(candidate) => candidate.sourceMediaId !== first.sourceMediaId,
+			)
+		) {
+			return fail({ reason: "invalid_input", detail: "clip_candidate_ids" });
 		}
 		const media = await deps.sourceMedia.findById(
 			tenantId,
-			candidate.sourceMediaId,
+			first.sourceMediaId,
 		);
 		return media
-			? succeed({ media, clipCandidateId: candidate.id })
+			? succeed({
+					media,
+					clipCandidateIds: candidates.map((candidate) => candidate.id),
+				})
 			: fail({ reason: "not_found" });
 	}
 	const media = await deps.sourceMedia.findById(
@@ -114,7 +132,7 @@ const resolveTarget = async (
 		request.sourceMediaId,
 	);
 	return media
-		? succeed({ media, clipCandidateId: null })
+		? succeed({ media, clipCandidateIds: [] })
 		: fail({ reason: "not_found" });
 };
 
@@ -123,26 +141,35 @@ const buildExportContent = async (
 	job: ClipExportJob,
 ): Promise<DomainResult<string, ClipUseCaseError>> => {
 	if (job.format === "srt") {
-		if (!job.clipCandidateId) {
-			return fail({ reason: "not_found" });
-		}
-		const candidate = await deps.clipCandidates.findById(
-			job.tenantId,
-			job.clipCandidateId,
-		);
-		if (!candidate) {
-			return fail({ reason: "not_found" });
-		}
-		if (candidate.status !== "adopted") {
-			return fail({ reason: "candidate_not_adopted" });
-		}
-		const stored = await deps.subtitleDrafts.findByClipCandidate(
-			job.tenantId,
-			candidate.id,
-		);
-		const lines = stored?.lines ?? [];
-		if (lines.length === 0) {
-			return fail({ reason: "subtitle_lines_missing" });
+		const lines: SubtitleLineInput[] = [];
+		let offsetMs = 0;
+		for (const clipCandidateId of job.clipCandidateIds) {
+			const candidate = await deps.clipCandidates.findById(
+				job.tenantId,
+				clipCandidateId,
+			);
+			if (!candidate) {
+				return fail({ reason: "not_found" });
+			}
+			if (candidate.status !== "adopted") {
+				return fail({ reason: "candidate_not_adopted" });
+			}
+			const stored = await deps.subtitleDrafts.findByClipCandidate(
+				job.tenantId,
+				candidate.id,
+			);
+			const clipLines = stored?.lines ?? [];
+			if (clipLines.length === 0) {
+				return fail({ reason: "subtitle_lines_missing" });
+			}
+			for (const line of clipLines) {
+				lines.push({
+					startMs: offsetMs + line.startMs,
+					endMs: offsetMs + line.endMs,
+					text: line.text,
+				});
+			}
+			offsetMs += (candidate.endSeconds - candidate.startSeconds) * 1000;
 		}
 		return srtFor(lines);
 	}
@@ -195,7 +222,7 @@ export const requestExport = async (
 	if (!target.ok) {
 		return target;
 	}
-	const { media, clipCandidateId } = target.value;
+	const { media, clipCandidateIds } = target.value;
 	if (
 		!mediaAllowed(
 			input,
@@ -210,7 +237,7 @@ export const requestExport = async (
 		id: input.exportJobId,
 		tenantId: input.tenantId,
 		sourceMediaId: media.id,
-		clipCandidateId,
+		clipCandidateIds,
 		format: input.request.format,
 		status: { kind: "processing" },
 		fileKey: null,

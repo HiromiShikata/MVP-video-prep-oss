@@ -194,8 +194,12 @@ const parseExportRequest = (value: unknown): ExportClipFileInput | null => {
 	if (!isRecord(value)) {
 		return null;
 	}
-	if (value.format === "srt" && typeof value.clipCandidateId === "string") {
-		return { format: "srt", clipCandidateId: value.clipCandidateId };
+	if (
+		value.format === "srt" &&
+		Array.isArray(value.clipCandidateIds) &&
+		value.clipCandidateIds.every((item) => typeof item === "string")
+	) {
+		return { format: "srt", clipCandidateIds: value.clipCandidateIds };
 	}
 	if (value.format === "csv" && typeof value.sourceMediaId === "string") {
 		return { format: "csv", sourceMediaId: value.sourceMediaId };
