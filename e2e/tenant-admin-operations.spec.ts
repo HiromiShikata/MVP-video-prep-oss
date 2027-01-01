@@ -150,13 +150,14 @@ const recordingApi = (
 /** Opens a main menu item, on the desktop sidebar or the phone menu. */
 const openSection = async (page: Page, name: string) => {
 	const openMenu = page.getByRole("button", { name: "メニューを開く" });
+	const mainMenu = page.getByRole("navigation", { name: "主要メニュー" });
+	// The shell is drawn only after the session loads and the first page redirects.
+	// Wait for it, so that the check below does not read a loading screen as "no menu".
+	await expect(openMenu.or(mainMenu).first()).toBeVisible();
 	if (await openMenu.isVisible()) {
 		await openMenu.click();
 	}
-	await page
-		.getByRole("navigation", { name: "主要メニュー" })
-		.getByRole("link", { name })
-		.click();
+	await mainMenu.getByRole("link", { name }).click();
 	const closeMenu = page.getByRole("button", { name: "メニューを閉じる" });
 	if (await closeMenu.isVisible()) {
 		await closeMenu.click();
