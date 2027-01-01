@@ -47,8 +47,9 @@ test.describe("the sidebar on a phone", () => {
 		const sidebar = page.getByRole("navigation", { name: "主要メニュー" });
 		const exportLink = sidebar.getByRole("link", { name: "書き出し" });
 		await exportLink.click();
-		await expect(exportLink).toHaveAttribute("aria-current", "page");
+		await expect(page).toHaveURL(/\/exports$/);
 		await expect(sidebar).toBeHidden();
+		await expect(page.getByRole("main")).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "メニューを開く" }),
 		).toHaveAttribute("aria-expanded", "false");

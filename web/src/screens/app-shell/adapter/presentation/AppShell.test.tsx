@@ -14,6 +14,7 @@ const baseProps = {
 	userMenuItems: [],
 	isSidebarOpen: false,
 	onToggleSidebar: () => {},
+	onCloseSidebar: () => {},
 	children: "内容",
 };
 

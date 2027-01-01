@@ -37,6 +37,7 @@ const meta = {
 		],
 		isSidebarOpen: false,
 		onToggleSidebar: () => undefined,
+		onCloseSidebar: () => undefined,
 		children: <p className="text-muted-foreground">項目がまだありません。</p>,
 	},
 } satisfies Meta<typeof AppShell>;
