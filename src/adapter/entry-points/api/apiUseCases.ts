@@ -79,6 +79,7 @@ export const buildApiUseCases = (db: D1Database) => {
 			userRepository,
 			passwordHasher,
 			signInAttemptRepository,
+			tenantUserRepository,
 			...sessionDependencies,
 		}),
 		sessionGet: SessionGetUseCase({
@@ -180,6 +181,7 @@ export const buildApiUseCases = (db: D1Database) => {
 			tenantUserRoleRepository,
 			tenantUserOrganizationRepository,
 			idGenerator,
+			sessionRepository,
 		}),
 		userImportCreate: UserImportCreateUseCase({
 			tenantUserRepository,

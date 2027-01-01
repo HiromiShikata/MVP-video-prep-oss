@@ -6,6 +6,7 @@ import type { TokenHasher } from "./adapter-interface/external/TokenHasher";
 import type { SessionRepository } from "./adapter-interface/repository/SessionRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
 import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
+import type { TenantUserRepository } from "./adapter-interface/repository/TenantUserRepository";
 import type { User } from "../entity/user";
 import { type DomainResult, fail, succeed } from "../result";
 import { issueSession } from "./sessionIssue";
@@ -20,6 +21,7 @@ export type SessionCreateUseCaseDependencies = {
 	idGenerator: IdGenerator;
 	clock: Clock;
 	signInAttemptRepository: SignInAttemptRepository;
+	tenantUserRepository?: Pick<TenantUserRepository, "findAllByUser">;
 };
 
 export type SessionCreateInput = { email: string; password: string };
@@ -60,6 +62,14 @@ export const SessionCreateUseCase =
 			user.passwordHash,
 		);
 		if (!matches) {
+			return invalid;
+		}
+		const memberships =
+			(await dependencies.tenantUserRepository?.findAllByUser(user.id)) ?? [];
+		if (
+			memberships.length > 0 &&
+			memberships.every((membership) => membership.status === "suspended")
+		) {
 			return invalid;
 		}
 		await dependencies.signInAttemptRepository.deleteByEmail(email.value);
