@@ -14,9 +14,12 @@ const isInProgress = (processingState: ProcessingState): boolean =>
 
 export const deleteExpiredSourceMedia = async (
 	deps: {
-		sourceMedia: SourceMediaRepository;
-		mediaData: SourceMediaDataRepository;
-		files: FileStorage;
+		sourceMedia: Pick<SourceMediaRepository, "findExpired" | "delete">;
+		mediaData: Pick<
+			SourceMediaDataRepository,
+			"listStoredFileKeys" | "deleteStoredRows"
+		>;
+		files: Pick<FileStorage, "delete">;
 	},
 	input: { now: Timestamp },
 ): Promise<
