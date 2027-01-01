@@ -36,7 +36,7 @@ import { listStyleGuides } from "../../../domain/usecase/styleGuide/listStyleGui
 import { D1TenantUserOrganizationRepository } from "../../repository/d1/D1TenantUserOrganizationRepository";
 import {
 	downloadExport,
-	getExport,
+	listAdoptedClipCandidates,
 	listExports,
 	requestExport,
 	runExport,
@@ -474,14 +474,28 @@ clipRoutes.get("/clip-candidates/:clipCandidateId/checks", async (c) => {
 });
 
 clipRoutes.get("/exports", async (c) => {
-	const result = await listExports(createClipDependencies(c.env), {
-		actor: actorOf(c),
-		tenantId: tenantIdOf(c),
-	});
-	if (!result.ok) {
-		return respond(c, result, 200);
+	const deps = createClipDependencies(c.env);
+	const input = { actor: actorOf(c), tenantId: tenantIdOf(c) };
+	const history = await listExports(deps, input);
+	if (!history.ok) {
+		return respond(c, history, 200);
 	}
-	return c.json(listOf(result.value), 200);
+	const adopted = await listAdoptedClipCandidates(deps, input);
+	if (!adopted.ok) {
+		return respond(c, adopted, 200);
+	}
+	return c.json(
+		{
+			adoptedCandidates: adopted.value.map((candidate) => ({
+				id: candidate.id,
+				title: candidate.title,
+				startSeconds: candidate.startSeconds,
+				endSeconds: candidate.endSeconds,
+			})),
+			history: history.value,
+		},
+		200,
+	);
 });
 
 clipRoutes.post("/exports", async (c) => {
@@ -501,18 +515,6 @@ clipRoutes.post("/exports", async (c) => {
 	);
 });
 
-clipRoutes.get("/exports/:exportJobId", async (c) =>
-	respond(
-		c,
-		await getExport(createClipDependencies(c.env), {
-			actor: actorOf(c),
-			tenantId: tenantIdOf(c),
-			exportJobId: pathParam(c, "exportJobId"),
-		}),
-		200,
-	),
-);
-
 clipRoutes.post("/exports/:exportJobId/run", async (c) =>
 	respond(
 		c,
@@ -525,7 +527,7 @@ clipRoutes.post("/exports/:exportJobId/run", async (c) =>
 	),
 );
 
-clipRoutes.get("/exports/:exportJobId/download", async (c) => {
+const exportFile = async (c: RouteContext): Promise<Response> => {
 	const result = await downloadExport(createClipDependencies(c.env), {
 		actor: actorOf(c),
 		tenantId: tenantIdOf(c),
@@ -541,4 +543,7 @@ clipRoutes.get("/exports/:exportJobId/download", async (c) => {
 			"Content-Disposition": `attachment; filename="${result.value.fileName}"`,
 		},
 	});
-});
+};
+
+clipRoutes.get("/exports/:exportJobId", exportFile);
+clipRoutes.get("/exports/:exportJobId/download", exportFile);

@@ -312,6 +312,35 @@ export const listExports = async (
 	return succeed(visible);
 };
 
+export const listAdoptedClipCandidates = async (
+	deps: ExportClipFileDependencies,
+	input: ExportContext,
+): Promise<DomainResult<readonly ClipCandidate[], ClipUseCaseError>> => {
+	const allMedia = await deps.sourceMedia.findAll(input.tenantId);
+	const organizations = await organizationIdsOfMediaRegistrants(deps, allMedia);
+	const adopted: ClipCandidate[] = [];
+	for (const media of allMedia) {
+		if (
+			!mediaAllowed(
+				input,
+				media,
+				"view",
+				mediaOrganizationIds(organizations, media),
+			)
+		) {
+			continue;
+		}
+		const candidates = await deps.clipCandidates.findBySourceMedia(
+			input.tenantId,
+			media.id,
+		);
+		adopted.push(
+			...candidates.filter((candidate) => candidate.status === "adopted"),
+		);
+	}
+	return succeed(adopted);
+};
+
 export const getExport = async (
 	deps: ExportClipFileDependencies,
 	input: ExportContext & { exportJobId: string },

@@ -337,7 +337,7 @@ describe("clip API routes", () => {
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
 		expect(await listed.json()).toEqual(
 			expect.objectContaining({
-				total: 1,
+				history: [expect.objectContaining({ id: job.id })],
 				adoptedCandidates: [expect.objectContaining({ id: "cand-b" })],
 			}),
 		);
@@ -485,8 +485,7 @@ describe("clip API routes", () => {
 			.run();
 		const listed = await request("/api/tenants/tenant-a/exports", "full");
 		expect(await listed.json()).toMatchObject({
-			items: [expect.objectContaining({ id: "job-f" })],
-			total: 1,
+			history: [expect.objectContaining({ id: "job-f" })],
 		});
 		const rerun = await request(
 			"/api/tenants/tenant-a/exports/job-f/run",
@@ -787,8 +786,7 @@ describe("Part A item 2: organization scope", () => {
 		);
 		expect(response.status).toBe(200);
 		expect(await response.json()).toMatchObject({
-			total: 1,
-			items: [{ id: "job-in" }],
+			history: [{ id: "job-in" }],
 		});
 	});
 });
