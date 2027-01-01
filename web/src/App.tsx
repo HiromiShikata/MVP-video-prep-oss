@@ -247,7 +247,6 @@ const renderSignedIn = (
 					<StyleGuideEditScreen
 						tenantId={route.tenantId}
 						styleGuideId={route.styleGuideId}
-						session={session}
 					/>
 				) : (
 					<ForbiddenState title="この画面を使う権限がありません" />
