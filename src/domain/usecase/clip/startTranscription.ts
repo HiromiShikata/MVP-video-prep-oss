@@ -99,6 +99,11 @@ const startedState = (
 	}
 	const started = transitionProcessingState(retried.value, { type: "start" });
 	return started.ok
-		? succeed(queuedProcessingState(now, "transcript"))
+		? succeed(
+				queuedProcessingState(now, {
+					kind: "withStage",
+					stage: "transcript",
+				}),
+			)
 		: fail({ reason: "invalid_transition" });
 };

@@ -14,18 +14,23 @@ export const CLIP_STALE_REASON =
 
 export const nowIso = (): string => new Date().toISOString();
 
-export const stageOf = (state: ProcessingState): ProcessingStage | undefined =>
+export type ProcessingStageSelection =
+	{ kind: "withStage"; stage: ProcessingStage } | { kind: "withoutStage" };
+
+export const stageOf = (state: ProcessingState): ProcessingStageSelection =>
 	state.kind === "processing" || state.kind === "failed"
-		? state.stage
-		: undefined;
+		? typeof state.stage !== "string"
+			? { kind: "withoutStage" }
+			: { kind: "withStage", stage: state.stage }
+		: { kind: "withoutStage" };
 
 export const queuedProcessingState = (
 	now: string,
-	stage?: ProcessingStage,
+	stage: ProcessingStageSelection,
 ): ProcessingState =>
-	stage === undefined
+	stage.kind === "withoutStage"
 		? { kind: "processing", queuedAt: now }
-		: { kind: "processing", queuedAt: now, stage };
+		: { kind: "processing", queuedAt: now, stage: stage.stage };
 
 export const staleCutoffIso = (now: string): string =>
 	new Date(Date.parse(now) - CLIP_STALE_PROCESSING_MS).toISOString();
@@ -35,25 +40,25 @@ export const isStaleProcessing = (
 	now: string,
 ): boolean =>
 	state.kind === "processing" &&
-	state.queuedAt !== undefined &&
+	typeof state.queuedAt === "string" &&
 	state.queuedAt < staleCutoffIso(now);
 
 export const expireStaleMedia = (
 	media: SourceMedia,
 	now: string,
-): SourceMedia =>
-	isStaleProcessing(media.processingState, now)
-		? {
-				...media,
-				processingState: {
-					kind: "failed",
-					reason: CLIP_STALE_REASON,
-					...(stageOf(media.processingState) === undefined
-						? {}
-						: { stage: stageOf(media.processingState) }),
-				},
-			}
-		: media;
+): SourceMedia => {
+	if (!isStaleProcessing(media.processingState, now)) {
+		return media;
+	}
+	const stage = stageOf(media.processingState);
+	return {
+		...media,
+		processingState:
+			stage.kind === "withoutStage"
+				? { kind: "failed", reason: CLIP_STALE_REASON }
+				: { kind: "failed", reason: CLIP_STALE_REASON, stage: stage.stage },
+	};
+};
 
 export const failStaleProcessing = async (
 	deps: {
@@ -84,10 +89,10 @@ export const failStaleProcessing = async (
 		console.warn("clip processing marked failed after no progress", {
 			tenantId: media.tenantId,
 			sourceMediaId: media.id,
-			queuedAt:
-				media.processingState.kind === "processing"
-					? media.processingState.queuedAt
-					: undefined,
+			...(media.processingState.kind === "processing" &&
+			typeof media.processingState.queuedAt === "string"
+				? { queuedAt: media.processingState.queuedAt }
+				: {}),
 		});
 		failedSourceMediaIds.push(media.id);
 	}
