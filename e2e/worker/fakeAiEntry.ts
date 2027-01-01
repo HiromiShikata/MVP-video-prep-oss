@@ -1,11 +1,6 @@
-// Test-only worker entry. It runs the real worker with a fake Workers AI
-// binding, so the local end-to-end run needs no AI account. The answers have
-// the shapes the adapters parse; they are fixed, not generated from the video.
 import worker from "../../src/worker/index";
 import type { WorkerEnv } from "../../src/worker/env";
 
-// The capture sets STYLECUT_FAKE_AI_ANSWERS to the JSON of its content, so the
-// transcript and the clip candidates it shows are the content's own.
 type FakeAiAnswers = {
 	segments?: { start: number; end: number; text: string }[];
 	chunks?: { start: number; end: number; text: string }[][];
@@ -45,8 +40,6 @@ const neutralAnswers: FakeAiAnswers = {
 	],
 };
 
-// The worker transcribes the chunks of one source in order, so the n-th call
-// of the transcription model gets the n-th chunk of the answers.
 let transcriptionCalls = 0;
 
 const answersOf = (env: WorkerEnv): FakeAiAnswers => {

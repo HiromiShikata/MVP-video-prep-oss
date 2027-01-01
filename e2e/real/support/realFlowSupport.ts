@@ -4,9 +4,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 
-// Shared by the real-worker specs. Each spec file makes its own tenant, so the
-// files do not depend on each other and can run in any order against one server.
-
 export const SUPER_ADMIN = {
 	email: "superadmin@example.com",
 	password: "e2e-super-admin-1",
@@ -102,8 +99,6 @@ export const createTenantWithOwner = async (
 	await ownerPage.locator("#invitation-password").fill(ownerPassword);
 	await ownerPage.getByLabel("パスワード（確認）").fill(ownerPassword);
 	await ownerPage.getByRole("button", { name: "登録" }).click();
-	// The app opens the tenant itself once the acceptance is answered. Navigating
-	// before that would cancel the request and send the page without its cookie.
 	await ownerPage.waitForURL((url) => url.pathname === tenantBase);
 	return {
 		tenantBase,

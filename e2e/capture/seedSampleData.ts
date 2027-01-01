@@ -13,18 +13,11 @@ import {
 	readCaptureContent,
 } from "./captureContent";
 
-// Seeds the content through the public API of the real local worker, so the
-// capture shows every screen with content. The content comes from a directory
-// given to the capture, or from neutral values when none is given. Media files
-// only live in a temporary directory.
-
 export const SUPER_ADMIN = {
 	email: "superadmin@example.com",
 	password: "e2e-super-admin-1",
 };
 
-// The password is a fixture for the local worker only and is never used
-// outside it.
 export const SAMPLE_OWNER_PASSWORD = "example-owner-pass-1";
 
 export type CaptureMedia = {
@@ -165,7 +158,6 @@ const makeContentMedia = (
 		"16000",
 		audioFile,
 	]);
-	// The worker takes the audio in chunks of at most one minute.
 	const audioSeconds = Number(
 		execFileSync(
 			ffprobe,
@@ -626,8 +618,6 @@ export const seedSampleData = async (
 			user,
 		]);
 	}
-	// An import makes an invitation for each row. Each imported user accepts
-	// that invitation, so the users list shows every user of the content.
 	const importedInvitations: { token: string; user: CaptureUser }[] = [];
 	for (const [roleName, users] of usersByRole) {
 		const imported = await jsonOf<{

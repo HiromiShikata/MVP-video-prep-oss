@@ -78,7 +78,6 @@ test("tenants: the SuperAdmin sees the tenant list and the create action", async
 			}),
 	});
 	await page.goto("/tenants");
-	// The table is shown from the medium width up; below it each row is a card.
 	const list =
 		testInfo.project.name === "mobile"
 			? page.getByRole("list", { name: "テナント一覧" })

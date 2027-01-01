@@ -7,9 +7,6 @@ import { WebCryptoPasswordHasher } from "../src/adapter/external/WebCryptoPasswo
 import { normalizeEmailAddress } from "../src/domain/usecase/emailAddress";
 import { judgeUserPassword } from "../src/domain/usecase/userPasswordPolicy";
 
-// Creates the first SuperAdmin in the local D1 database, or in the published one with an explicit --remote.
-// Every value comes from environment variables; the password is hashed here and never written to a file, command line or log.
-
 export type FirstSuperAdminInput = {
 	email: string;
 	name: string;
@@ -39,7 +36,6 @@ const requireEnvironment = (name: string): string => {
 
 export type SuperAdminTarget = "local" | "remote";
 
-// No argument means the local database. Only the exact --remote flag selects the published database.
 export const superAdminTargetFrom = (
 	args: readonly string[],
 ): SuperAdminTarget => {

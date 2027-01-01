@@ -46,7 +46,6 @@ const key = "tenants/tenant-a/source-media/media-a";
 describe("R2FileStorage", () => {
 	it("uploads multipart parts and reads back the exact bytes", async () => {
 		const storage = new R2FileStorage(mediaBucket());
-		// R2 requires every part but the last to be at least 5 MiB; a 2-byte tail keeps the test cheap.
 		const parts = [
 			new Uint8Array(5 * 1024 * 1024).fill(1),
 			new Uint8Array([3, 4]),

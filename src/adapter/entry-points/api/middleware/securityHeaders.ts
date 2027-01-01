@@ -1,6 +1,5 @@
 import type { MiddlewareHandler } from "hono";
 
-// API answers are JSON or a file for a download or a media element: they load nothing and embed nothing.
 export const securityHeaders: MiddlewareHandler = async (c, next) => {
 	await next();
 	c.res.headers.set(

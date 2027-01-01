@@ -8,10 +8,6 @@ import {
 	type VisibleScope,
 } from "../../src/domain/entity/permission";
 
-// The content the capture shows. It is read from a directory outside the
-// repository, given as the capture's second argument; without it the capture
-// uses the neutral values in neutralCaptureContent.
-
 export type CaptureDisplayLanguage = "ja" | "en";
 
 export type CaptureUser = {

@@ -51,7 +51,6 @@ export function useApiResource<T>(
 	const shouldPoll = shouldPollResource(state, polling);
 
 	useEffect(() => {
-		// A read that finished while still processing schedules the next read.
 		if (!shouldPoll || state.status !== "loaded") {
 			return;
 		}

@@ -23,12 +23,10 @@ test("Owner registers a reference video, the draft rules appear as 案, and the 
 	await owner.getByRole("button", { name: "作成", exact: true }).click();
 	await expect(owner.getByRole("heading", { level: 1 })).toHaveText(guideName);
 
-	// A guide without rules says so, and names the next steps.
 	await expect(owner.getByText("項目がありません")).toBeVisible();
 	await expect(owner.getByText("—", { exact: true })).toHaveCount(0);
 	await shot(owner, "e2e-style-guide-empty");
 
-	// The reference video is registered through the screen; its length is read from the file.
 	await owner.getByRole("tab", { name: "参考動画" }).click();
 	await owner.getByRole("button", { name: "参考動画を登録" }).first().click();
 	await owner.locator('input[name="file"]').setInputFiles(makeVideo());
@@ -37,7 +35,6 @@ test("Owner registers a reference video, the draft rules appear as 案, and the 
 	});
 	await owner.getByRole("button", { name: "登録", exact: true }).click();
 
-	// After the video is registered, the draft starts; the screen opens the style guide when it ends.
 	await owner.waitForURL(/\/style-guides\/[^/]+(\?tab=reference-videos)?$/, {
 		timeout: 300_000,
 	});
@@ -48,7 +45,6 @@ test("Owner registers a reference video, the draft rules appear as 案, and the 
 	});
 	await shot(owner, "e2e-style-guide-draft-rules");
 
-	// A person corrects the draft and confirms it.
 	await owner.getByRole("button", { name: "項目を編集" }).first().click();
 	await owner.getByLabel("状態").selectOption({ label: "確定" });
 	await owner.getByRole("button", { name: "保存", exact: true }).click();
@@ -81,7 +77,6 @@ test("a member whose role only views style guides sees no edit or create action"
 		owner.getByRole("heading", { level: 1, name: "Viewed style guide" }),
 	).toBeVisible();
 
-	// A role that may only view style guides.
 	await owner.goto(`${fixture.tenantBase}/roles`);
 	await owner.getByRole("button", { name: "+ ロールを作成" }).click();
 	await owner.locator("#role-name").fill(roleName);

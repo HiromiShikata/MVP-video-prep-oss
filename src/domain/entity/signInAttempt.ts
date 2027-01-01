@@ -14,9 +14,6 @@ export type SignInAttemptState = {
 const minutesAfter = (timestamp: Timestamp, minutes: number): Timestamp =>
 	new Date(Date.parse(timestamp) + minutes * 60_000).toISOString();
 
-// Reserves one sign-in attempt before its password is checked. Returns the
-// state to store, or null when the attempt must be refused. Every attempt is
-// counted, so a failure cannot be raced past the limit.
 export const reserveSignInAttempt = (
 	state: SignInAttemptState | null,
 	email: string,
