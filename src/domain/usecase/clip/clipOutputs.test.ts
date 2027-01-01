@@ -271,7 +271,10 @@ describe("checks against the confirmed style guide rules", () => {
 		);
 		expect(
 			result.ok &&
-				result.value.items.map((item) => [item.check.itemCode, item.check.verdict]),
+				result.value.items.map((item) => [
+					item.check.itemCode,
+					item.check.verdict,
+				]),
 		).toEqual([
 			["duration", "undecided"],
 			["subtitle_position", "undecided"],

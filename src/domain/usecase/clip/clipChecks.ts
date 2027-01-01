@@ -105,15 +105,18 @@ export const checkRowsOf = (input: {
 		(Object.keys(checkItemOrder) as StyleRuleValue["itemCode"][]).map(
 			(itemCode) => {
 				const rule =
-					input.rules.find((candidate) => candidate.value.itemCode === itemCode) ??
-					null;
+					input.rules.find(
+						(candidate) => candidate.value.itemCode === itemCode,
+					) ?? null;
 				return {
 					check: {
 						id: `${input.candidateId}-${input.guideId}-${itemCode}`,
 						clipCandidateId: input.candidateId,
 						styleGuideId: input.guideId,
 						itemCode,
-						verdict: rule ? judgeCheckVerdict(rule, input.observation) : "undecided",
+						verdict: rule
+							? judgeCheckVerdict(rule, input.observation)
+							: "undecided",
 					},
 					rule: rule?.value ?? null,
 					observation: input.observation,
