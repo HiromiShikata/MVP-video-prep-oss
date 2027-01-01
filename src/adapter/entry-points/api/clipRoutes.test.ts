@@ -256,6 +256,61 @@ describe("clip API routes", () => {
 		expect(own.status).toBe(200);
 	});
 
+	it("omits an export job from the history of an actor without view of its source media", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-hidden-media",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Hidden media title",
+				"R",
+				"adopted",
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"job-hidden-media",
+				"tenant-a",
+				"media-a",
+				null,
+				"srt",
+				JSON.stringify({ kind: "completed" }),
+				null,
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_candidates (tenant_id, export_job_id, clip_candidate_id) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-hidden-media", "cand-hidden-media")
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-hidden-media", "2026-01-01T00:00:00.000Z")
+			.run();
+		const mediaViewer = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await mediaViewer.json()).toMatchObject({
+			history: [
+				expect.objectContaining({
+					id: "job-hidden-media",
+					clipCandidateIds: ["cand-hidden-media"],
+				}),
+			],
+		});
+		const exportViewer = await request(
+			"/api/tenants/tenant-a/exports",
+			"exportOnly",
+		);
+		expect(exportViewer.status).toBe(200);
+		expect(await exportViewer.json()).toMatchObject({ history: [] });
+	});
+
 	it("returns the exports object shape for a fresh tenant", async () => {
 		const response = await request("/api/tenants/tenant-a/exports", "full");
 		expect(response.status).toBe(200);

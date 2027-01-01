@@ -9,7 +9,7 @@ import {
 } from "./clipExportJob";
 
 describe("buildExportFileName", () => {
-	it("builds safe, bounded names for every supported filename rule", () => {
+	it("keeps the first title verbatim and adds the candidate count suffix before the extension", () => {
 		const cases = [
 			{
 				input: {
@@ -41,7 +41,7 @@ describe("buildExportFileName", () => {
 					additionalCount: 0,
 					format: "srt" as const,
 				},
-				expected: "A_B.srt",
+				expected: `A${character}B.srt`,
 			})),
 			...Array.from(
 				["\u0000", "\u0001", "\u001f", "\u007f", "\n", "\r"],
@@ -51,7 +51,7 @@ describe("buildExportFileName", () => {
 						additionalCount: 0,
 						format: "srt" as const,
 					},
-					expected: "A_B.srt",
+					expected: `A${character}B.srt`,
 				}),
 			),
 			{
@@ -60,7 +60,15 @@ describe("buildExportFileName", () => {
 					additionalCount: 0,
 					format: "srt" as const,
 				},
-				expected: "title.srt",
+				expected: "  title  .srt",
+			},
+			{
+				input: {
+					firstTitle: `Part 1/2: ${"x".repeat(70)}`,
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: `Part 1/2: ${"x".repeat(70)}.srt`,
 			},
 			{
 				input: {
@@ -68,7 +76,7 @@ describe("buildExportFileName", () => {
 					additionalCount: 1,
 					format: "srt" as const,
 				},
-				expected: `${"😀".repeat(60)} ほか 1 件.srt`,
+				expected: `${"😀".repeat(61)} ほか 1 件.srt`,
 			},
 			{
 				input: {
@@ -76,7 +84,15 @@ describe("buildExportFileName", () => {
 					additionalCount: 0,
 					format: "srt" as const,
 				},
-				expected: "_con.srt",
+				expected: "con.srt",
+			},
+			{
+				input: {
+					firstTitle: "CON",
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: "CON.srt",
 			},
 			{
 				input: {
@@ -84,7 +100,7 @@ describe("buildExportFileName", () => {
 					additionalCount: 0,
 					format: "csv" as const,
 				},
-				expected: "_LPT9.csv",
+				expected: "LPT9.csv",
 			},
 			{
 				input: {
@@ -92,7 +108,7 @@ describe("buildExportFileName", () => {
 					additionalCount: 0,
 					format: "srt" as const,
 				},
-				expected: "untitled.srt",
+				expected: " \t\r\n .srt",
 			},
 		];
 		expect(cases.map(({ input }) => buildExportFileName(input))).toEqual(
