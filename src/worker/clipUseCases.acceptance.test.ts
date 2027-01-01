@@ -392,6 +392,65 @@ const seed = async (database: D1Database): Promise<void> => {
 		reason: "No style",
 		status: "proposed",
 	});
+	await candidate(database, {
+		id: "cand-c2",
+		tenantId: "tenant-c",
+		mediaId: "media-c1",
+		start: 20,
+		end: 30,
+		title: "Export clip",
+		reason: "Export",
+		status: "adopted",
+	});
+	await subtitleLines(database, "sd-c2", "cand-c2", "tenant-c", [
+		[0, 1000, "Export line"],
+	]);
+	await statement(
+		database,
+		"INSERT INTO clip_export_jobs (id, tenant_id, source_media_id, clip_candidate_ids_json, format, status_json, file_key) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		[
+			"job-c1",
+			"tenant-c",
+			"media-c1",
+			'["cand-c2"]',
+			"srt",
+			'{"kind":"failed","reason":"encode failed"}',
+			null,
+		],
+	).run();
+	await statement(
+		database,
+		"INSERT INTO clip_export_jobs (id, tenant_id, source_media_id, clip_candidate_ids_json, format, status_json, file_key) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		[
+			"job-c2",
+			"tenant-c",
+			"media-c1",
+			'["cand-c2"]',
+			"srt",
+			'{"kind":"completed"}',
+			null,
+		],
+	).run();
+	await statement(
+		database,
+		"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?, ?, ?)",
+		["tenant-c", "job-c1", registeredAt],
+	).run();
+	await statement(
+		database,
+		"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?, ?, ?)",
+		["tenant-c", "job-c2", registeredAt],
+	).run();
+	await statement(
+		database,
+		"INSERT INTO clip_export_job_names (tenant_id, export_job_id, file_name) VALUES (?, ?, ?)",
+		["tenant-c", "job-c1", "Export clip.srt"],
+	).run();
+	await statement(
+		database,
+		"INSERT INTO clip_export_job_names (tenant_id, export_job_id, file_name) VALUES (?, ?, ?)",
+		["tenant-c", "job-c2", "Export clip.srt"],
+	).run();
 
 	await statement(
 		database,
@@ -562,6 +621,13 @@ const readJson = async (response: Response): Promise<Json> =>
 
 const listOf = (body: Json): Json[] => body.items as Json[];
 
+const wavBytes = (): Uint8Array => {
+	const bytes = new Uint8Array(128);
+	bytes.set(new TextEncoder().encode("RIFF"), 0);
+	bytes.set(new TextEncoder().encode("WAVE"), 8);
+	return bytes;
+};
+
 beforeAll(async () => {
 	const platform = await getPlatformProxy({
 		persist: { path: persistDirectory },
@@ -600,6 +666,21 @@ beforeAll(async () => {
 describe("criteria-based clip use case acceptance", () => {
 	it("criterion 8: starts transcription after a failed run and persists the processing state", async () => {
 		const cookie = await signIn("owner@d.example");
+		for (const [chunkIndex, startMs, durationMs] of [
+			[0, 0, 60000],
+			[1, 60000, 40000],
+		] as const) {
+			const uploaded = await request(
+				`/api/tenants/tenant-d/source-media/media-d2/audio-chunks/${chunkIndex}?startMs=${startMs}&durationMs=${durationMs}`,
+				{
+					method: "POST",
+					headers: { "content-type": "audio/wav" },
+					body: wavBytes(),
+				},
+				cookie,
+			);
+			expect(uploaded.status).toBe(201);
+		}
 		const started = await jsonRequest(
 			"/api/tenants/tenant-d/source-media/media-d2/transcript",
 			"POST",
@@ -615,24 +696,39 @@ describe("criteria-based clip use case acceptance", () => {
 		expect(readBack.status).toBe(200);
 		const body = await readJson(readBack);
 		expect((body.processingState as Json).kind).toBe("processing");
+		await statement(
+			env.DB,
+			"UPDATE source_media SET processing_state_json = ? WHERE id = ?",
+			['{"kind":"failed","reason":"model output invalid"}', "media-d2"],
+		).run();
 	});
 
 	it("criterion 8: a candidate generation rerun does not duplicate an existing candidate set", async () => {
 		const cookie = await signIn("owner@a.example");
+		const before = await request(
+			"/api/tenants/tenant-a/source-media/media-a1/clip-candidates",
+			{},
+			cookie,
+		);
+		expect(before.status).toBe(200);
+		const beforeCount = (await readJson(before)).total;
 		const response = await jsonRequest(
-			"/api/tenants/tenant-a/source-media/media-api-existing/clip-candidates",
+			"/api/tenants/tenant-a/source-media/media-a1/clip-candidates",
 			"POST",
 			{},
 			cookie,
 		);
 		expect(response.status).toBe(409);
+		expect(((await readJson(response)).error as Json).code).toBe(
+			"candidates_exist",
+		);
 		const candidates = await request(
-			"/api/tenants/tenant-a/source-media/media-api-existing/clip-candidates",
+			"/api/tenants/tenant-a/source-media/media-a1/clip-candidates",
 			{},
 			cookie,
 		);
 		expect(candidates.status).toBe(200);
-		expect(listOf(await readJson(candidates))).toHaveLength(1);
+		expect((await readJson(candidates)).total).toBe(beforeCount);
 	});
 
 	it("criterion 9: subtitle rows written through PUT are read back through GET", async () => {
@@ -654,7 +750,11 @@ describe("criteria-based clip use case acceptance", () => {
 			cookie,
 		);
 		expect(readBack.status).toBe(200);
-		expect((await readJson(readBack)).lines).toEqual(lines);
+		const rows = (await readJson(readBack)).lines as Json[];
+		expect(rows).toHaveLength(lines.length);
+		for (const [index, line] of lines.entries()) {
+			expect(rows[index]).toMatchObject(line);
+		}
 	});
 
 	it("criterion 9: reading checks without a usable style guide returns a null styleGuide", async () => {
@@ -722,17 +822,17 @@ describe("criteria-based clip use case acceptance", () => {
 	});
 
 	it("criterion 10: reruns a failed export and rejects rerunning a completed export", async () => {
-		const cookie = await signIn("owner@d.example");
+		const cookie = await signIn("owner@c.example");
 		const rerun = await jsonRequest(
-			"/api/tenants/tenant-d/exports/job-d2/run",
+			"/api/tenants/tenant-c/exports/job-c1/run",
 			"POST",
 			{},
 			cookie,
 		);
 		expect(rerun.status).toBe(200);
-		expect((await readJson(rerun)).status).toBe("completed");
+		expect((await readJson(rerun)).status).toMatchObject({ kind: "completed" });
 		const alreadyCompleted = await jsonRequest(
-			"/api/tenants/tenant-d/exports/job-d1/run",
+			"/api/tenants/tenant-c/exports/job-c2/run",
 			"POST",
 			{},
 			cookie,

@@ -22,6 +22,7 @@ const workersRuntimeTests = [
 	"src/adapter/repository/d1/D1TenantRepository.test.ts",
 	"src/worker/clipRoutes.acceptance.test.ts",
 	"src/worker/clipRoutes.worker.test.ts",
+	"src/worker/clipUseCases.acceptance.test.ts",
 	"src/worker/retention.acceptance.test.ts",
 	"src/worker/contentRoutes.worker.test.ts",
 ];
