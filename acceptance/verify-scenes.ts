@@ -121,6 +121,7 @@ const GROUP_CRITS: Record<string, number[]> = {
 if (!GROUP_CRITS[GROUP]) throw new Error(`unknown SCENE_GROUP ${GROUP}`);
 const needsChain = GROUP === "all" || GROUP === "content" || GROUP === "screens";
 const sceneMode = (crit: number, role: string): "record" | "silent" | "skip" => {
+	if (SET === "limit") return "record";
 	if (GROUP_CRITS[GROUP].includes(crit)) return "record";
 	if (GROUP === "screens" && CHAIN_CRITS.includes(crit) && !role.includes("(UI)")) return "silent";
 	return "skip";
