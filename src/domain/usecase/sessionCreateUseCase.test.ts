@@ -231,3 +231,48 @@ describe("SessionCreateUseCase sign-in attempt limit", () => {
 		}
 	});
 });
+
+describe("SessionCreateUseCase for a suspended user", () => {
+	const membership = (status: "active" | "suspended") => ({
+		id: "member-1",
+		tenantId: "tenant-a",
+		userId: "user-1",
+		status,
+	});
+	const setupWith = (memberships: ReturnType<typeof membership>[]) => {
+		const userRepository = new InMemoryUserRepository();
+		const sessionRepository = new InMemorySessionRepository();
+		void userRepository.save(user);
+		const create = SessionCreateUseCase({
+			userRepository,
+			passwordHasher: new PrefixPasswordHasher(),
+			sessionRepository,
+			tokenGenerator: new SequenceTokenGenerator(),
+			tokenHasher: new PrefixTokenHasher(),
+			idGenerator: new SequenceIdGenerator(),
+			clock: new FixedClock("2026-12-31T00:00:00.000Z"),
+			signInAttemptRepository: new InMemorySignInAttemptRepository(),
+			tenantUserRepository: {
+				findAllByUser: async () => memberships,
+			},
+		});
+		return { create, sessionRepository };
+	};
+
+	it("refuses a suspended user with the correct password as a wrong password", async () => {
+		const { create, sessionRepository } = setupWith([membership("suspended")]);
+		expect(
+			await create({ email: "owner@example.com", password: "correct-password" }),
+		).toEqual({ ok: false, error: { reason: "invalid_credentials" } });
+		expect(sessionRepository.sessions.size).toBe(0);
+	});
+
+	it("allows the user again once the membership is active", async () => {
+		const { create } = setupWith([membership("active")]);
+		const result = await create({
+			email: "owner@example.com",
+			password: "correct-password",
+		});
+		expect(result.ok).toBe(true);
+	});
+});

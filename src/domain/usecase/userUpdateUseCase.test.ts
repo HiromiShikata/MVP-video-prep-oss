@@ -205,6 +205,13 @@ const dependencies = () => ({
 	idGenerator: new Ids(),
 });
 
+class RecordingSessions {
+	revokedUserIds: string[] = [];
+	async deleteByUserExcept(userId: string): Promise<void> {
+		this.revokedUserIds.push(userId);
+	}
+}
+
 describe("UserUpdateUseCase", () => {
 	it.each([
 		{
@@ -269,6 +276,19 @@ describe("UserUpdateUseCase", () => {
 			ok: false,
 			error: { reason: "already_active" },
 		});
+	});
+	it("ends the sessions of the suspended member's user at the time of suspension", async () => {
+		const sessions = new RecordingSessions();
+		const result = await UserUpdateUseCase({
+			...dependencies(),
+			sessionRepository: sessions,
+		})({
+			actor,
+			tenantUserId: "member-a",
+			status: "suspended",
+		});
+		expect(result.ok).toBe(true);
+		expect(sessions.revokedUserIds).toEqual(["user-a"]);
 	});
 	it("refuses suspending the signed-in member's own membership", async () => {
 		const testDependencies = dependencies();
