@@ -4,21 +4,6 @@ import { join } from "node:path";
 import { getPlatformProxy } from "wrangler";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebCryptoPasswordHasher } from "../adapter/external/WebCryptoPasswordHasher";
-import { fail, succeed } from "../domain/result";
-import { updateClipCandidate } from "../domain/usecase/clip/clipCandidates";
-import { continueTranscription } from "../domain/usecase/clip/continueTranscription";
-import { startClipCandidateGeneration } from "../domain/usecase/clip/startClipCandidateGeneration";
-import { startTranscription } from "../domain/usecase/clip/startTranscription";
-import {
-	completeChunks,
-	createClipFakes,
-	FakeCandidateGenerator,
-	FakeTranscription,
-	fullClipActor,
-	mediaFixture,
-	okSegments,
-	tenantId as fixtureTenantId,
-} from "../../tests/support/clipTestDoubles";
 import type { Env } from "./env";
 import worker from "./index";
 
@@ -29,7 +14,6 @@ const persistDirectory = mkdtempSync(
 );
 const longRetention = "2099-01-01T00:00:00.000Z";
 const registeredAt = "2026-12-01T00:00:00.000Z";
-const itemCodes = ["duration", "subtitle_position", "subtitle_chars_per_line"];
 
 type Json = Record<string, unknown>;
 
@@ -646,9 +630,15 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-
 beforeAll(async () => {
-	const formulaCells = ["=formula", "+formula", "-formula", "@formula", "\tformula", "\rformula"];
+	const formulaCells = [
+		"=formula",
+		"+formula",
+		"-formula",
+		"@formula",
+		"\tformula",
+		"\rformula",
+	];
 	for (const [index, reason] of formulaCells.entries()) {
 		await candidate(env.DB, {
 			id: `cand-csv-${index}`,
@@ -816,7 +806,14 @@ describe("criteria-based clip use case acceptance", () => {
 		);
 		expect(file.status).toBe(200);
 		const csv = await file.text();
-		for (const cell of ["=formula", "+formula", "-formula", "@formula", "\tformula", "\rformula"]) {
+		for (const cell of [
+			"=formula",
+			"+formula",
+			"-formula",
+			"@formula",
+			"\tformula",
+			"\rformula",
+		]) {
 			expect(csv).toContain(`'${cell}`);
 		}
 	});
