@@ -1,8 +1,5 @@
 import { defineWorkspace } from "vitest/config";
 
-// Tests that start a Workers runtime (Miniflare or wrangler's platform proxy, which runs workerd).
-// On a shared, loaded machine they reach the time limits, so the pre-push hook skips this group.
-// `pnpm test` and the CI `unit-test` check still run it.
 const workersRuntimeTests = [
 	"scripts/createFirstSuperAdmin.test.ts",
 	"src/adapter/entry-points/api/clipRoutes.contract.test.ts",
