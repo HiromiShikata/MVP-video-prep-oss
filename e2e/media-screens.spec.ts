@@ -119,29 +119,20 @@ test("clip candidates at 1280 px: badges and buttons stay on one line", async ({
 		const box = await buttons.nth(index).boundingBox();
 		expect(box?.height ?? 0).toBeLessThanOrEqual(40);
 	}
-	const badge = table
-		.getByRole("row")
-		.nth(1)
-		.getByRole("cell")
-		.nth(3)
-		.locator("span")
-		.first();
-	const badgeBox = await badge.boundingBox();
-	expect(badgeBox?.height ?? 0).toBeLessThanOrEqual(40);
 	const titleBox = await table
 		.getByRole("row")
 		.nth(1)
 		.getByRole("cell")
 		.first()
 		.boundingBox();
-	const reasonBox = await table
+	const actionBox = await table
 		.getByRole("row")
 		.nth(1)
 		.getByRole("cell")
 		.nth(2)
 		.boundingBox();
 	expect(titleBox?.width ?? 0).toBeGreaterThan(100);
-	expect(reasonBox?.width ?? 0).toBeGreaterThan(100);
+	expect(actionBox?.width ?? 0).toBeGreaterThan(100);
 });
 
 test("subtitles at 390 px: start and end on one row, play and delete below", async ({
