@@ -82,9 +82,12 @@ test("pages and API send the security headers, sign-in loads the font, and a cli
 		"async (element) => { element.muted = true; await element.play().catch(() => undefined); }",
 	);
 	await expect
-		.poll(() => video.evaluate<number, unknown>("(element) => element.readyState"), {
-			timeout: 120_000,
-		})
+		.poll(
+			() => video.evaluate<number, unknown>("(element) => element.readyState"),
+			{
+				timeout: 120_000,
+			},
+		)
 		.toBeGreaterThanOrEqual(2);
 	await shot(owner, "e2e-headers-clip-page");
 	expect(clipViolations).toEqual([]);
