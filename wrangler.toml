@@ -34,6 +34,8 @@ dead_letter_queue = "stylecut-clip-jobs-dead-letter"
 [triggers]
 # Daily work at 00:00 UTC: retention deletion of expired source media (criterion 11)
 # and marking processing that made no progress as failed.
-# Retention deletion runs only where the environment variable RETENTION_DELETION_ENABLED is "true";
-# it is unset by default, so each environment enables it explicitly in its own vars.
+# Retention deletion runs only while RETENTION_DELETION_ENABLED is "true" (criterion 11 requires it in the deployed worker).
 crons = ["0 0 * * *"]
+
+[vars]
+RETENTION_DELETION_ENABLED = "true"
