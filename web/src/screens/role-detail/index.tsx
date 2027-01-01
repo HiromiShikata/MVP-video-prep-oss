@@ -4,6 +4,7 @@ import { ForbiddenState } from "../../components/ui/ForbiddenState";
 import { navigateTo } from "../../routing/useLocation";
 import { routePaths } from "../../routing/routes";
 import { canOperate, type SessionState } from "../../session/session";
+import { useOrganizations } from "../organizations/adapter/repository/useOrganizations";
 import {
 	changeRoleScope,
 	grantedPermissionsOf,
@@ -14,6 +15,12 @@ import {
 	type RoleDraftErrors,
 	type RolePermissionDraft,
 } from "./domain/roleDraft";
+import {
+	organizationScopeErrorOf,
+	roleUpdateBodyOf,
+	toggleRoleOrganizationId,
+	type OrganizationOption,
+} from "./domain/roleOrganizationScope";
 import {
 	RoleDetailView,
 	type RoleEditorView,
@@ -57,10 +64,20 @@ function RoleDetailLoaded({
 	session,
 }: Omit<RoleDetailScreenProps, never>) {
 	const { state, reload } = useRoleDetail(tenantId, roleId);
+	const organizations = useOrganizations(tenantId);
 	const listHref = routePaths.tenantSection(tenantId, "roles");
 	if (state.status !== "loaded") {
 		return (
 			<RoleDetailView listHref={listHref} state={state} onRetry={reload} />
+		);
+	}
+	if (organizations.state.status === "failed") {
+		return (
+			<RoleDetailView
+				listHref={listHref}
+				state={{ status: "failed", message: organizations.state.message }}
+				onRetry={organizations.reload}
+			/>
 		);
 	}
 	return (
@@ -70,6 +87,11 @@ function RoleDetailLoaded({
 			roleId={roleId}
 			session={session}
 			detail={state.data}
+			organizations={
+				organizations.state.status === "loaded"
+					? organizations.state.data.items
+					: []
+			}
 			listHref={listHref}
 			onSaved={reload}
 		/>
@@ -81,6 +103,7 @@ type RoleEditorProps = {
 	roleId: string;
 	session: SessionState;
 	detail: RoleDetailResponse;
+	organizations: ReadonlyArray<OrganizationOption>;
 	listHref: string;
 	onSaved: () => void;
 };
@@ -90,6 +113,7 @@ function RoleEditor({
 	roleId,
 	session,
 	detail,
+	organizations,
 	listHref,
 	onSaved,
 }: RoleEditorProps) {
@@ -97,6 +121,12 @@ function RoleEditor({
 	const [drafts, setDrafts] = useState<ReadonlyArray<RolePermissionDraft>>(
 		roleDraftsOf(detail.permissions),
 	);
+	const [selectedOrganizationIds, setSelectedOrganizationIds] = useState<
+		ReadonlyArray<string>
+	>(detail.organizationIds);
+	const [organizationErrorMessage, setOrganizationErrorMessage] = useState<
+		string | null
+	>(null);
 	const [errors, setErrors] = useState<RoleDraftErrors>(NO_ERRORS);
 	const [isSaving, setIsSaving] = useState(false);
 	const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
@@ -119,14 +149,31 @@ function RoleEditor({
 		}
 		setIsSaving(true);
 		setSaveErrorMessage(null);
-		saveRole(tenantId, roleId, name, grantedPermissionsOf(drafts)).then(
+		setOrganizationErrorMessage(null);
+		saveRole(
+			tenantId,
+			roleId,
+			roleUpdateBodyOf(
+				name,
+				grantedPermissionsOf(drafts),
+				selectedOrganizationIds,
+			),
+		).then(
 			() => {
 				setIsSaving(false);
 				onSaved();
 			},
 			(error: unknown) => {
 				setIsSaving(false);
-				setSaveErrorMessage(failureMessageOf(error, "保存"));
+				const organizationMessage =
+					error instanceof ApiError && error.reason !== null
+						? organizationScopeErrorOf(error.reason)
+						: null;
+				if (organizationMessage === null) {
+					setSaveErrorMessage(failureMessageOf(error, "保存"));
+					return;
+				}
+				setOrganizationErrorMessage(organizationMessage);
 			},
 		);
 	};
@@ -171,6 +218,15 @@ function RoleEditor({
 		onRequestDelete: () => setIsConfirmingDelete(true),
 		onCancelDelete: () => setIsConfirmingDelete(false),
 		onConfirmDelete: confirmDelete,
+		organizations,
+		selectedOrganizationIds,
+		organizationErrorMessage,
+		onToggleOrganization: (organizationId) => {
+			setSelectedOrganizationIds((current) =>
+				toggleRoleOrganizationId(current, organizationId),
+			);
+			setOrganizationErrorMessage(null);
+		},
 	};
 	return (
 		<RoleDetailView

@@ -385,9 +385,9 @@ describe("contentRoutes", () => {
 			);
 			expect(created.status).toBe(201);
 
-			const findByIdFailure = vi
-				.spyOn(D1StyleGuideRepository.prototype, "findById")
-				.mockResolvedValueOnce(null);
+			const findRulesFailure = vi
+				.spyOn(D1StyleGuideRepository.prototype, "findRules")
+				.mockRejectedValueOnce(new Error("rules repository failure"));
 			try {
 				const response = await request(
 					"/api/tenants/tenant-a/style-guides",
@@ -395,12 +395,25 @@ describe("contentRoutes", () => {
 					actor(["view"]),
 					env,
 				);
-				expect(response.status).toBe(404);
-				const body = await response.json();
-				expect(body).toEqual({ error: { code: "not_found" } });
-				expect(body).not.toHaveProperty("items");
-			} finally {
+				expect(response.status).toBe(500);
+				expect(response.status).not.toBe(200);
+				findRulesFailure.mockRestore();
+				const findByIdFailure = vi
+					.spyOn(D1StyleGuideRepository.prototype, "findById")
+					.mockResolvedValueOnce(null);
+				const missingResponse = await request(
+					"/api/tenants/tenant-a/style-guides",
+					{},
+					actor(["view"]),
+					env,
+				);
+				expect(missingResponse.status).toBe(404);
+				const missingBody = await missingResponse.json();
+				expect(missingBody).toEqual({ error: { code: "not_found" } });
+				expect(missingBody).not.toHaveProperty("items");
 				findByIdFailure.mockRestore();
+			} finally {
+				vi.restoreAllMocks();
 			}
 		} finally {
 			await dispose();
@@ -467,6 +480,7 @@ describe("contentRoutes", () => {
 		const env = toEnv(rawEnv);
 		try {
 			await applyDatabaseSetup(env.DB);
+			// Dropping the real local D1 tenants table makes the repository lookup throw.
 			await env.DB.prepare("DROP TABLE tenants").run();
 			const response = await request(
 				"/api/tenants/tenant-a/source-media",

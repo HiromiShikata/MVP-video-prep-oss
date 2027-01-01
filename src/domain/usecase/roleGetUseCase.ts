@@ -16,6 +16,7 @@ type RoleDetail = {
 		operations: readonly string[];
 		visibleScope: string;
 	}[];
+	organizationIds: string[];
 };
 
 export const RoleGetUseCase =
@@ -43,10 +44,12 @@ export const RoleGetUseCase =
 				input.actor.tenantId,
 			)) ?? new Map<string, number>();
 
+		const roleOrganizations =
+			(await d.roleRepository.findRoleOrganizations?.(role.id)) ?? [];
 		const permissions = effectivePermissionsOfRole(
 			role,
 			(await d.roleRepository.findPermissions?.(role.id)) ?? [],
-			(await d.roleRepository.findRoleOrganizations?.(role.id)) ?? [],
+			roleOrganizations,
 		);
 		return succeed({
 			role: {
@@ -62,5 +65,6 @@ export const RoleGetUseCase =
 					visibleScope,
 				}),
 			),
+			organizationIds: roleOrganizations.map((row) => row.organizationId),
 		});
 	};

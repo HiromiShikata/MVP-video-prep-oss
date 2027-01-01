@@ -38,6 +38,10 @@ const editable: RoleEditorView = {
 	onRequestDelete: noop,
 	onCancelDelete: noop,
 	onConfirmDelete: noop,
+	organizations: [],
+	selectedOrganizationIds: [],
+	organizationErrorMessage: null,
+	onToggleOrganization: noop,
 };
 
 const baseProps: RoleDetailViewProps = {

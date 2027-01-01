@@ -21,6 +21,10 @@ import {
 	csvImportTitleOf,
 	importRowReasonText,
 } from "../../domain/csvImport";
+import {
+	canShowInvitationLinks,
+	type ImportedInvitation,
+} from "../../domain/invitationLink";
 
 export type CsvImportRoleOption = { id: string; name: string };
 
@@ -40,6 +44,7 @@ export type CsvImportViewProps = {
 	onSelectRole: (roleId: string) => void;
 	onCheck: () => void;
 	onRegister: () => void;
+	onCopyInvitationLink?: (acceptUrl: string) => void;
 };
 
 const columnStatusColumns: ReadonlyArray<DataTableColumn<CsvColumnStatus>> = [
@@ -75,7 +80,54 @@ const failureColumns: ReadonlyArray<DataTableColumn<ImportRowFailure>> = [
 	},
 ];
 
-function ResultSection({ result }: { result: CsvImportResult }) {
+function InvitationLinks({
+	invitations,
+	onCopy,
+}: {
+	invitations: ReadonlyArray<ImportedInvitation>;
+	onCopy: (acceptUrl: string) => void;
+}) {
+	return (
+		<section className="flex flex-col gap-3">
+			<h3 className="text-lg font-bold text-foreground">招待リンク</h3>
+			<p className="text-sm text-danger">
+				招待リンクは今だけ表示されます。閉じると、もう一度表示できません。
+			</p>
+			<ul className="flex flex-col gap-3">
+				{invitations.map((invitation) => (
+					<li
+						key={invitation.id}
+						className="flex flex-col gap-2 rounded-lg border border-border p-4"
+					>
+						<span className="text-base font-bold text-foreground">
+							{invitation.email}
+						</span>
+						<span className="break-all text-base text-foreground">
+							{invitation.acceptUrl}
+						</span>
+						<div>
+							<Button
+								variant="secondary"
+								aria-label={`${invitation.email} の招待リンクをコピー`}
+								onClick={() => onCopy(invitation.acceptUrl)}
+							>
+								コピー
+							</Button>
+						</div>
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+}
+
+function ResultSection({
+	result,
+	onCopyInvitationLink,
+}: {
+	result: CsvImportResult;
+	onCopyInvitationLink: (acceptUrl: string) => void;
+}) {
 	if (result.status === "none") {
 		return (
 			<EmptyState
@@ -120,13 +172,21 @@ function ResultSection({ result }: { result: CsvImportResult }) {
 			? `${result.rowCount} 行を検証しました。「取り込む」を押すと登録されます。`
 			: `${result.rowCount} 行を登録しました。`;
 	return (
-		<p
-			role="status"
-			className="flex items-center gap-2 text-base font-bold text-success"
-		>
-			<CheckCircle2 aria-hidden="true" size={20} />
-			{message}
-		</p>
+		<div className="flex flex-col gap-4">
+			<p
+				role="status"
+				className="flex items-center gap-2 text-base font-bold text-success"
+			>
+				<CheckCircle2 aria-hidden="true" size={20} />
+				{message}
+			</p>
+			{result.status === "registered" && canShowInvitationLinks(result) ? (
+				<InvitationLinks
+					invitations={result.invitations ?? []}
+					onCopy={onCopyInvitationLink}
+				/>
+			) : null}
+		</div>
 	);
 }
 
@@ -145,6 +205,7 @@ export function CsvImportView({
 	onSelectRole,
 	onCheck,
 	onRegister,
+	onCopyInvitationLink = () => {},
 }: CsvImportViewProps) {
 	const roleSelectId = useId();
 	const title = csvImportTitleOf(kind);
@@ -250,7 +311,10 @@ export function CsvImportView({
 			</section>
 			<section className="flex flex-col gap-3">
 				<h2 className="text-xl font-bold text-foreground">検証結果</h2>
-				<ResultSection result={result} />
+				<ResultSection
+					result={result}
+					onCopyInvitationLink={onCopyInvitationLink}
+				/>
 			</section>
 		</div>
 	);

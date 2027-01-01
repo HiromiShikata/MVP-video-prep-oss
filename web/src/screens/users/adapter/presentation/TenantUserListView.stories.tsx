@@ -32,12 +32,19 @@ const meta = {
 		suspendTarget: null,
 		isSuspending: false,
 		actionErrorMessage: null,
+		canChange: true,
+		changeDialog: null,
 		onRetry: () => {},
 		onImport: () => {},
 		onInvite: () => {},
 		onRequestSuspend: () => {},
 		onCancelSuspend: () => {},
 		onConfirmSuspend: () => {},
+		onRequestChange: () => {},
+		onCancelChange: () => {},
+		onToggleChangeOrganization: () => {},
+		onToggleChangeRole: () => {},
+		onSaveChange: () => {},
 	},
 } satisfies Meta<typeof TenantUserListView>;
 
@@ -60,5 +67,44 @@ export const ConfirmSuspend: Story = {
 	args: { suspendTarget: users[0] },
 };
 export const ReadOnly: Story = {
-	args: { canImport: false, canInvite: false, canSuspend: false },
+	args: {
+		canImport: false,
+		canInvite: false,
+		canSuspend: false,
+		canChange: false,
+	},
+};
+export const ChangeDialog: Story = {
+	args: {
+		changeDialog: {
+			userName: "Example Member",
+			userEmail: "member@example.com",
+			organizationOptions: [
+				{ id: "o1", name: "Example Team" },
+				{ id: "o2", name: "Other Team" },
+			],
+			roleOptions: [
+				{ id: "r1", name: "Editor" },
+				{ id: "r2", name: "Viewer" },
+			],
+			selectedOrganizationIds: ["o1"],
+			selectedRoleIds: ["r2"],
+			errorMessage: null,
+			isSaving: false,
+		},
+	},
+};
+export const ChangeDialogFailed: Story = {
+	args: {
+		changeDialog: {
+			userName: "Example Member",
+			userEmail: "member@example.com",
+			organizationOptions: [{ id: "o1", name: "Example Team" }],
+			roleOptions: [{ id: "r1", name: "Editor" }],
+			selectedOrganizationIds: ["o1"],
+			selectedRoleIds: ["r1"],
+			errorMessage: "最後のオーナーの組織とロールは変えられません。",
+			isSaving: false,
+		},
+	},
 };

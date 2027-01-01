@@ -213,6 +213,21 @@ describe("UserImportCreateUseCase", () => {
 			imports.calls[0]?.organizations.map((organization) => organization.name),
 		).toEqual(["Org B", "Org C"]);
 	});
+	it("checks a valid file in dry-run mode and registers nothing", async () => {
+		const { create, imports } = setup();
+		const result = await create({
+			actor,
+			kind: "organizations",
+			csvText: "name\nOrg B\nOrg C\n",
+			roleId: null,
+			dryRun: true,
+		});
+		expect(result).toEqual({
+			ok: true,
+			value: { rowCount: 2 },
+		});
+		expect(imports.calls).toHaveLength(0);
+	});
 	it("validates a dry run without registering or issuing invitations", async () => {
 		const setupValue = setup();
 		const result = await setupValue.create({

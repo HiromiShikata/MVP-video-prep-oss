@@ -19,48 +19,109 @@ import {
 	type TenantUserListItem,
 } from "../../domain/tenantUserListItem";
 
+export type TenantUserChangeOption = {
+	id: string;
+	name: string;
+};
+
+export type TenantUserChangeDialogView = {
+	userName: string;
+	userEmail: string;
+	organizationOptions: ReadonlyArray<TenantUserChangeOption>;
+	roleOptions: ReadonlyArray<TenantUserChangeOption>;
+	selectedOrganizationIds: ReadonlyArray<string>;
+	selectedRoleIds: ReadonlyArray<string>;
+	errorMessage: string | null;
+	isSaving: boolean;
+};
+
 export type TenantUserListViewProps = {
 	state: ResourceState<ReadonlyArray<TenantUserListItem>>;
 	canImport: boolean;
 	canInvite: boolean;
 	canSuspend: boolean;
+	canChange?: boolean;
 	suspendTarget: TenantUserListItem | null;
 	isSuspending: boolean;
 	actionErrorMessage: string | null;
+	changeDialog?: TenantUserChangeDialogView | null;
 	onRetry: () => void;
 	onImport: () => void;
 	onInvite: () => void;
 	onRequestSuspend: (user: TenantUserListItem) => void;
 	onCancelSuspend: () => void;
 	onConfirmSuspend: () => void;
+	onRequestChange?: (user: TenantUserListItem) => void;
+	onCancelChange?: () => void;
+	onToggleChangeOrganization?: (organizationId: string) => void;
+	onToggleChangeRole?: (roleId: string) => void;
+	onSaveChange?: () => void;
+	onOpenOrganizations?: () => void;
 };
+
+const changeCheckboxes = (
+	title: string,
+	options: ReadonlyArray<TenantUserChangeOption>,
+	selectedIds: ReadonlyArray<string>,
+	isSaving: boolean,
+	onToggle: (id: string) => void,
+) => (
+	<fieldset className="flex flex-col gap-2">
+		<legend className="text-sm font-bold text-foreground">{title}</legend>
+		{options.map((option) => (
+			<label
+				key={option.id}
+				className="flex min-h-10 items-center gap-2 text-base text-foreground"
+			>
+				<input
+					type="checkbox"
+					className="size-5"
+					checked={selectedIds.includes(option.id)}
+					disabled={isSaving}
+					onChange={() => onToggle(option.id)}
+				/>
+				{option.name}
+			</label>
+		))}
+	</fieldset>
+);
 
 export function TenantUserListView({
 	state,
 	canImport,
 	canInvite,
 	canSuspend,
+	canChange = false,
 	suspendTarget,
 	isSuspending,
 	actionErrorMessage,
+	changeDialog = null,
 	onRetry,
 	onImport,
 	onInvite,
 	onRequestSuspend,
 	onCancelSuspend,
 	onConfirmSuspend,
+	onRequestChange = () => {},
+	onCancelChange = () => {},
+	onToggleChangeOrganization = () => {},
+	onToggleChangeRole = () => {},
+	onSaveChange = () => {},
+	onOpenOrganizations = () => {},
 }: TenantUserListViewProps) {
-	const actions =
-		canImport || canInvite ? (
-			<div className="flex flex-wrap gap-2">
-				{canImport ? (
-					<Button variant="secondary" onClick={onImport}>
-						CSV をインポート
-					</Button>
-				) : null}
-				{canInvite ? <Button onClick={onInvite}>招待を作成</Button> : null}
-			</div>
-		) : undefined;
+	const actions = (
+		<div className="flex flex-wrap gap-2">
+			<Button variant="secondary" onClick={onOpenOrganizations}>
+				組織を見る
+			</Button>
+			{canImport ? (
+				<Button variant="secondary" onClick={onImport}>
+					CSV をインポート
+				</Button>
+			) : null}
+			{canInvite ? <Button onClick={onInvite}>招待を作成</Button> : null}
+		</div>
+	);
 	const header = (
 		<PageHeader
 			breadcrumbs={[{ label: "ユーザーと組織" }]}
@@ -109,16 +170,24 @@ export function TenantUserListView({
 			key: "action",
 			header: "操作",
 			align: "end",
-			render: (user) =>
-				canSuspend && canSuspendTenantUser(user) ? (
-					<Button
-						variant="secondary"
-						className="border-danger text-danger hover:bg-danger"
-						onClick={() => onRequestSuspend(user)}
-					>
-						停止
-					</Button>
-				) : null,
+			render: (user) => (
+				<div className="flex flex-wrap justify-end gap-2">
+					{canChange ? (
+						<Button variant="secondary" onClick={() => onRequestChange(user)}>
+							変更
+						</Button>
+					) : null}
+					{canSuspend && canSuspendTenantUser(user) ? (
+						<Button
+							variant="secondary"
+							className="border-danger text-danger hover:bg-danger"
+							onClick={() => onRequestSuspend(user)}
+						>
+							停止
+						</Button>
+					) : null}
+				</div>
+			),
 		},
 	];
 	return (
@@ -141,6 +210,50 @@ export function TenantUserListView({
 					/>
 				}
 			/>
+			<Dialog
+				isOpen={changeDialog !== null}
+				title="ユーザーの組織とロールを変更"
+				onClose={onCancelChange}
+				footer={
+					changeDialog === null ? undefined : (
+						<>
+							<Button variant="secondary" onClick={onCancelChange}>
+								戻る
+							</Button>
+							<Button disabled={changeDialog.isSaving} onClick={onSaveChange}>
+								{changeDialog.isSaving ? "保存中" : "保存"}
+							</Button>
+						</>
+					)
+				}
+			>
+				{changeDialog === null ? null : (
+					<>
+						<p className="text-base text-foreground">
+							{`${changeDialog.userName}（${changeDialog.userEmail}）`}
+						</p>
+						{changeCheckboxes(
+							"所属組織",
+							changeDialog.organizationOptions,
+							changeDialog.selectedOrganizationIds,
+							changeDialog.isSaving,
+							onToggleChangeOrganization,
+						)}
+						{changeCheckboxes(
+							"ロール",
+							changeDialog.roleOptions,
+							changeDialog.selectedRoleIds,
+							changeDialog.isSaving,
+							onToggleChangeRole,
+						)}
+						{changeDialog.errorMessage === null ? null : (
+							<p role="alert" className="text-sm text-danger">
+								{changeDialog.errorMessage}
+							</p>
+						)}
+					</>
+				)}
+			</Dialog>
 			<Dialog
 				isOpen={suspendTarget !== null}
 				title="ユーザーを停止しますか"

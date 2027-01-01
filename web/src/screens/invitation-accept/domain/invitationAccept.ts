@@ -41,11 +41,23 @@ export const hasInvitationAcceptErrors = (
 	errors.password !== null ||
 	errors.passwordConfirmation !== null;
 
+const COMMUNICATION_FAILURE_MESSAGE =
+	"通信できませんでした。時間をおいて再度お試しください。";
+
+const GENERIC_SUBMIT_FAILURE_MESSAGE =
+	"登録できませんでした。入力内容を確認して再度お試しください。";
+
+const UNUSABLE_INVITATION_CODES: ReadonlyArray<string> = [
+	"invitation_expired",
+	"invitation_cancelled",
+	"invitation_used",
+];
+
 /** Why an invitation link cannot be used, shown to the person who opened it. */
 export const invitationUnusableMessage = (error: unknown): string => {
 	if (error instanceof ApiError) {
 		if (error.status === 0) {
-			return "通信できませんでした。時間をおいて再度お試しください。";
+			return COMMUNICATION_FAILURE_MESSAGE;
 		}
 		switch (error.code) {
 			case "invitation_expired":
@@ -57,4 +69,18 @@ export const invitationUnusableMessage = (error: unknown): string => {
 		}
 	}
 	return "この招待リンクは正しくありません。Owner から届いたリンクを開いてください。";
+};
+
+/** Why a submit of the invitation form was refused, shown above the form. */
+export const invitationAcceptFailureMessage = (error: unknown): string => {
+	if (!(error instanceof ApiError)) {
+		return GENERIC_SUBMIT_FAILURE_MESSAGE;
+	}
+	if (error.status === 0) {
+		return COMMUNICATION_FAILURE_MESSAGE;
+	}
+	if (UNUSABLE_INVITATION_CODES.includes(error.code)) {
+		return invitationUnusableMessage(error);
+	}
+	return GENERIC_SUBMIT_FAILURE_MESSAGE;
 };

@@ -18,8 +18,18 @@ const meta = {
 			],
 		},
 		canImport: true,
+		canEdit: true,
+		nameDialog: null,
+		nameDraft: "",
+		nameErrorMessage: null,
+		isSaving: false,
 		onRetry: () => {},
 		onImport: () => {},
+		onRequestCreate: () => {},
+		onRequestRename: () => {},
+		onChangeName: () => {},
+		onCancelName: () => {},
+		onSaveName: () => {},
 	},
 } satisfies Meta<typeof OrganizationListView>;
 
@@ -39,5 +49,36 @@ export const Failed: Story = {
 	},
 };
 export const ReadOnly: Story = {
-	args: { canImport: false },
+	args: { canImport: false, canEdit: false },
+};
+export const CreateDialog: Story = {
+	args: { nameDialog: { mode: "create" }, nameDraft: "" },
+};
+export const RenameDialog: Story = {
+	args: {
+		nameDialog: {
+			mode: "rename",
+			organization: {
+				id: "o1",
+				name: "Example Team A",
+				status: "active",
+				memberCount: 4,
+			},
+		},
+		nameDraft: "Example Team A",
+	},
+};
+export const NameRequiredError: Story = {
+	args: {
+		nameDialog: { mode: "create" },
+		nameDraft: "",
+		nameErrorMessage: "組織の名前を入力してください。",
+	},
+};
+export const Saving: Story = {
+	args: {
+		nameDialog: { mode: "create" },
+		nameDraft: "Example Team C",
+		isSaving: true,
+	},
 };
