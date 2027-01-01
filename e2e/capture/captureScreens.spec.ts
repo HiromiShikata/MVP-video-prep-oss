@@ -270,10 +270,20 @@ const drawVideoFramesScript = `(async () => {
 	return videos.length;
 })()`;
 
+// Runs in the page just before the screenshot. It records each video's loading
+// state, so a capture shows whether the browser still loads or seeks the file.
+const videoStatesScript = `Array.from(document.querySelectorAll("video")).map((video) => {
+	const buffered = video.buffered.length
+		? video.buffered.end(video.buffered.length - 1).toFixed(1)
+		: "0";
+	return \`readyState=\${video.readyState} networkState=\${video.networkState} seeking=\${video.seeking} buffered=\${buffered}s of \${video.duration.toFixed(1)}s\`;
+})`;
+
 type Finding = {
 	name: string;
 	width: (typeof widths)[number]["key"];
 	videoFrames: number;
+	videoStates: string[];
 	file: string;
 	finalPath: string;
 	httpErrors: string[];
@@ -349,6 +359,7 @@ const capture = async (
 	});
 	const videoFrames = (await page.evaluate(drawVideoFramesScript)) as number;
 	await page.waitForTimeout(300);
+	const videoStates = (await page.evaluate(videoStatesScript)) as string[];
 	await page.screenshot({ path: file });
 	if (width.key === "phone" && scrollHeight > phoneScreenHeight) {
 		for (
@@ -375,6 +386,7 @@ const capture = async (
 		name: screen.name,
 		width: width.key,
 		videoFrames,
+		videoStates,
 		file,
 		finalPath,
 		httpErrors,
@@ -475,6 +487,7 @@ test("captures every screen at PC and phone width", async ({ browser }) => {
 			`${finding.name}/${finding.width}`,
 			finding.file,
 			`videos=${finding.videoFrames} drawn`,
+			`states=[${finding.videoStates.join("; ")}]`,
 			`final=${finding.finalPath}`,
 			`http=[${finding.httpErrors.join(", ")}]`,
 			`console=[${finding.consoleErrors.join(" | ")}]`,
