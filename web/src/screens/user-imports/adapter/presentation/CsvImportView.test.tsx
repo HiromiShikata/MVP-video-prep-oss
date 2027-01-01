@@ -143,7 +143,13 @@ describe("CsvImportView", () => {
 				result={{ status: "valid", rowCount: 2 }}
 			/>,
 		);
-		expect(markup).toContain("grid grid-cols-2");
+		expect(markup).toContain("grid grid-cols-[max-content_max-content]");
 		expect(markup).toMatch(/col-span-2[^>]*>取り込む</);
+	});
+	it("keeps the template download label on one line on a phone", () => {
+		const markup = renderToStaticMarkup(
+			<CsvImportView {...baseProps} fileName="members.csv" />,
+		);
+		expect(markup).toMatch(/<a [^>]*whitespace-nowrap[^>]*>ひな形をダウンロード<\/a>/);
 	});
 });
