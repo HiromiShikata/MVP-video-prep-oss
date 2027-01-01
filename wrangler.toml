@@ -36,8 +36,7 @@ dead_letter_queue = "stylecut-clip-jobs-dead-letter"
 # and marking processing that made no progress as failed.
 crons = ["0 0 * * *"]
 
-# Without an environment name the Worker keeps retention deletion off. Deploy with
-# `wrangler deploy --env production` to run it (see README).
+# Retention deletion stays off in every environment until the owner approves it (see README, Deploy).
 [vars]
 RETENTION_DELETION_ENABLED = "false"
 
@@ -74,4 +73,4 @@ dead_letter_queue = "stylecut-clip-jobs-dead-letter"
 crons = ["0 0 * * *"]
 
 [env.production.vars]
-RETENTION_DELETION_ENABLED = "true"
+RETENTION_DELETION_ENABLED = "false"

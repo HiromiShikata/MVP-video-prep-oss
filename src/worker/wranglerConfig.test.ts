@@ -22,14 +22,13 @@ describe("wrangler.toml retention settings", () => {
 		expect(config.vars.RETENTION_DELETION_ENABLED).toBe("false");
 	});
 
-	it("sets retention deletion to \"true\" in no environment", () => {
-		const config = unstable_readConfig(
-			{ config: configPath, env: "production" },
-			readOptions,
-		);
+	it('sets retention deletion to "true" in no environment', () => {
+		const top = unstable_readConfig({ config: configPath }, readOptions);
+		const names = top.definedEnvironments ?? [];
+		expect(names).toContain("production");
 		const values = [
-			config.vars.RETENTION_DELETION_ENABLED,
-			...config.definedEnvironments.map(
+			top.vars.RETENTION_DELETION_ENABLED,
+			...names.map(
 				(name) =>
 					unstable_readConfig({ config: configPath, env: name }, readOptions)
 						.vars.RETENTION_DELETION_ENABLED,
