@@ -1,3 +1,4 @@
+import { partsWithSizes } from "../../../domain/entity/mediaUploadLimit";
 import type {
 	SourceMediaRepository,
 	SourceMediaUploadSession,
@@ -80,7 +81,9 @@ export class D1SourceMediaRepository implements SourceMediaRepository {
 		return r
 			? {
 					storageUploadId: String(r.storage_upload_id),
-					uploadedParts: JSON.parse(String(r.uploaded_parts_json)),
+					uploadedParts: partsWithSizes(
+						JSON.parse(String(r.uploaded_parts_json)),
+					),
 				}
 			: null;
 	}

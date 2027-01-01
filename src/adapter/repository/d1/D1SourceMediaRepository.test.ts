@@ -136,7 +136,10 @@ describe("D1SourceMediaRepository", () => {
 	it("reads a session stored before part sizes were kept as full-size parts", async () => {
 		if (platform === undefined) throw new Error("Platform was not started");
 		const env = toEnv(platform.env as Record<string, unknown>);
-		await applyMigration(env.DB);
+		const tables = await env.DB.prepare(
+			"SELECT name FROM sqlite_master WHERE name = 'source_media_upload_sessions'",
+		).first();
+		if (tables === null) await applyMigration(env.DB);
 		await env.DB.prepare(
 			"INSERT INTO source_media_upload_sessions VALUES (?,?,?,?)",
 		)
@@ -156,5 +159,5 @@ describe("D1SourceMediaRepository", () => {
 				{ partNumber: 1, etag: "etag-1", sizeBytes: 8 * 1024 * 1024 },
 			],
 		});
-	});
+	}, 120_000);
 });

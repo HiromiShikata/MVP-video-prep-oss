@@ -1,3 +1,4 @@
+import { partsWithSizes } from "../../../domain/entity/mediaUploadLimit";
 import type { StyleGuideRepository } from "../../../domain/usecase/adapter-interface/repository/StyleGuideRepository";
 import type { StyleGuide } from "../../../domain/entity/styleGuide";
 import type { StyleGuideRule } from "../../../domain/entity/styleGuideRule";
@@ -136,9 +137,9 @@ export class D1StyleGuideRepository implements StyleGuideRepository {
 		return r
 			? {
 					storageUploadId: String(r.storage_upload_id),
-					uploadedParts: JSON.parse(
-						String(r.uploaded_parts_json),
-					) as SourceMediaUploadSession["uploadedParts"],
+					uploadedParts: partsWithSizes(
+						JSON.parse(String(r.uploaded_parts_json)),
+					),
 				}
 			: null;
 	}

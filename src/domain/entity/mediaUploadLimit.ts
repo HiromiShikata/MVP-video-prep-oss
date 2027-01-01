@@ -21,3 +21,13 @@ export const uploadPartRefusal = (input: {
 		return "total_too_large";
 	return null;
 };
+
+/** A part as stored in an upload session. Sessions written before sizes were kept have no size; such a part counts as a full part, the conservative figure for the total. */
+export const partsWithSizes = (
+	parts: readonly { partNumber: number; etag: string; sizeBytes?: number }[],
+): { partNumber: number; etag: string; sizeBytes: number }[] =>
+	parts.map((part) => ({
+		partNumber: part.partNumber,
+		etag: part.etag,
+		sizeBytes: part.sizeBytes ?? UPLOAD_PART_MAX_BYTES,
+	}));
