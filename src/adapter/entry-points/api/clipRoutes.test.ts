@@ -77,6 +77,13 @@ const actors: Record<string, PermissionActor> = {
 				visibleScope: "organization" as const,
 				roleOrganizationIds: ["org-in"],
 			},
+			{
+				roleKind: "custom" as const,
+				permissionCode: "media" as const,
+				operations: ["view"] as const,
+				visibleScope: "organization" as const,
+				roleOrganizationIds: ["org-in"],
+			},
 		],
 	},
 	otherTenant: {
