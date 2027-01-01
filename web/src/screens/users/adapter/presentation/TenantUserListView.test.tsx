@@ -145,19 +145,22 @@ describe("TenantUserListView", () => {
 	});
 
 	it("shows no stop action on the signed-in member's own row", () => {
-		const markup = renderToStaticMarkup(
+		const state = { status: "loaded" as const, data: [active] };
+		const ownRow = renderToStaticMarkup(
 			<TenantUserListView
 				{...baseProps}
 				currentUserEmail={active.email}
-				state={{
-					status: "loaded",
-					data: [
-						active,
-						{ ...active, id: "tu2", email: "other@example.com", name: "Other" },
-					],
-				}}
+				state={state}
 			/>,
 		);
-		expect(markup.split(">停止<").length - 1).toBe(1);
+		const otherRow = renderToStaticMarkup(
+			<TenantUserListView
+				{...baseProps}
+				currentUserEmail="someone-else@example.com"
+				state={state}
+			/>,
+		);
+		expect(ownRow).not.toContain(">停止<");
+		expect(otherRow).toContain(">停止<");
 	});
 });

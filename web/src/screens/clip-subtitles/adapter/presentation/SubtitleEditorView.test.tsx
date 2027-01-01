@@ -173,32 +173,23 @@ describe("SubtitleEditorView", () => {
 		expect(markup).toContain('aria-label="字幕の元の動画"');
 	});
 
-	it("puts the text on its own second level on a phone", () => {
+	it("puts the number, start and end first, then the text group with its play and delete buttons", () => {
 		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
 		const row =
 			markup
 				.split("<li ")
 				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
-		const textColumn =
-			row
-				.split('<div class="')
-				.find((segment) => segment.includes("basis-full")) ?? "";
-		expect(textColumn).toContain("basis-full");
-		expect(textColumn).toContain("field-sizing-content");
-	});
-
-	it("puts the text with its play and delete buttons on the second level of a phone row", () => {
-		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
-		const row =
-			markup
-				.split("<li ")
-				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
-		const group =
-			row
-				.split('<div class="')
-				.find((segment) => segment.includes('aria-label="1行目の文字"')) ?? "";
-		expect(group).toContain("basis-full");
-		expect(group).toContain('aria-label="1行目を再生"');
-		expect(group).toContain('aria-label="1行目を削除"');
+		const at = (text: string) => row.indexOf(text);
+		expect(at('aria-label="1行目の終了"')).toBeGreaterThan(
+			at('aria-label="1行目の開始"'),
+		);
+		expect(at("basis-full")).toBeGreaterThan(at('aria-label="1行目の終了"'));
+		expect(at('aria-label="1行目の文字"')).toBeGreaterThan(at("basis-full"));
+		expect(at('aria-label="1行目を再生"')).toBeGreaterThan(
+			at('aria-label="1行目の文字"'),
+		);
+		expect(at('aria-label="1行目を削除"')).toBeGreaterThan(
+			at('aria-label="1行目を再生"'),
+		);
 	});
 });

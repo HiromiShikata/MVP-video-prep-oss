@@ -37,6 +37,7 @@ const baseProps: TenantUserListViewProps = {
 	canImport: true,
 	canInvite: true,
 	canSuspend: true,
+	currentUserEmail: "someone-else@example.com",
 	canChange: true,
 	suspendTarget: null,
 	isSuspending: false,
