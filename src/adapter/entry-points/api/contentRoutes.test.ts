@@ -73,11 +73,6 @@ const createSchema = async (db: D1Database) => {
 		"0020_sign_in_attempts.sql",
 		"0021_transcription_daily_usage.sql",
 	]);
-	await db
-		.prepare(
-			"ALTER TABLE style_guide_reference_videos ADD COLUMN file_name TEXT",
-		)
-		.run();
 	await db.batch([
 		db.prepare(
 			"CREATE TABLE organizations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL)",

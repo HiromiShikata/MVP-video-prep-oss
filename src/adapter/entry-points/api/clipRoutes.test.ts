@@ -1013,8 +1013,38 @@ describe("Part A item 5: clip checks", () => {
 						maxSubtitleCharsPerLine: null,
 					},
 				},
+				{
+					check: {
+						id: expect.any(String),
+						clipCandidateId: "cand-c",
+						styleGuideId: "guide-new",
+						itemCode: "subtitle_position",
+						verdict: "undecided",
+					},
+					rule: null,
+					observation: {
+						durationSeconds: 8,
+						subtitlePosition: null,
+						maxSubtitleCharsPerLine: null,
+					},
+				},
+				{
+					check: {
+						id: expect.any(String),
+						clipCandidateId: "cand-c",
+						styleGuideId: "guide-new",
+						itemCode: "subtitle_chars_per_line",
+						verdict: "undecided",
+					},
+					rule: null,
+					observation: {
+						durationSeconds: 8,
+						subtitlePosition: null,
+						maxSubtitleCharsPerLine: null,
+					},
+				},
 			],
-			total: 1,
+			total: 3,
 			clipCandidate: expect.objectContaining({ id: "cand-c" }),
 			styleGuide: { id: "guide-new", name: "Newer guide" },
 		};
@@ -1045,7 +1075,7 @@ describe("Part A item 5: clip checks", () => {
 		});
 		expect(named.status).toBe(200);
 		expect(await named.json()).toMatchObject({
-			total: 0,
+			total: 3,
 			styleGuide: { id: "guide-old", name: "Older guide" },
 		});
 	});

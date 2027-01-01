@@ -45,7 +45,10 @@ const toEnv = (env: Record<string, unknown>): Env => {
 };
 
 const createSchema = async (db: D1Database) => {
-	await applyMigrations(db, ["0003_style_guides_and_source_media.sql"]);
+	await applyMigrations(db, [
+		"0003_style_guides_and_source_media.sql",
+		"0009_style_guide_reference_video_file_name.sql",
+	]);
 };
 
 describe("D1StyleGuideRepository", () => {
