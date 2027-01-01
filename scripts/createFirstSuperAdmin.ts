@@ -7,8 +7,8 @@ import { WebCryptoPasswordHasher } from "../src/adapter/external/WebCryptoPasswo
 import { normalizeEmailAddress } from "../src/domain/usecase/emailAddress";
 import { judgeUserPassword } from "../src/domain/usecase/userPasswordPolicy";
 
-// Creates the first SuperAdmin in the local D1 database. Every value comes from environment variables;
-// the password is hashed here and never written to a file, command line or log.
+// Creates the first SuperAdmin in the local D1 database, or in the published one with an explicit --remote.
+// Every value comes from environment variables; the password is hashed here and never written to a file, command line or log.
 
 export type FirstSuperAdminInput = {
 	email: string;
@@ -37,13 +37,35 @@ const requireEnvironment = (name: string): string => {
 	return value;
 };
 
-const runWrangler = (args: readonly string[]): void => {
-	execFileSync("pnpm", ["exec", "wrangler", "d1", ...args, "DB", "--local"], {
-		stdio: "inherit",
-	});
+export type SuperAdminTarget = "local" | "remote";
+
+// No argument means the local database. Only the exact --remote flag selects the published database.
+export const superAdminTargetFrom = (
+	args: readonly string[],
+): SuperAdminTarget => {
+	if (args.length === 0) return "local";
+	if (args.length === 1 && args[0] === "--remote") return "remote";
+	throw new Error(
+		`Unknown arguments: ${args.join(" ")}. Pass --remote for the published database, or no argument for the local one.`,
+	);
+};
+
+export const wranglerTargetFlag = (target: SuperAdminTarget): string =>
+	target === "remote" ? "--remote" : "--local";
+
+const runWrangler = (
+	target: SuperAdminTarget,
+	args: readonly string[],
+): void => {
+	execFileSync(
+		"pnpm",
+		["exec", "wrangler", "d1", ...args, "DB", wranglerTargetFlag(target)],
+		{ stdio: "inherit" },
+	);
 };
 
 const main = async (): Promise<void> => {
+	const target = superAdminTargetFrom(process.argv.slice(2));
 	const email = normalizeEmailAddress(
 		requireEnvironment("STYLECUT_SUPER_ADMIN_EMAIL"),
 	);
@@ -72,10 +94,10 @@ const main = async (): Promise<void> => {
 	const sqlFile = join(directory, "first-super-admin.sql");
 	try {
 		writeFileSync(sqlFile, sql, { mode: 0o600 });
-		runWrangler(["migrations", "apply"]);
-		runWrangler(["execute", "--file", sqlFile]);
+		runWrangler(target, ["migrations", "apply"]);
+		runWrangler(target, ["execute", "--file", sqlFile]);
 		console.log(
-			`First SuperAdmin created in the local D1 database for ${email.value}.`,
+			`First SuperAdmin created in the ${target} D1 database for ${email.value}.`,
 		);
 	} finally {
 		rmSync(directory, { recursive: true, force: true });

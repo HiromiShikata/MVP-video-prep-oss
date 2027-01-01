@@ -56,6 +56,15 @@ STYLECUT_SUPER_ADMIN_PASSWORD="<a password of at least 8 characters>" \
 pnpm tsx scripts/createFirstSuperAdmin.ts
 ```
 
+Without an argument the script writes to the local database. To write to the published database, pass `--remote` explicitly; the password is read from `STYLECUT_SUPER_ADMIN_PASSWORD` and is never printed:
+
+```sh
+STYLECUT_SUPER_ADMIN_EMAIL=admin@example.com \
+STYLECUT_SUPER_ADMIN_NAME="Admin" \
+STYLECUT_SUPER_ADMIN_PASSWORD="<a password of at least 8 characters>" \
+pnpm tsx scripts/createFirstSuperAdmin.ts --remote
+```
+
 The script refuses to run a second time for the same email, because the user row is unique.
 
 ## Where code lives
