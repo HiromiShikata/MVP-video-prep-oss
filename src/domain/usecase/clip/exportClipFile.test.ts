@@ -21,6 +21,13 @@ const actor = {
 			visibleScope: "tenant" as const,
 			roleOrganizationIds: [],
 		},
+		{
+			roleKind: "custom" as const,
+			permissionCode: "media" as const,
+			operations: ["view"] as const,
+			visibleScope: "tenant" as const,
+			roleOrganizationIds: [],
+		},
 	],
 };
 
@@ -276,6 +283,11 @@ describe("export clip file use cases", () => {
 				grants: [
 					{
 						...actor.grants[0],
+						visibleScope: "organization" as const,
+						roleOrganizationIds: ["user-a-organization", "user-b-organization"],
+					},
+					{
+						...actor.grants[1],
 						visibleScope: "organization" as const,
 						roleOrganizationIds: ["user-a-organization", "user-b-organization"],
 					},
