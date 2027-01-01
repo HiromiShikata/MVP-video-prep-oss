@@ -5,6 +5,7 @@ import {
 	createContentRoutes,
 } from "../adapter/entry-points/api/contentRoutes";
 import { createApiApp } from "../adapter/entry-points/api/app";
+import { securityHeaders } from "../adapter/entry-points/api/middleware/securityHeaders";
 import { sessionAuthentication } from "../adapter/entry-points/api/middleware/sessionAuthentication";
 import { tenantPermissionActor } from "../adapter/entry-points/api/middleware/tenantPermissionActor";
 import { PRODUCT_NAME } from "../domain/product";
@@ -18,9 +19,11 @@ import {
 	createContentAiPorts,
 } from "./clipDependencies";
 import type { WorkerEnv } from "./env";
+import { CLIP_QUEUE_MAX_RETRIES } from "./clipQueueRetries";
 
 export const app = new Hono<{ Bindings: WorkerEnv }>();
 
+app.use("/api/*", securityHeaders);
 app.get("/api/health", (c) => c.json({ product: PRODUCT_NAME, status: "ok" }));
 app.route("/api", createApiApp());
 app.use("/api/tenants/:tenantId", sessionAuthentication, tenantPermissionActor);
@@ -56,8 +59,6 @@ app.notFound((c) =>
 		? c.json({ error: { code: "not_found" } }, 404)
 		: c.text("404 Not Found", 404),
 );
-
-export const CLIP_QUEUE_MAX_RETRIES = 3;
 
 type ClipDependencies = ReturnType<typeof createClipDependencies>;
 

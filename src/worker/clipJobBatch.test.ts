@@ -6,7 +6,8 @@ import {
 	mediaFixture,
 	tenantId,
 } from "../../tests/support/clipTestDoubles";
-import { CLIP_QUEUE_MAX_RETRIES, handleClipJobBatch } from "./index";
+import { handleClipJobBatch } from "./index";
+import { CLIP_QUEUE_MAX_RETRIES } from "./clipQueueRetries";
 import type { WorkerEnv } from "./env";
 import type { ClipDependencies } from "./clipDependencies";
 
