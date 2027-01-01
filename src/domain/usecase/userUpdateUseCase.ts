@@ -6,6 +6,7 @@ import type { OrganizationRepository } from "./adapter-interface/repository/Orga
 import type { TenantUserRoleRepository } from "./adapter-interface/repository/TenantUserRoleRepository";
 import type { TenantUserOrganizationRepository } from "./adapter-interface/repository/TenantUserOrganizationRepository";
 import type { IdGenerator } from "./adapter-interface/external/IdGenerator";
+import type { SessionRepository } from "./adapter-interface/repository/SessionRepository";
 import { type DomainResult, fail, succeed } from "../result";
 import { requirePermission } from "./permissionRequire";
 import { assignTenantUserOrganization } from "../entity/tenantUserOrganization";
@@ -21,6 +22,7 @@ export const UserUpdateUseCase =
 		tenantUserRoleRepository: TenantUserRoleRepository;
 		tenantUserOrganizationRepository: TenantUserOrganizationRepository;
 		idGenerator: IdGenerator;
+		sessionRepository?: Pick<SessionRepository, "deleteByUserExcept">;
 	}) =>
 	async (input: {
 		actor: PermissionActor;
@@ -150,6 +152,8 @@ export const UserUpdateUseCase =
 					: target;
 		if (!updated) return fail({ reason: "already_suspended" });
 		await d.tenantUserRepository.save(updated);
+		if (input.status === "suspended")
+			await d.sessionRepository?.deleteByUserExcept?.(target.userId, null);
 		const orgRows = requestedOrgs
 			.map((id) =>
 				assignTenantUserOrganization(d.idGenerator.generate(), updated, {

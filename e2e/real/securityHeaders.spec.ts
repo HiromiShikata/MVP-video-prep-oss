@@ -9,6 +9,12 @@ import {
 } from "./support/realFlowSupport";
 
 // Not run on this machine: this spec runs in the real-browser suite on CI, against the real worker.
+type MediaElement = {
+	muted: boolean;
+	play: () => Promise<void>;
+	readyState: number;
+};
+
 test("pages and API send the security headers, sign-in loads the font, and a clip page plays its video without a CSP violation", async ({
 	browser,
 	request,
@@ -78,12 +84,17 @@ test("pages and API send the security headers, sign-in loads the font, and a cli
 	const video = owner.getByLabel("元の動画");
 	await expect(video).toBeVisible({ timeout: 600_000 });
 	// Playing (muted) is what brings a paused video to current data.
-	await video.evaluate(
-		"async (element) => { element.muted = true; await element.play().catch(() => undefined); }",
-	);
+	await video.evaluate(async (element) => {
+		const media = element as unknown as MediaElement;
+		media.muted = true;
+		await media.play().catch(() => undefined);
+	});
 	await expect
 		.poll(
-			() => video.evaluate<number, unknown>("(element) => element.readyState"),
+			() =>
+				video.evaluate<number, unknown>(
+					(element) => (element as unknown as MediaElement).readyState,
+				),
 			{
 				timeout: 120_000,
 			},

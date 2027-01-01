@@ -8,6 +8,7 @@ import type { InvitationRepository } from "./adapter-interface/repository/Invita
 import type { OrganizationRepository } from "./adapter-interface/repository/OrganizationRepository";
 import type { RoleRepository } from "./adapter-interface/repository/RoleRepository";
 import type { SessionRepository } from "./adapter-interface/repository/SessionRepository";
+import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
 import type { TenantRepository } from "./adapter-interface/repository/TenantRepository";
 import type { TenantUserRepository } from "./adapter-interface/repository/TenantUserRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
@@ -25,7 +26,6 @@ import {
 } from "../entity/invitation";
 import type { TenantUser } from "../entity/tenantUser";
 import type { User } from "../entity/user";
-import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
 import { addSecondsToTimestamp } from "../entity/timestamp";
 import { type DomainResult, fail, succeed } from "../result";
 import {

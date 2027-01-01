@@ -22,6 +22,13 @@ const actor = {
 			visibleScope: "tenant" as const,
 			roleOrganizationIds: [],
 		},
+		{
+			roleKind: "custom" as const,
+			permissionCode: "media" as const,
+			operations: ["view"] as const,
+			visibleScope: "tenant" as const,
+			roleOrganizationIds: [],
+		},
 	],
 };
 
@@ -51,7 +58,7 @@ const candidate = {
 const dependencies = (
 	shouldFail = false,
 	options: {
-		candidates?: ClipCandidate[];
+		candidates?: (typeof candidate)[];
 		medias?: (typeof media)[];
 		createdAt?: string | Record<string, string>;
 		subtitleLines?: Record<
@@ -84,19 +91,6 @@ const dependencies = (
 				findById: async (_tenantId: string, id: string) =>
 					candidates.find((item) => item.id === id) ?? null,
 				findBySourceMedia: async () => candidates,
-				countProposedBySourceMedia: async () =>
-					new Map(
-						candidates
-							.filter((item) => item.status === "proposed")
-							.reduce(
-								(counts, item) =>
-									counts.set(
-										item.sourceMediaId,
-										(counts.get(item.sourceMediaId) ?? 0) + 1,
-									),
-								new Map<string, number>(),
-							),
-					),
 				insertIfAbsent: async () => true,
 				save: async () => undefined,
 			},
@@ -222,7 +216,6 @@ describe("export clip file use cases", () => {
 			id: "existing-export",
 			tenantId: "tenant-a",
 			sourceMediaId: media.id,
-			clipCandidateId: candidate.id,
 			clipCandidateIds: [candidate.id],
 			format: "srt",
 			status: { kind: "completed" },
@@ -293,6 +286,11 @@ describe("export clip file use cases", () => {
 						visibleScope: "organization" as const,
 						roleOrganizationIds: ["user-a-organization", "user-b-organization"],
 					},
+					{
+						...actor.grants[1],
+						visibleScope: "organization" as const,
+						roleOrganizationIds: ["user-a-organization", "user-b-organization"],
+					},
 				],
 			},
 			listed: true,
@@ -316,7 +314,6 @@ describe("export clip file use cases", () => {
 			id: "mixed-export",
 			tenantId: "tenant-a",
 			sourceMediaId: media.id,
-			clipCandidateId: null,
 			clipCandidateIds: [candidate.id, candidateB.id],
 			format: "csv",
 			status: { kind: "completed" },
@@ -479,7 +476,6 @@ describe("export clip file use cases", () => {
 			id: "older",
 			tenantId: "tenant-a",
 			sourceMediaId: media.id,
-			clipCandidateId: candidate.id,
 			clipCandidateIds: [candidate.id],
 			format: "srt",
 			status: { kind: "completed" },

@@ -65,6 +65,16 @@ pnpm tsx scripts/createFirstSuperAdmin.ts --remote
 
 The script refuses to run a second time for the same email, because the user row is unique.
 
+### Deploy
+
+Deploy the production environment, which runs the daily retention deletion of expired source media and of the exports that hold their candidates:
+
+```sh
+pnpm exec wrangler deploy --env production
+```
+
+`wrangler deploy` without `--env production` deploys the top-level Worker. Its `RETENTION_DELETION_ENABLED` is `"false"`, so the daily run deletes nothing for retention. The daily run still marks stalled processing as failed.
+
 ## Where code lives
 
 Dependencies point inward: `domain` imports nothing outside itself, and the other layers import inward.

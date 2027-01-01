@@ -8,10 +8,10 @@ export const DEFAULT_SUBTITLE_POSITION: SubtitlePosition = "bottom";
 
 /** The subtitle position the style guide sets, read from the criteria of the check. */
 export const subtitlePositionOf = (
-	rules: ReadonlyArray<StyleRuleValue>,
+	rules: ReadonlyArray<StyleRuleValue | null>,
 ): SubtitlePosition => {
 	for (const rule of rules) {
-		if (rule.itemCode === "subtitle_position") {
+		if (rule?.itemCode === "subtitle_position") {
 			return rule.position;
 		}
 	}

@@ -16,7 +16,6 @@ export const applyMigrations = async (
 			.map((value) => value.trim())
 			.filter(Boolean)
 			.map((statement) => db.prepare(statement));
-		// One batch per file: each D1 round trip is slow on a loaded host.
 		await db.batch(statements);
 	}
 };
@@ -39,16 +38,16 @@ export const openLocalEnv = async (): Promise<{
 		"0003_style_guides_and_source_media.sql",
 		"0004_clips_transcripts_exports.sql",
 		"0005_clip_check_runs.sql",
-		"0006_clip_export_candidates.sql",
-		"0007_clip_export_file_name.sql",
-		"0008_style_guide_reference_video_file_name.sql",
+		"0006_clip_export_candidate_ids.sql",
+		"0007_clip_export_creations.sql",
+		"0008_clip_export_file_name.sql",
+		"0009_style_guide_reference_video_file_name.sql",
 		"0020_sign_in_attempts.sql",
 		"0021_transcription_daily_usage.sql",
 	]);
 	return { env: { DB: db, MEDIA: media, AI: ai }, dispose: proxy.dispose };
 };
 
-// Empties every table in one batch and removes every object from the bucket; the schema stays in place.
 export const emptyLocalEnv = async (
 	raw: Record<string, unknown>,
 ): Promise<void> => {

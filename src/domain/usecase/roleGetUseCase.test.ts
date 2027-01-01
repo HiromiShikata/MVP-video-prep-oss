@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PermissionActor } from "../entity/permissionDecision";
 import type { Role } from "../entity/role";
-import type { RoleOrganization } from "../entity/roleOrganization";
 import type { RolePermission } from "../entity/rolePermission";
 import type { RoleRepository } from "./adapter-interface/repository/RoleRepository";
 import { RoleGetUseCase } from "./roleGetUseCase";
@@ -26,6 +25,12 @@ const roles: Role[] = [
 	{ id: "role-b", tenantId: "tenant-b", name: "Other Role", kind: "custom" },
 ];
 class Roles implements RoleRepository {
+	async findActiveMemberCountsByTenant(
+		_tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		return new Map();
+	}
+
 	async findById(roleId: string) {
 		return roles.find((role) => role.id === roleId) ?? null;
 	}
@@ -44,20 +49,8 @@ class Roles implements RoleRepository {
 				]
 			: [];
 	}
-	async findRoleOrganizations(roleId: string): Promise<RoleOrganization[]> {
-		return roleId === "role-a"
-			? [
-					{
-						id: "role-organization-a",
-						tenantId: "tenant-a",
-						roleId,
-						organizationId: "organization-a",
-					},
-				]
-			: [];
-	}
-	async findActiveMemberCountsByTenant() {
-		return new Map([["role-a", 3]]);
+	async findRoleOrganizations() {
+		return [];
 	}
 	async countAssignments(roleId: string) {
 		return roleId === "role-a" ? 3 : 0;
@@ -65,7 +58,7 @@ class Roles implements RoleRepository {
 }
 
 describe("RoleGetUseCase", () => {
-	it("returns the role, permissions, organization ids, and member count", async () => {
+	it("returns the role, permissions, and member count", async () => {
 		const result = await RoleGetUseCase({ roleRepository: new Roles() })({
 			actor,
 			roleId: "role-a",
@@ -86,7 +79,6 @@ describe("RoleGetUseCase", () => {
 						visibleScope: "tenant",
 					},
 				],
-				organizationIds: ["organization-a"],
 			},
 		});
 	});

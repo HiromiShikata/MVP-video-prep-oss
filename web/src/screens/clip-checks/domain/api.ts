@@ -9,7 +9,7 @@ import type { StyleRuleValue } from "../../../../../src/domain/entity/styleGuide
 /** One item of the check: the criterion, what the candidate shows, and the verdict. */
 export type ClipCheckRow = {
 	check: ClipCandidateCheck;
-	rule: StyleRuleValue;
+	rule: StyleRuleValue | null;
 	observation: ClipObservation;
 };
 

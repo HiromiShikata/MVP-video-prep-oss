@@ -48,11 +48,10 @@ const setup = () => {
 		id: "job-a",
 		tenantId,
 		sourceMediaId: "media-a",
-		clipCandidateId: null,
+		clipCandidateIds: [],
 		format: "csv",
 		status: { kind: "failed", reason: "stored failed" },
 		fileKey: null,
-		fileName: "failed.srt",
 	});
 	return fakes;
 };
@@ -103,8 +102,7 @@ describe("getClipDashboard", () => {
 			expect(result).toEqual({ ok: true, value: expected });
 		},
 	);
-
-	it("counts only visible failed exports separately from waiting or completed exports", async () => {
+	it("counts only visible failed exports, not processing or completed ones", async () => {
 		const fakes = setup();
 		const failedJob = fakes.state.exportJobs.get("job-a");
 		if (!failedJob)
@@ -113,13 +111,11 @@ describe("getClipDashboard", () => {
 			...failedJob,
 			id: "job-processing",
 			status: { kind: "processing" },
-			fileName: "processing.srt",
 		});
 		fakes.state.exportJobs.set("job-completed", {
 			...failedJob,
 			id: "job-completed",
 			status: { kind: "completed" },
-			fileName: "completed.srt",
 		});
 		const result = await getClipDashboard(fakes, {
 			actor: actorWith([
@@ -128,6 +124,14 @@ describe("getClipDashboard", () => {
 			]),
 			tenantId,
 		});
-		expect(result.ok && result.value.failedExportCount).toBe(1);
+		expect(result).toEqual({
+			ok: true,
+			value: {
+				proposedClipCandidateCount: 1,
+				fixCheckCount: 1,
+				failedSourceMediaCount: 1,
+				failedExportCount: 1,
+			},
+		});
 	});
 });

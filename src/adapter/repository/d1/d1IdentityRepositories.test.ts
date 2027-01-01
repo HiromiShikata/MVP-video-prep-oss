@@ -181,6 +181,44 @@ describe("D1 identity repositories", () => {
 		expect(await repository.findById("role-1")).toBeNull();
 	});
 
+	it("counts only active members in a role's detail count and in the list count", async () => {
+		const repository = new D1RoleRepository(testDatabase.db);
+		const userRepository = new D1UserRepository(testDatabase.db);
+		await repository.save({
+			id: "role-count",
+			tenantId: "t-a",
+			name: "Counted",
+			kind: "custom",
+		});
+		for (const [id, status] of [
+			["count-active", "active"],
+			["count-suspended", "suspended"],
+		] as const) {
+			await userRepository.save({
+				...user,
+				id: `user-${id}`,
+				email: `${id}@example.com`,
+			});
+			await testDatabase.db
+				.prepare(
+					"INSERT INTO tenant_users (id, tenant_id, user_id, status) VALUES (?, ?, ?, ?)",
+				)
+				.bind(`tu-${id}`, "t-a", `user-${id}`, status)
+				.run();
+			await testDatabase.db
+				.prepare(
+					"INSERT INTO tenant_user_roles (id, tenant_id, tenant_user_id, role_id) VALUES (?, ?, ?, ?)",
+				)
+				.bind(`tur-${id}`, "t-a", `tu-${id}`, "role-count")
+				.run();
+		}
+		expect(await repository.countAssignments("role-count")).toBe(1);
+		expect(
+			(await repository.findActiveMemberCountsByTenant("t-a")).get(
+				"role-count",
+			),
+		).toBe(1);
+	});
 	it("derives grants from the role kind and from stored role permissions, scoped to the tenant", async () => {
 		const db = testDatabase.db;
 		await new D1TenantRepository(db).save({ ...tenantA, id: "t-grant" });

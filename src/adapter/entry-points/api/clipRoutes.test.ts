@@ -256,6 +256,56 @@ describe("clip API routes", () => {
 		expect(own.status).toBe(200);
 	});
 
+	it("omits an export job from the history of an actor without view of its source media", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-hidden-media",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Hidden media title",
+				"R",
+				"adopted",
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_jobs VALUES (?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"job-hidden-media",
+				"tenant-a",
+				"media-a",
+				JSON.stringify(["cand-hidden-media"]),
+				"srt",
+				JSON.stringify({ kind: "completed" }),
+				null,
+			)
+			.run();
+		await local.env.DB.prepare(
+			"INSERT INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES (?,?,?)",
+		)
+			.bind("tenant-a", "job-hidden-media", "2026-01-01T00:00:00.000Z")
+			.run();
+		const mediaViewer = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await mediaViewer.json()).toMatchObject({
+			history: [
+				expect.objectContaining({
+					id: "job-hidden-media",
+					clipCandidateIds: ["cand-hidden-media"],
+				}),
+			],
+		});
+		const exportViewer = await request(
+			"/api/tenants/tenant-a/exports",
+			"exportOnly",
+		);
+		expect(exportViewer.status).toBe(200);
+		expect(await exportViewer.json()).toMatchObject({ history: [] });
+	});
+
 	it("returns the exports object shape for a fresh tenant", async () => {
 		const response = await request("/api/tenants/tenant-a/exports", "full");
 		expect(response.status).toBe(200);
@@ -430,6 +480,15 @@ describe("clip API routes", () => {
 				}),
 			],
 		});
+		const byId = await request(
+			`/api/tenants/tenant-a/exports/${job.id}`,
+			"full",
+		);
+		expect(byId.status).toBe(200);
+		expect(byId.headers.get("content-type")).toContain("subrip");
+		expect(await byId.text()).toBe(
+			"1\n00:00:00,000 --> 00:00:01,000\nHi\n\n2\n00:00:09,000 --> 00:00:10,000\nSecond\n",
+		);
 		const download = await request(
 			`/api/tenants/tenant-a/exports/${job.id}`,
 			"full",
@@ -619,7 +678,7 @@ describe("clip API routes", () => {
 				"job-a",
 				"tenant-a",
 				"media-a",
-				null,
+				"[]",
 				"csv",
 				JSON.stringify({ kind: "completed" }),
 				null,
@@ -761,7 +820,7 @@ describe("clip API routes", () => {
 				"job-f",
 				"tenant-a",
 				"media-a",
-				null,
+				"[]",
 				"csv",
 				JSON.stringify({ kind: "failed", reason: "stored failed" }),
 				null,
@@ -954,8 +1013,38 @@ describe("Part A item 5: clip checks", () => {
 						maxSubtitleCharsPerLine: null,
 					},
 				},
+				{
+					check: {
+						id: expect.any(String),
+						clipCandidateId: "cand-c",
+						styleGuideId: "guide-new",
+						itemCode: "subtitle_position",
+						verdict: "undecided",
+					},
+					rule: null,
+					observation: {
+						durationSeconds: 8,
+						subtitlePosition: null,
+						maxSubtitleCharsPerLine: null,
+					},
+				},
+				{
+					check: {
+						id: expect.any(String),
+						clipCandidateId: "cand-c",
+						styleGuideId: "guide-new",
+						itemCode: "subtitle_chars_per_line",
+						verdict: "undecided",
+					},
+					rule: null,
+					observation: {
+						durationSeconds: 8,
+						subtitlePosition: null,
+						maxSubtitleCharsPerLine: null,
+					},
+				},
 			],
-			total: 1,
+			total: 3,
 			clipCandidate: expect.objectContaining({ id: "cand-c" }),
 			styleGuide: { id: "guide-new", name: "Newer guide" },
 		};
@@ -986,7 +1075,7 @@ describe("Part A item 5: clip checks", () => {
 		});
 		expect(named.status).toBe(200);
 		expect(await named.json()).toMatchObject({
-			total: 0,
+			total: 3,
 			styleGuide: { id: "guide-old", name: "Older guide" },
 		});
 	});
@@ -1051,13 +1140,13 @@ describe("Part A item 2: organization scope", () => {
 				"INSERT INTO clip_candidates VALUES ('cand-out','tenant-a','media-out',1,9,'Closing','R','adopted')",
 			),
 			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES ('job-in','tenant-a','media-in',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
+				"INSERT INTO clip_export_jobs VALUES ('job-in','tenant-a','media-in','[\"cand-in\"]','csv','{\"kind\":\"completed\"}',NULL)",
 			),
 			local.env.DB.prepare(
 				"INSERT OR REPLACE INTO clip_export_job_creations (tenant_id, export_job_id, created_at) VALUES ('tenant-a','job-in','2026-01-01T00:00:00.000Z')",
 			),
 			local.env.DB.prepare(
-				"INSERT INTO clip_export_jobs VALUES ('job-out','tenant-a','media-out',NULL,'csv','{\"kind\":\"completed\"}',NULL)",
+				"INSERT INTO clip_export_jobs VALUES ('job-out','tenant-a','media-out','[\"cand-out\"]','csv','{\"kind\":\"completed\"}',NULL)",
 			),
 		]);
 	});
