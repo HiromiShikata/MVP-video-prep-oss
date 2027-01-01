@@ -420,6 +420,7 @@ describe("D1 clip repositories", () => {
 				.bind("retained-primary-job")
 				.first(),
 		).toBeNull();
+	});
 	it("deletes the export file names of the jobs removed with their source media", async () => {
 		const jobs = new D1ClipExportJobRepository(local.env.DB);
 		const candidates = new D1ClipCandidateRepository(local.env.DB);
