@@ -53,6 +53,7 @@ const meta = {
 	title: "Screens/ClipSubtitles/SubtitleEditorView",
 	component: SubtitleEditorView,
 	args: {
+		canEdit: true,
 		state: { status: "loaded", data: withDraft },
 		lines: toEditableSubtitleLines(withDraft.lines),
 		lineErrors: {},

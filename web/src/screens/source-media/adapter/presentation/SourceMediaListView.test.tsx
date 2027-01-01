@@ -22,6 +22,7 @@ const sourceMedia: SourceMediaListItem = {
 };
 
 const baseProps: SourceMediaListViewProps = {
+	canRegister: true,
 	state: {
 		status: "loaded",
 		data: [sourceMedia],
@@ -108,5 +109,16 @@ describe("SourceMediaListView", () => {
 			},
 		});
 		expect(markup).not.toContain(">再実行<");
+	});
+
+	it('hides "素材を登録" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<SourceMediaListView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<SourceMediaListView {...baseProps} canRegister={false} />,
+		);
+		expect(withPermission).toContain("素材を登録");
+		expect(withoutPermission).not.toContain("素材を登録");
 	});
 });

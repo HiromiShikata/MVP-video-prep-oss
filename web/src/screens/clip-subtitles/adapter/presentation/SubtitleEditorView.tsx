@@ -23,6 +23,7 @@ import type {
 } from "../../domain/subtitleLineEdit";
 
 export type SubtitleEditorViewProps = {
+	canEdit: boolean;
 	state: ResourceState<ClipSubtitlesResponse>;
 	lines: ReadonlyArray<EditableSubtitleLine>;
 	/** The message of each line that has a problem, keyed by its zero-based index. */
@@ -54,6 +55,7 @@ const inputClassName =
 	"h-10 rounded-md border border-border bg-background px-3 text-base tabular-nums text-foreground disabled:bg-muted";
 
 export function SubtitleEditorView({
+	canEdit,
 	state,
 	lines,
 	lineErrors,
@@ -95,9 +97,14 @@ export function SubtitleEditorView({
 				breadcrumbs={breadcrumbs}
 				title="字幕の編集"
 				action={
-					<Button onClick={hasDraft ? onSave : onCreateDraft} disabled={isBusy}>
-						{hasDraft ? "保存" : "下書きを作成"}
-					</Button>
+					canEdit ? (
+						<Button
+							onClick={hasDraft ? onSave : onCreateDraft}
+							disabled={isBusy}
+						>
+							{hasDraft ? "保存" : "下書きを作成"}
+						</Button>
+					) : undefined
 				}
 			/>
 			{notice === null ? null : (
@@ -195,7 +202,7 @@ export function SubtitleEditorView({
 					/>
 				)}
 			</div>
-			{hasDraft ? (
+			{hasDraft && canEdit ? (
 				<div>
 					<Button variant="secondary" onClick={onAddLine} disabled={isBusy}>
 						<Plus aria-hidden="true" size={16} />

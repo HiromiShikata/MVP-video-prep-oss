@@ -360,7 +360,13 @@ clipRoutes.get("/source-media/:sourceMediaId/clip-candidates", async (c) => {
 	if (!result.ok) {
 		return respond(c, result, 200);
 	}
-	return c.json(listOf(result.value), 200);
+	return c.json(
+		{
+			...listOf(result.value.candidates),
+			sourceMedia: result.value.sourceMedia,
+		},
+		200,
+	);
 });
 
 clipRoutes.get("/clip-candidates/:clipCandidateId", async (c) =>

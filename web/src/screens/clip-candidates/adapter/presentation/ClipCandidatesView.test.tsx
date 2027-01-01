@@ -20,6 +20,8 @@ const candidate = (
 });
 
 const baseProps: ClipCandidatesViewProps = {
+	canCreateCandidates: true,
+	canEditCandidates: true,
 	state: {
 		status: "loaded",
 		data: {
@@ -30,6 +32,7 @@ const baseProps: ClipCandidatesViewProps = {
 	transcript: { status: "loaded", data: [] },
 	tab: "proposed",
 	notice: null,
+	rangeError: null,
 	isBusy: false,
 	sourceMediaListPath: "/tenants/t1/source-media",
 	onRetry: () => {},
@@ -148,5 +151,42 @@ describe("ClipCandidatesView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+	it("shows a refused time as a message at the time field of its candidate", () => {
+		const markup = renderToStaticMarkup(
+			<ClipCandidatesView
+				{...baseProps}
+				rangeError={{
+					candidateId: "c1",
+					message: "終了は素材の長さ以内にします。",
+				}}
+			/>,
+		);
+		expect(markup).toContain("終了は素材の長さ以内にします。");
+		expect(markup).toContain('data-candidate-id="c1"');
+		expect(markup.indexOf("終了は素材の長さ以内にします。")).toBeGreaterThan(
+			markup.indexOf('data-candidate-id="c1"'),
+		);
+	});
+	it('hides "候補を作成" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} canCreateCandidates={false} />,
+		);
+		expect(withPermission).toContain("候補を作成");
+		expect(withoutPermission).not.toContain("候補を作成");
+	});
+
+	it("hides the 採用 button without its permission and shows it with it", () => {
+		const countOf = (markup: string) => markup.split("採用").length - 1;
+		const withPermission = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<ClipCandidatesView {...baseProps} canEditCandidates={false} />,
+		);
+		expect(countOf(withPermission)).toBeGreaterThan(countOf(withoutPermission));
 	});
 });

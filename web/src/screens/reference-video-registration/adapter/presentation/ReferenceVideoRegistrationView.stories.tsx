@@ -16,9 +16,12 @@ const meta = {
 		errors: noErrors,
 		isSaving: false,
 		failureMessage: null,
+		draft: { status: "idle" },
 		onSelectFile: () => {},
 		onSubmit: () => {},
 		onCancel: () => {},
+		onRetryDraft: () => {},
+		onOpenStyleGuide: () => {},
 	},
 } satisfies Meta<typeof ReferenceVideoRegistrationView>;
 
@@ -68,5 +71,14 @@ export const FailedWithoutPermission: Story = {
 		failureMessage: "AI サービスで処理に失敗しました。再実行できます。",
 		failureReasonCode: "service_failed",
 		canRerun: false,
+	},
+};
+
+export const DraftFailed: Story = {
+	args: {
+		draft: {
+			status: "failed",
+			message: "案を作成できませんでした。作り直してください。",
+		},
 	},
 };

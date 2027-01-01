@@ -7,6 +7,8 @@ export type ClipRangeEditorProps = {
 	startSeconds: number;
 	endSeconds: number;
 	disabled: boolean;
+	/** The message for a refused time, shown under the two fields. */
+	error: string | null;
 	onCommit: (text: ClipRangeText) => void;
 };
 
@@ -23,6 +25,7 @@ export function ClipRangeEditor({
 	startSeconds,
 	endSeconds,
 	disabled,
+	error,
 	onCommit,
 }: ClipRangeEditorProps) {
 	const savedText: ClipRangeText = {
@@ -44,30 +47,39 @@ export function ClipRangeEditor({
 		}
 	};
 	return (
-		<div className="flex items-center gap-2" data-candidate-id={candidateId}>
-			<input
-				aria-label="開始"
-				className={inputClassName}
-				value={text.startText}
-				disabled={disabled}
-				onChange={(event) =>
-					setText({ ...text, startText: event.target.value })
-				}
-				onBlur={commit}
-				onKeyDown={commitOnEnter}
-			/>
-			<span aria-hidden="true" className="text-muted-foreground">
-				〜
-			</span>
-			<input
-				aria-label="終了"
-				className={inputClassName}
-				value={text.endText}
-				disabled={disabled}
-				onChange={(event) => setText({ ...text, endText: event.target.value })}
-				onBlur={commit}
-				onKeyDown={commitOnEnter}
-			/>
+		<div className="flex flex-col gap-1" data-candidate-id={candidateId}>
+			<div className="flex items-center gap-2">
+				<input
+					aria-label="開始"
+					className={inputClassName}
+					value={text.startText}
+					disabled={disabled}
+					onChange={(event) =>
+						setText({ ...text, startText: event.target.value })
+					}
+					onBlur={commit}
+					onKeyDown={commitOnEnter}
+				/>
+				<span aria-hidden="true" className="text-muted-foreground">
+					〜
+				</span>
+				<input
+					aria-label="終了"
+					className={inputClassName}
+					value={text.endText}
+					disabled={disabled}
+					onChange={(event) =>
+						setText({ ...text, endText: event.target.value })
+					}
+					onBlur={commit}
+					onKeyDown={commitOnEnter}
+				/>
+			</div>
+			{error === null ? null : (
+				<p role="alert" className="text-sm text-danger">
+					{error}
+				</p>
+			)}
 		</div>
 	);
 }

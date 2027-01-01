@@ -14,15 +14,29 @@ import type {
 import type { ProcessingFailureCode } from "../../../../../../src/domain/entity/processingState";
 import { processingFailureReason } from "../../../../domain/processingFailure";
 
+/** The draft of the style guide rules, which starts once the video is registered. */
+export type ReferenceVideoDraftState =
+	| { status: "idle" }
+	| { status: "drafting" }
+	| {
+			status: "failed";
+			message: string;
+			reasonCode?: ProcessingFailureCode;
+	  };
+
 export type ReferenceVideoRegistrationViewProps = {
 	breadcrumbs: ReadonlyArray<Breadcrumb>;
 	form: ReferenceVideoForm;
 	errors: ReferenceVideoFormErrors;
 	isSaving: boolean;
 	failureMessage: string | null;
+	draft: ReferenceVideoDraftState;
 	onSelectFile: (file: File | null) => void;
 	onSubmit: () => void;
 	onCancel: () => void;
+	/** Starts the draft again for the video that is already registered. */
+	onRetryDraft: () => void;
+	onOpenStyleGuide: () => void;
 	failureReasonCode?: ProcessingFailureCode;
 	canRerun?: boolean;
 	onRerun?: () => void;
@@ -50,9 +64,12 @@ export function ReferenceVideoRegistrationView({
 	errors,
 	isSaving,
 	failureMessage,
+	draft,
 	onSelectFile,
 	onSubmit,
 	onCancel,
+	onRetryDraft,
+	onOpenStyleGuide,
 	failureReasonCode,
 	canRerun = true,
 	onRerun = () => {},
@@ -155,6 +172,38 @@ export function ReferenceVideoRegistrationView({
 					) : null}
 				</div>
 			)}
+			{draft.status === "drafting" ? (
+				<p role="status" className="text-base text-muted-foreground">
+					案を作成しています。
+				</p>
+			) : null}
+			{draft.status === "failed" ? (
+				<section
+					role="alert"
+					className="flex flex-col gap-3 rounded-lg border border-border bg-background p-6"
+				>
+					<p className="text-base text-danger">
+						{draft.reasonCode
+							? processingFailureReason({
+									kind: "failed",
+									reason: draft.message,
+									reasonCode: draft.reasonCode,
+								})
+							: draft.message}
+					</p>
+					<p className="text-base text-foreground">
+						参考動画は登録されています。
+					</p>
+					<div className="flex flex-wrap gap-3">
+						{canRerun ? (
+							<Button onClick={onRetryDraft}>案を作り直す</Button>
+						) : null}
+						<Button variant="secondary" onClick={onOpenStyleGuide}>
+							制作基準を開く
+						</Button>
+					</div>
+				</section>
+			) : null}
 		</div>
 	);
 }

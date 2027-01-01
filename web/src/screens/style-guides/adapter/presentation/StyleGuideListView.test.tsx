@@ -15,6 +15,7 @@ const closedCreate: StyleGuideCreateState = {
 };
 
 const baseProps: StyleGuideListViewProps = {
+	canCreate: true,
 	state: {
 		status: "loaded",
 		data: [
@@ -86,5 +87,15 @@ describe("StyleGuideListView", () => {
 		});
 		expect(markup).toContain("名前を入力してください。");
 		expect(markup).toContain("作成できませんでした。");
+	});
+	it('hides "制作基準を作成" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<StyleGuideListView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<StyleGuideListView {...baseProps} canCreate={false} />,
+		);
+		expect(withPermission).toContain("制作基準を作成");
+		expect(withoutPermission).not.toContain("制作基準を作成");
 	});
 });

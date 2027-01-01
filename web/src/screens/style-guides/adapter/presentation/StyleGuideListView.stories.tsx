@@ -28,6 +28,7 @@ const meta = {
 	title: "Screens/StyleGuides/StyleGuideListView",
 	component: StyleGuideListView,
 	args: {
+		canCreate: true,
 		state: { status: "loaded", data: styleGuides },
 		onRetry: () => {},
 		create: closedCreate,

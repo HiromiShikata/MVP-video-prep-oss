@@ -36,6 +36,7 @@ import {
 export type CorrectionTarget = { label: string; href: string };
 
 export type ClipChecksViewProps = {
+	canCheck: boolean;
 	state: ResourceState<ClipChecksResponse>;
 	filter: CheckFilter;
 	notice: string | null;
@@ -180,6 +181,7 @@ function ChecksTable({
 }
 
 export function ClipChecksView({
+	canCheck,
 	state,
 	filter,
 	notice,
@@ -240,9 +242,11 @@ export function ClipChecksView({
 	return (
 		<div className="flex flex-col gap-6 pb-24 md:pb-0">
 			{header(
-				<Button onClick={onRunChecks} disabled={isBusy}>
-					照合を開始
-				</Button>,
+				canCheck ? (
+					<Button onClick={onRunChecks} disabled={isBusy}>
+						照合を開始
+					</Button>
+				) : undefined,
 			)}
 			{styleGuideName === null ? null : (
 				<p className="text-sm text-muted-foreground">

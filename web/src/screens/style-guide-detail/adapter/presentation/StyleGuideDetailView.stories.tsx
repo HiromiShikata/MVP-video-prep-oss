@@ -45,6 +45,7 @@ const meta = {
 	title: "Screens/StyleGuides/StyleGuideDetailView",
 	component: StyleGuideDetailView,
 	args: {
+		canEdit: true,
 		guide: { status: "loaded", data: guide },
 		rules: { status: "loaded", data: rules },
 		referenceVideos: { status: "loaded", data: videos },

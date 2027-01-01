@@ -11,9 +11,12 @@ const baseProps: ReferenceVideoRegistrationViewProps = {
 	errors: { file: null, duration: null },
 	isSaving: false,
 	failureMessage: null,
+	draft: { status: "idle" },
 	onSelectFile: () => {},
 	onSubmit: () => {},
 	onCancel: () => {},
+	onRetryDraft: () => {},
+	onOpenStyleGuide: () => {},
 };
 
 const render = (props: Partial<ReferenceVideoRegistrationViewProps>) =>
@@ -101,5 +104,20 @@ describe("ReferenceVideoRegistrationView", () => {
 			"AI サービスで処理に失敗しました。再実行できます。",
 		);
 		expect(markup).toContain(">再実行<");
+	});
+
+	it("shows the draft in progress as a status, with no run again action", () => {
+		const markup = render({ draft: { status: "drafting" } });
+		expect(markup).toContain("案を作成しています。");
+		expect(markup).not.toContain("案を作り直す");
+	});
+
+	it("keeps the video registered after a failed draft, with the reason and a way to run it again", () => {
+		const markup = render({
+			draft: { status: "failed", message: "案を作成できませんでした。" },
+		});
+		expect(markup).toContain("参考動画は登録されています。");
+		expect(markup).toContain("案を作成できませんでした。");
+		expect(markup).toContain("案を作り直す");
 	});
 });

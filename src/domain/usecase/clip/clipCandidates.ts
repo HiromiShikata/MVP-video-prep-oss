@@ -66,10 +66,16 @@ export const loadCandidateForAccess = async (
 		: fail({ reason: "forbidden" });
 };
 
+/** The candidates of one media with the media's name and length, which the editing screen needs. */
+export type ClipCandidateList = {
+	sourceMedia: { id: string; name: string; durationSeconds: number };
+	candidates: readonly ClipCandidate[];
+};
+
 export const listClipCandidates = async (
 	deps: ClipCandidateDependencies,
 	input: { actor: PermissionActor; tenantId: string; sourceMediaId: string },
-): Promise<DomainResult<readonly ClipCandidate[], ClipUseCaseError>> => {
+): Promise<DomainResult<ClipCandidateList, ClipUseCaseError>> => {
 	const media = await deps.sourceMedia.findById(
 		input.tenantId,
 		input.sourceMediaId,
@@ -92,9 +98,14 @@ export const listClipCandidates = async (
 		input.tenantId,
 		media.id,
 	);
-	return succeed(
-		[...candidates].sort((a, b) => a.startSeconds - b.startSeconds),
-	);
+	return succeed({
+		sourceMedia: {
+			id: media.id,
+			name: media.name,
+			durationSeconds: media.durationSeconds,
+		},
+		candidates: [...candidates].sort((a, b) => a.startSeconds - b.startSeconds),
+	});
 };
 
 export const getClipCandidate = async (

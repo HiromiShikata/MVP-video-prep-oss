@@ -32,6 +32,7 @@ const withDraft: ClipSubtitlesResponse = {
 };
 
 const baseProps: SubtitleEditorViewProps = {
+	canEdit: true,
 	state: { status: "loaded", data: withDraft },
 	lines: toEditableSubtitleLines(withDraft.lines),
 	lineErrors: {},
@@ -119,5 +120,15 @@ describe("SubtitleEditorView", () => {
 		for (const unexpected of absent) {
 			expect(markup).not.toContain(unexpected);
 		}
+	});
+	it("hides the editing actions without the permission", () => {
+		const withPermission = renderToStaticMarkup(
+			<SubtitleEditorView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<SubtitleEditorView {...baseProps} canEdit={false} />,
+		);
+		expect(withPermission).toContain("行を追加");
+		expect(withoutPermission).not.toContain("行を追加");
 	});
 });

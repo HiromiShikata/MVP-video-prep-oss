@@ -39,6 +39,7 @@ const meta = {
 	title: "Screens/Exports/ExportsView",
 	component: ExportsView,
 	args: {
+		canExecute: true,
 		state: { status: "loaded", data: response },
 		format: "srt",
 		selectedIds: ["c1"],

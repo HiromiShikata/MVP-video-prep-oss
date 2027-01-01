@@ -41,11 +41,15 @@ export type ClipCandidatesViewData = {
 };
 
 export type ClipCandidatesViewProps = {
+	canEditCandidates: boolean;
+	canCreateCandidates: boolean;
 	state: ResourceState<ClipCandidatesViewData>;
 	transcript: ResourceState<ReadonlyArray<TranscriptSegment>>;
 	tab: ClipCandidateStatus;
 	/** A message about the last change, such as a refused time or a failed request. */
 	notice: string | null;
+	/** A refused time, shown at the time field of its candidate. */
+	rangeError: { candidateId: string; message: string } | null;
 	isBusy: boolean;
 	sourceMediaListPath: string;
 	onRetry: () => void;
@@ -112,6 +116,8 @@ function TranscriptPanel({
 function ClipCandidatesTable({
 	candidates,
 	tab,
+	rangeError,
+	canEdit,
 	isBusy,
 	onDecide,
 	onReviseRange,
@@ -121,6 +127,9 @@ function ClipCandidatesTable({
 }: {
 	candidates: ReadonlyArray<ClipCandidate>;
 	tab: ClipCandidateStatus;
+	rangeError: ClipCandidatesViewProps["rangeError"];
+	/** Whether the user may adopt, exclude or correct the candidates. */
+	canEdit: boolean;
 	isBusy: boolean;
 	onDecide: ClipCandidatesViewProps["onDecide"];
 	onReviseRange: ClipCandidatesViewProps["onReviseRange"];
@@ -144,7 +153,10 @@ function ClipCandidatesTable({
 					candidateId={candidate.id}
 					startSeconds={candidate.startSeconds}
 					endSeconds={candidate.endSeconds}
-					disabled={isBusy}
+					disabled={isBusy || !canEdit}
+					error={
+						rangeError?.candidateId === candidate.id ? rangeError.message : null
+					}
 					onCommit={(text) => onReviseRange(candidate.id, text)}
 				/>
 			),
@@ -199,29 +211,31 @@ function ClipCandidatesTable({
 							</Button>
 						</>
 					) : null}
-					{clipCandidateDecisions(candidate.status).map((decision) =>
-						decision === "adopt" ? (
-							<Button
-								key={decision}
-								variant="secondary"
-								disabled={isBusy}
-								onClick={() => onDecide(candidate.id, "adopt")}
-							>
-								<Check aria-hidden="true" size={16} />
-								採用
-							</Button>
-						) : (
-							<Button
-								key={decision}
-								variant="secondary"
-								disabled={isBusy}
-								onClick={() => onDecide(candidate.id, "exclude")}
-							>
-								<X aria-hidden="true" size={16} />
-								除外
-							</Button>
-						),
-					)}
+					{canEdit
+						? clipCandidateDecisions(candidate.status).map((decision) =>
+								decision === "adopt" ? (
+									<Button
+										key={decision}
+										variant="secondary"
+										disabled={isBusy}
+										onClick={() => onDecide(candidate.id, "adopt")}
+									>
+										<Check aria-hidden="true" size={16} />
+										採用
+									</Button>
+								) : (
+									<Button
+										key={decision}
+										variant="secondary"
+										disabled={isBusy}
+										onClick={() => onDecide(candidate.id, "exclude")}
+									>
+										<X aria-hidden="true" size={16} />
+										除外
+									</Button>
+								),
+							)
+						: null}
 				</div>
 			),
 		},
@@ -240,10 +254,13 @@ function ClipCandidatesTable({
 }
 
 export function ClipCandidatesView({
+	canEditCandidates,
+	canCreateCandidates,
 	state,
 	transcript,
 	tab,
 	notice,
+	rangeError,
 	isBusy,
 	sourceMediaListPath,
 	onRetry,
@@ -290,9 +307,11 @@ export function ClipCandidatesView({
 	return (
 		<div className="flex flex-col gap-6 pb-24 md:pb-0">
 			{header(
-				<Button onClick={onCreateCandidates} disabled={isBusy}>
-					候補を作成
-				</Button>,
+				canCreateCandidates ? (
+					<Button onClick={onCreateCandidates} disabled={isBusy}>
+						候補を作成
+					</Button>
+				) : undefined,
 			)}
 			{notice === null ? null : (
 				<p
@@ -334,6 +353,8 @@ export function ClipCandidatesView({
 			<ClipCandidatesTable
 				candidates={filterClipCandidatesByStatus(items, tab)}
 				tab={tab}
+				rangeError={rangeError}
+				canEdit={canEditCandidates}
 				isBusy={isBusy}
 				onDecide={onDecide}
 				onReviseRange={onReviseRange}

@@ -14,6 +14,7 @@ const guide = {
 };
 
 const baseProps: StyleGuideDetailViewProps = {
+	canEdit: true,
 	guide: { status: "loaded", data: guide },
 	rules: {
 		status: "loaded",
@@ -59,6 +60,14 @@ describe("StyleGuideDetailView", () => {
 		const markup = render({ tab: "reference-videos" });
 		expect(markup).toContain("参考動画がありません");
 		expect(markup).toContain("参考動画を登録");
+	});
+
+	it("shows an empty state with the next steps instead of blank rows when the guide has no rules", () => {
+		const markup = render({ rules: { status: "loaded", data: [] } });
+		expect(markup).not.toContain("—");
+		expect(markup).toContain("項目がありません");
+		expect(markup).toContain("参考動画を登録");
+		expect(markup).toContain("項目を入力");
 	});
 
 	it("lists a registered reference video with its length", () => {
@@ -113,5 +122,32 @@ describe("StyleGuideDetailView", () => {
 		});
 		expect(failed).toContain("項目を読み込めませんでした。");
 		expect(failed).toContain("再読み込み");
+	});
+	it("marks a rule the draft made as 案 until a person confirms it", () => {
+		const markup = render({
+			rules: {
+				status: "loaded",
+				data: [
+					{
+						id: "r1",
+						styleGuideId: "g1",
+						status: "draft",
+						value: { itemCode: "duration", targetSeconds: 75 },
+					},
+				],
+			},
+		});
+		expect(markup).toContain("案");
+		expect(markup).not.toContain("未確定");
+	});
+	it('hides "項目を編集" without its permission and shows it with it', () => {
+		const withPermission = renderToStaticMarkup(
+			<StyleGuideDetailView {...baseProps} />,
+		);
+		const withoutPermission = renderToStaticMarkup(
+			<StyleGuideDetailView {...baseProps} canEdit={false} />,
+		);
+		expect(withPermission).toContain("項目を編集");
+		expect(withoutPermission).not.toContain("項目を編集");
 	});
 });

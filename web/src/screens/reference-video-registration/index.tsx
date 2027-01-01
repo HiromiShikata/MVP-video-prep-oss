@@ -2,13 +2,16 @@ import { useRef, useState } from "react";
 import { ApiError } from "../../api/apiClient";
 import { routePaths } from "../../routing/routes";
 import { navigateTo } from "../../routing/useLocation";
-import { ReferenceVideoRegistrationView } from "./adapter/presentation/ReferenceVideoRegistrationView";
-import {
-	draftRulesFromReferenceVideo,
-	registerStyleGuideReferenceVideo,
-} from "./adapter/repository/registerStyleGuideReferenceVideo";
 import { canOperate, type SessionState } from "../../session/session";
 import type { ProcessingFailureCode } from "../../../../src/domain/entity/processingState";
+import {
+	ReferenceVideoRegistrationView,
+	type ReferenceVideoDraftState,
+} from "./adapter/presentation/ReferenceVideoRegistrationView";
+import {
+	registerStyleGuideReferenceVideo,
+	startStyleGuideDraftRules,
+} from "./adapter/repository/registerStyleGuideReferenceVideo";
 import { readVideoDurationSeconds } from "./adapter/repository/readVideoDuration";
 import {
 	hasReferenceVideoFormErrors,
@@ -33,6 +36,16 @@ const registrationFailureMessage = (error: unknown): string => {
 	return "参考動画を登録できませんでした。ファイルと尺を確認して再度お試しください。";
 };
 
+const draftFailureMessage = (error: unknown): string => {
+	if (error instanceof ApiError && error.status === 0) {
+		return "通信できませんでした。時間をおいて再度お試しください。";
+	}
+	if (error instanceof ApiError && error.code === "limit_reached") {
+		return "AI の利用上限に達したため、案を作成できませんでした。時間をおいて作り直してください。";
+	}
+	return "案を作成できませんでした。作り直してください。";
+};
+
 export function ReferenceVideoRegistrationScreen({
 	tenantId,
 	styleGuideId,
@@ -46,16 +59,19 @@ export function ReferenceVideoRegistrationScreen({
 	);
 	const [isSaving, setIsSaving] = useState(false);
 	const [failureMessage, setFailureMessage] = useState<string | null>(null);
-	const [failureReasonCode, setFailureReasonCode] = useState<
-		ProcessingFailureCode | undefined
-	>();
-	const referenceVideoIdRef = useRef<string | null>(null);
+	const [draft, setDraft] = useState<ReferenceVideoDraftState>({
+		status: "idle",
+	});
+	const [registeredVideoId, setRegisteredVideoId] = useState<string | null>(
+		null,
+	);
 	const controllerRef = useRef<AbortController | null>(null);
 	const chosenFileRef = useRef<File | null>(null);
 	const base = routePaths.tenantSection(
 		tenantId,
 		`style-guides/${encodeURIComponent(styleGuideId)}`,
 	);
+	const canEditStyleGuide = canOperate(session, "style_guide", "edit");
 
 	const submit = () => {
 		const nextErrors = validateReferenceVideoForm(form);
@@ -79,21 +95,10 @@ export function ReferenceVideoRegistrationScreen({
 			controller.signal,
 		).then(
 			(created) => {
-				referenceVideoIdRef.current = created.id;
-				draftRulesFromReferenceVideo(tenantId, styleGuideId, created.id).then(
-					() => navigateTo(base),
-					(error: unknown) => {
-						setIsSaving(false);
-						setFailureReasonCode(
-							error instanceof ApiError
-								? (error.code as ProcessingFailureCode)
-								: "unknown",
-						);
-						setFailureMessage(
-							"参考動画の項目提案に失敗しました。再実行できます。",
-						);
-					},
-				);
+				controllerRef.current = null;
+				setIsSaving(false);
+				setRegisteredVideoId(created.id);
+				runDraft(created.id);
 			},
 			(error: unknown) => {
 				controllerRef.current = null;
@@ -103,8 +108,33 @@ export function ReferenceVideoRegistrationScreen({
 						? "送信を取りやめました。"
 						: registrationFailureMessage(error),
 				);
-				setFailureReasonCode(undefined);
 			},
+		);
+	};
+
+	/**
+	 * Starts the draft of the style guide rules for a registered video. Success
+	 * opens the style guide, where the draft rules are marked 案; a failure keeps
+	 * the video registered and offers to run the draft again, with the reason.
+	 */
+	const runDraft = (referenceVideoId: string) => {
+		setDraft({ status: "drafting" });
+		startStyleGuideDraftRules(
+			tenantId,
+			styleGuideId,
+			referenceVideoId,
+			new AbortController().signal,
+		).then(
+			() => navigateTo(base),
+			(error: unknown) =>
+				setDraft({
+					status: "failed",
+					message: draftFailureMessage(error),
+					reasonCode:
+						error instanceof ApiError
+							? (error.code as ProcessingFailureCode)
+							: "unknown",
+				}),
 		);
 	};
 
@@ -145,32 +175,17 @@ export function ReferenceVideoRegistrationScreen({
 			errors={errors}
 			isSaving={isSaving}
 			failureMessage={failureMessage}
+			draft={draft}
 			onSelectFile={selectFile}
 			onSubmit={submit}
 			onCancel={() => controllerRef.current?.abort()}
-			failureReasonCode={failureReasonCode}
-			canRerun={canOperate(session, "style_guide", "edit")}
-			onRerun={() => {
-				if (referenceVideoIdRef.current === null) return;
-				setFailureMessage(null);
-				draftRulesFromReferenceVideo(
-					tenantId,
-					styleGuideId,
-					referenceVideoIdRef.current,
-				).then(
-					() => navigateTo(base),
-					(error: unknown) => {
-						setFailureReasonCode(
-							error instanceof ApiError
-								? (error.code as ProcessingFailureCode)
-								: "unknown",
-						);
-						setFailureMessage(
-							"参考動画の項目提案に失敗しました。再実行できます。",
-						);
-					},
-				);
+			onRetryDraft={() => {
+				if (registeredVideoId !== null && canEditStyleGuide) {
+					runDraft(registeredVideoId);
+				}
 			}}
+			onOpenStyleGuide={() => navigateTo(base)}
+			canRerun={canEditStyleGuide}
 		/>
 	);
 }

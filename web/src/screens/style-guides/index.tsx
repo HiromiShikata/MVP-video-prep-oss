@@ -1,4 +1,6 @@
 import { useState } from "react";
+import type { SessionState } from "../../session/session";
+import { canOperate } from "../../session/session";
 import { ApiError } from "../../api/apiClient";
 import { routePaths } from "../../routing/routes";
 import { navigateTo } from "../../routing/useLocation";
@@ -28,7 +30,13 @@ const createFailureMessage = (error: unknown): string =>
 		? "通信できませんでした。時間をおいて再度お試しください。"
 		: "制作基準を作成できませんでした。もう一度お試しください。";
 
-export function StyleGuidesScreen({ tenantId }: { tenantId: string }) {
+export function StyleGuidesScreen({
+	tenantId,
+	session,
+}: {
+	tenantId: string;
+	session: SessionState;
+}) {
 	const { state, reload } = useStyleGuideList(tenantId);
 	const [create, setCreate] = useState<StyleGuideCreateState>(CLOSED);
 
@@ -67,6 +75,7 @@ export function StyleGuidesScreen({ tenantId }: { tenantId: string }) {
 
 	return (
 		<StyleGuideListView
+			canCreate={canOperate(session, "style_guide", "create")}
 			state={
 				state.status === "loaded"
 					? { status: "loaded", data: state.data.items }

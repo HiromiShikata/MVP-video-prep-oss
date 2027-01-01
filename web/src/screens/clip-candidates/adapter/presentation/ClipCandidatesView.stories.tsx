@@ -34,10 +34,13 @@ const meta = {
 	title: "Screens/ClipCandidates/ClipCandidatesView",
 	component: ClipCandidatesView,
 	args: {
+		canCreateCandidates: true,
+		canEditCandidates: true,
 		state: { status: "loaded", data: { sourceMedia, items: candidates } },
 		transcript: { status: "loaded", data: transcript },
 		tab: "proposed",
 		notice: null,
+		rangeError: null,
 		isBusy: false,
 		sourceMediaListPath: "/tenants/t1/source-media",
 		onRetry: () => {},
@@ -74,7 +77,12 @@ export const Failed: Story = {
 	},
 };
 export const RefusedTime: Story = {
-	args: { notice: "終了は開始より後にします。" },
+	args: {
+		rangeError: {
+			candidateId: "c1",
+			message: "終了は開始より後にします。",
+		},
+	},
 };
 export const ProcessingFailed: Story = {
 	args: {

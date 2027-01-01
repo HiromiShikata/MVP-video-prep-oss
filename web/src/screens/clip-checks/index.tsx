@@ -4,6 +4,8 @@ import { sourceMediaContentPath } from "../../api/sourceMediaContent";
 import { ApiError } from "../../api/apiClient";
 import { mutationFailureMessage } from "../../api/mutationFailureMessage";
 import { routePaths } from "../../routing/routes";
+import type { SessionState } from "../../session/session";
+import { canOperate } from "../../session/session";
 import { ClipChecksView } from "./adapter/presentation/ClipChecksView";
 import {
 	useClipCheckRun,
@@ -14,11 +16,13 @@ import type { CheckFilter } from "./domain/clipCheckRow";
 export type ClipChecksScreenProps = {
 	tenantId: string;
 	clipCandidateId: string;
+	session: SessionState;
 };
 
 export function ClipChecksScreen({
 	tenantId,
 	clipCandidateId,
+	session,
 }: ClipChecksScreenProps) {
 	const checks = useClipChecks(tenantId, clipCandidateId);
 	const run = useClipCheckRun(tenantId, clipCandidateId);
@@ -73,6 +77,7 @@ export function ClipChecksScreen({
 
 	return (
 		<ClipChecksView
+			canCheck={canOperate(session, "clip_subtitle", "check")}
 			state={checks.state}
 			filter={filter}
 			notice={notice}

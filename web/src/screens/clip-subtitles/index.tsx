@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { parseSubtitleMilliseconds } from "../../format/timecode";
+import type { SessionState } from "../../session/session";
+import { canOperate } from "../../session/session";
 import type {
 	PlaybackRequest,
 	SubtitleCue,
@@ -32,10 +34,12 @@ import {
 export type ClipSubtitlesScreenProps = {
 	tenantId: string;
 	clipCandidateId: string;
+	session: SessionState;
 };
 
 type WorkspaceProps = {
 	tenantId: string;
+	canEdit: boolean;
 	data: ClipSubtitlesResponse;
 	subtitlePosition: SubtitlePosition;
 	reload: () => void;
@@ -53,6 +57,7 @@ const cuesOf = (data: ClipSubtitlesResponse): ReadonlyArray<SubtitleCue> =>
 /** Holds the lines being edited. It is mounted only once the subtitles are loaded. */
 function SubtitleWorkspace({
 	tenantId,
+	canEdit,
 	data,
 	subtitlePosition,
 	reload,
@@ -116,6 +121,7 @@ function SubtitleWorkspace({
 
 	return (
 		<SubtitleEditorView
+			canEdit={canEdit}
 			state={{ status: "loaded", data }}
 			lines={lines}
 			lineErrors={lineErrors}
@@ -163,7 +169,9 @@ function SubtitleWorkspace({
 export function ClipSubtitlesScreen({
 	tenantId,
 	clipCandidateId,
+	session,
 }: ClipSubtitlesScreenProps) {
+	const canEdit = canOperate(session, "clip_subtitle", "edit");
 	const subtitles = useClipSubtitles(tenantId, clipCandidateId);
 	const changes = useClipSubtitleChanges(tenantId, clipCandidateId);
 	const checks = useClipChecks(tenantId, clipCandidateId);
@@ -179,6 +187,7 @@ export function ClipSubtitlesScreen({
 				lineErrors={{}}
 				notice={null}
 				isBusy={false}
+				canEdit={canEdit}
 				breadcrumbs={[
 					{
 						label: "素材",
@@ -202,6 +211,7 @@ export function ClipSubtitlesScreen({
 	}
 	return (
 		<SubtitleWorkspace
+			canEdit={canEdit}
 			tenantId={tenantId}
 			data={subtitles.state.data}
 			subtitlePosition={subtitlePosition}

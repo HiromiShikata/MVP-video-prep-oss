@@ -33,6 +33,7 @@ import {
 export type StyleGuideDetailTab = "rules" | "reference-videos";
 
 export type StyleGuideDetailViewProps = {
+	canEdit: boolean;
 	guide: ResourceState<StyleGuide>;
 	rules: ResourceState<ReadonlyArray<StyleGuideRule>>;
 	referenceVideos: ResourceState<ReadonlyArray<StyleGuideReferenceVideo>>;
@@ -52,11 +53,11 @@ const ruleStatus = (
 	}
 	return rule.status === "confirmed"
 		? { tone: "success", label: "確定" }
-		: { tone: "pending", label: "未確定" };
+		: { tone: "pending", label: "案" };
 };
 
 const ruleColumns = (
-	onEdit: () => void,
+	onEdit: (() => void) | null,
 ): ReadonlyArray<DataTableColumn<StyleRuleRow>> => [
 	{ key: "label", header: "項目", render: (row) => row.label },
 	{
@@ -77,12 +78,13 @@ const ruleColumns = (
 		key: "action",
 		header: "操作",
 		align: "end",
-		render: () => (
-			<Button variant="secondary" onClick={onEdit}>
-				<Pencil aria-hidden="true" size={16} />
-				項目を編集
-			</Button>
-		),
+		render: () =>
+			onEdit === null ? null : (
+				<Button variant="secondary" onClick={onEdit}>
+					<Pencil aria-hidden="true" size={16} />
+					項目を編集
+				</Button>
+			),
 	},
 ];
 
@@ -126,6 +128,7 @@ const DataArea = <T,>({
 };
 
 export function StyleGuideDetailView({
+	canEdit,
 	guide,
 	rules,
 	referenceVideos,
@@ -137,18 +140,17 @@ export function StyleGuideDetailView({
 	onRegisterReferenceVideo,
 }: StyleGuideDetailViewProps) {
 	const title = guide.status === "loaded" ? guide.data.name : "制作基準の詳細";
-	const action =
-		tab === "rules" ? (
-			<Button onClick={onEdit}>
-				<Pencil aria-hidden="true" size={18} />
-				編集
-			</Button>
-		) : (
-			<Button onClick={onRegisterReferenceVideo}>
-				<Upload aria-hidden="true" size={18} />
-				参考動画を登録
-			</Button>
-		);
+	const action = !canEdit ? null : tab === "rules" ? (
+		<Button onClick={onEdit}>
+			<Pencil aria-hidden="true" size={18} />
+			編集
+		</Button>
+	) : (
+		<Button onClick={onRegisterReferenceVideo}>
+			<Upload aria-hidden="true" size={18} />
+			参考動画を登録
+		</Button>
+	);
 	return (
 		<div className="flex flex-col gap-6">
 			<PageHeader breadcrumbs={breadcrumbs} title={title} action={action} />
@@ -162,15 +164,37 @@ export function StyleGuideDetailView({
 				<DataArea
 					state={rules}
 					onRetry={onRetry}
-					render={(data) => (
-						<DataTable
-							caption="制作基準の項目"
-							columns={ruleColumns(onEdit)}
-							rows={buildStyleRuleRows(data)}
-							getRowKey={(row) => row.itemCode}
-							emptyState={null}
-						/>
-					)}
+					render={(data) =>
+						data.length === 0 ? (
+							<div className="rounded-lg border border-dashed border-border">
+								<EmptyState
+									title="項目がありません"
+									action={
+										canEdit ? (
+											<div className="flex flex-wrap justify-center gap-3">
+												<Button onClick={onRegisterReferenceVideo}>
+													<Film aria-hidden="true" size={18} />
+													参考動画を登録
+												</Button>
+												<Button variant="secondary" onClick={onEdit}>
+													<Pencil aria-hidden="true" size={16} />
+													項目を入力
+												</Button>
+											</div>
+										) : undefined
+									}
+								/>
+							</div>
+						) : (
+							<DataTable
+								caption="制作基準の項目"
+								columns={ruleColumns(canEdit ? onEdit : null)}
+								rows={buildStyleRuleRows(data)}
+								getRowKey={(row) => row.itemCode}
+								emptyState={null}
+							/>
+						)
+					}
 				/>
 			) : (
 				<DataArea
@@ -182,10 +206,12 @@ export function StyleGuideDetailView({
 								<EmptyState
 									title="参考動画がありません"
 									action={
-										<Button onClick={onRegisterReferenceVideo}>
-											<Film aria-hidden="true" size={18} />
-											参考動画を登録
-										</Button>
+										canEdit ? (
+											<Button onClick={onRegisterReferenceVideo}>
+												<Film aria-hidden="true" size={18} />
+												参考動画を登録
+											</Button>
+										) : undefined
 									}
 								/>
 							</div>

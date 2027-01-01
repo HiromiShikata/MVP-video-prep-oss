@@ -43,7 +43,7 @@ const positionOptions: ReadonlyArray<{
 
 const statusOptions: ReadonlyArray<{ value: StyleRuleStatus; label: string }> =
 	[
-		{ value: "draft", label: "未確定" },
+		{ value: "draft", label: "案" },
 		{ value: "confirmed", label: "確定" },
 	];
 

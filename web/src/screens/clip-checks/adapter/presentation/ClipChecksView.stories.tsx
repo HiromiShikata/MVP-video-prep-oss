@@ -69,6 +69,7 @@ const meta = {
 	title: "Screens/ClipChecks/ClipChecksView",
 	component: ClipChecksView,
 	args: {
+		canCheck: true,
 		state: { status: "loaded", data: response },
 		filter: "all",
 		notice: null,

@@ -15,6 +15,7 @@ export function SourceMediaScreen({
 	const { state, reload } = useSourceMediaList(tenantId);
 	return (
 		<SourceMediaListView
+			canRegister={canOperate(session, "media", "register")}
 			state={
 				state.status === "loaded"
 					? { status: "loaded", data: state.data.items }

@@ -9,6 +9,7 @@ const meta = {
 		startSeconds: 120,
 		endSeconds: 180,
 		disabled: false,
+		error: null,
 		onCommit: () => {},
 	},
 } satisfies Meta<typeof ClipRangeEditor>;

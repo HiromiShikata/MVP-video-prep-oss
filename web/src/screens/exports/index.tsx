@@ -48,6 +48,7 @@ export function ExportsScreen({ tenantId, session }: ExportsScreenProps) {
 
 	return (
 		<ExportsView
+			canExecute={canOperate(session, "export", "execute")}
 			state={exports.state}
 			format={format}
 			selectedIds={selectedIds}

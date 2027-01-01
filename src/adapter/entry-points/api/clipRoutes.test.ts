@@ -572,7 +572,11 @@ describe("clip API routes", () => {
 			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
 			"full",
 		);
-		expect(await listed.json()).toEqual({ items: [], total: 0 });
+		expect(await listed.json()).toEqual({
+			items: [],
+			total: 0,
+			sourceMedia: { id: "media-a", name: "Recording", durationSeconds: 60 },
+		});
 	});
 
 	it("refuses candidate generation while a run is in progress, with 409 already_running", async () => {
@@ -638,6 +642,7 @@ describe("clip API routes", () => {
 		expect(await listed.json()).toEqual({
 			items: [expect.objectContaining({ id: "cand-r" })],
 			total: 1,
+			sourceMedia: { id: "media-a", name: "Recording", durationSeconds: 60 },
 		});
 	});
 
@@ -659,7 +664,11 @@ describe("clip API routes", () => {
 			"/api/tenants/tenant-a/source-media/media-a/clip-candidates",
 			"full",
 		);
-		expect(await listed.json()).toEqual({ items: [], total: 0 });
+		expect(await listed.json()).toEqual({
+			items: [],
+			total: 0,
+			sourceMedia: { id: "media-a", name: "Recording", durationSeconds: 60 },
+		});
 	});
 
 	it("re-runs a failed export and lists export jobs with their state", async () => {
