@@ -920,9 +920,13 @@ async function mainSet(browser: Browser) {
 		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`);
 		const get = await api(ownerA, "GET", `/api/tenants/${A}/source-media/${target}`);
 		const after = r2Files();
+		const children = ["source_media_audio_chunks", "source_media_frames", "source_media_upload_sessions", "transcript_segments", "clip_generation_windows", "clip_candidates"]
+			.map((t) => `${t}=${d1(`SELECT COUNT(*) AS n FROM ${t} WHERE source_media_id = '${target}'`)[0]?.n}`).join(" ");
+		S.children = children;
 		return {
+			note: `child rows left: ${children}`,
 			ok: Number(rows[0]?.n) === 0 && get.status === 404 && after < before,
-			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}`,
+			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; children ${S.children}`,
 		};
 	});
 	await scene(11, "11b", "Media still within retention is kept by the scheduled handler", "Scheduler", "row 1, 200", async () => {
