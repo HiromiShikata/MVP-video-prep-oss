@@ -218,11 +218,11 @@ export function CsvImportView({
 				]}
 				title={title}
 				action={
-					<div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+					<div className="grid grid-cols-[max-content_max-content] gap-2 md:flex md:flex-wrap">
 						<a
 							href={templateHref}
 							download={`${kind}-import.csv`}
-							className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-background px-4 text-base font-bold text-foreground hover:bg-muted"
+							className="inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-background px-4 text-base font-bold text-foreground hover:bg-muted"
 						>
 							ひな形をダウンロード
 						</a>
