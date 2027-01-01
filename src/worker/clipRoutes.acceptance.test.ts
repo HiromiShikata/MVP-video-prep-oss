@@ -1236,9 +1236,6 @@ describe("criterion 14", () => {
 		},
 	);
 
-	// Spec comment 8247335995: `POST source-media/{id}/clip-candidates` creates the
-	// candidates of a media whose transcription has finished; candidates are a
-	// separate step after the transcription rerun reaches completed.
 	it("runs a failed media again and produces candidates after the AI recovers", async () => {
 		const fakes = createClipFakes();
 		processingMedia(fakes);
