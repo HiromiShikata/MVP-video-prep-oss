@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { browserApiClient } from "../../api/browserApiClient";
 import { ApiError } from "../../api/apiClient";
+import { uploadRefusalMessage } from "./domain/uploadLimits";
 import { routePaths } from "../../routing/routes";
 import { navigateTo } from "../../routing/useLocation";
 import {
@@ -29,7 +30,15 @@ export type SourceMediaRegistrationScreenProps = {
 };
 
 const failureMessage = (error: unknown): string => {
+	if (error instanceof ApiError) {
+		const refusal = uploadRefusalMessage(error.code);
+		if (refusal !== null) return refusal;
+	}
 	if (error instanceof SourceMediaPartError) {
+		const cause = error.cause;
+		const refusal =
+			cause instanceof ApiError ? uploadRefusalMessage(cause.code) : null;
+		if (refusal !== null) return refusal;
 		return `${error.partNumber} 番目のパートの送信に失敗しました。送信は取り消されました。もう一度登録してください。`;
 	}
 	if (error instanceof ApiError && error.status === 0) {

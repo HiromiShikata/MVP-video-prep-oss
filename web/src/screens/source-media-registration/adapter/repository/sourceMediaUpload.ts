@@ -1,6 +1,8 @@
 import type { ApiClient } from "../../../../api/apiClient";
 import type { SourceMedia } from "../../../../../../src/domain/entity/sourceMedia";
 import { planUploadParts } from "../../domain/uploadParts";
+import { exceedsSourceMediaLimit } from "../../domain/uploadLimits";
+import { ApiError } from "../../../../api/apiClient";
 import { type AudioChunkPlan, planAudioChunks } from "../../domain/audioChunks";
 import { extractAudioChunk } from "./extractAudio";
 
@@ -50,6 +52,8 @@ export const uploadSourceMedia = async (
 	client: ApiClient,
 	input: SourceMediaUploadInput,
 ): Promise<SourceMedia> => {
+	if (exceedsSourceMediaLimit(input.file.size))
+		throw new ApiError(413, "total_too_large");
 	const base = sourceMediaPath(input.tenantId);
 	const created = await client.request<SourceMedia>({
 		method: "POST",
