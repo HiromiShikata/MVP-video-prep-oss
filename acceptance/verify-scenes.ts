@@ -101,7 +101,7 @@ const r2Removed = (beforeList: string[], afterList: string[]): string[] => {
 	return beforeList.filter((f) => !after.has(f));
 };
 
-const waitFor = async (fn: () => Promise<boolean>, ms = 150_000) => {
+const waitFor = async (fn: () => Promise<boolean>, ms = 60_000) => {
 	const t = Date.now();
 	while (Date.now() - t < ms) {
 		if (await fn()) return true;
@@ -886,7 +886,9 @@ async function mainSet(browser: Browser) {
 		return { ok: h > 0, response: `headings ${h}`, shot: s };
 	});
 
+	const r2BeforeUpload = r2List();
 	const up = await uploadMedia(ownerA, A, "Retention target", 20, true);
+	const targetFiles = r2List().filter((f) => !r2BeforeUpload.includes(f));
 	const keep = S.mediaA;
 	const target = up.id;
 	d1(`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = '${target}'`);
@@ -894,7 +896,7 @@ async function mainSet(browser: Browser) {
 	S.expiryAfterUpdate = String(expiryAfterUpdate);
 	const beforeList = r2List();
 	const before = beforeList.length;
-	await scene(11, "11a", "Expired media removed from D1 and R2 by the scheduled handler", "Scheduler", "row 0, R2 files fewer", async () => {
+	await scene(11, "11a", "Expired media removed from D1 and R2 by the scheduled handler", "Scheduler", "row 0, every R2 file of the media removed", async () => {
 		const code = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", `${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`], { encoding: "utf8" });
 		await waitFor(async () => d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`)[0]?.n === 0, 30_000);
 		const rows = d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${target}'`);
@@ -908,7 +910,7 @@ async function mainSet(browser: Browser) {
 		S.children = children;
 		return {
 			note: `child rows left: ${children}`,
-			ok: Number(rows[0]?.n) === 0 && get.status === 404 && after < before,
+			ok: Number(rows[0]?.n) === 0 && get.status === 404 && after < before && targetFiles.length > 0 && targetFiles.every((f) => removed.includes(f)),
 			response: `expiry set to ${S.expiryAfterUpdate}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}; R2 files ${before} -> ${after}; removed R2 files: ${S.r2Removed}; children ${S.children}`,
 		};
 	});
@@ -1007,13 +1009,13 @@ async function aiSet() {
 	});
 	await scene(14, "14-ai-candidates-fail", "All candidates invalid: media shows failed with a reason", "Owner A", "failed + reason", async () => {
 		const r = await api(ownerA, "POST", `/api/tenants/${A}/source-media/${id}/clip-candidates`, {});
-		await waitFor(async () => /"failed"/.test((await mediaState(ownerA, A, id)).text), 150_000);
+		await waitFor(async () => /"failed"/.test((await mediaState(ownerA, A, id)).text), 60_000);
 		const st = await mediaState(ownerA, A, id);
 		return { ok: r.status === 202 && /"failed"/.test(st.text), response: `POST clip-candidates ${r.status}; failed ${/"failed"/.test(st.text)}; reason field ${/reason/.test(st.text)}`, note: st.text.slice(0, 400) };
 	});
 	await scene(14, "14-ai-rerun", "Rerun after AI failure is accepted and runs again", "Owner A", "202 and failed again (same fixed answers)", async () => {
 		const r = await api(ownerA, "POST", `/api/tenants/${A}/source-media/${id}/clip-candidates`, {});
-		await waitFor(async () => /"failed"/.test((await mediaState(ownerA, A, id)).text), 150_000);
+		await waitFor(async () => /"failed"/.test((await mediaState(ownerA, A, id)).text), 60_000);
 		const st = await mediaState(ownerA, A, id);
 		return { ok: r.status === 202, response: `rerun ${r.status}; state failed ${/"failed"/.test(st.text)}` };
 	});
