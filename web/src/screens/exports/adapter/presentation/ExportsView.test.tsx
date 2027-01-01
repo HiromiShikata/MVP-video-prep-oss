@@ -172,4 +172,9 @@ describe("ExportsView", () => {
 		expect(withPermission).toContain("書き出しを開始");
 		expect(withoutPermission).not.toContain("書き出しを開始");
 	});
+
+	it("keeps the status badge as wide as its text, not the cell", () => {
+		const markup = renderToStaticMarkup(<ExportsView {...baseProps} />);
+		expect(markup).toContain("flex flex-col items-start gap-1");
+	});
 });

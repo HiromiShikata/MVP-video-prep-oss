@@ -121,4 +121,15 @@ describe("SourceMediaListView", () => {
 		expect(withPermission).toContain("素材を登録");
 		expect(withoutPermission).not.toContain("素材を登録");
 	});
+
+	it("keeps the status badge as wide as its text, not the cell", () => {
+		expect(render({})).toContain("flex flex-col items-start gap-1");
+	});
+	it("puts the open action at the right edge of its cell", () => {
+		const cell =
+			render({})
+				.split("<td")
+				.find((segment) => segment.includes(">開く<")) ?? "";
+		expect(cell).toContain("justify-end");
+	});
 });

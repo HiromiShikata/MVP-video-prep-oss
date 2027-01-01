@@ -20,6 +20,7 @@ const baseProps: TenantUserListViewProps = {
 	canImport: true,
 	canInvite: true,
 	canSuspend: true,
+	currentUserEmail: "someone-else@example.com",
 	suspendTarget: null,
 	isSuspending: false,
 	actionErrorMessage: null,
@@ -141,5 +142,22 @@ describe("TenantUserListView", () => {
 		expect(markup).toContain("border-danger");
 		expect(markup).toContain("text-danger");
 		expect(markup).not.toContain("bg-danger text-background");
+	});
+
+	it("shows no stop action on the signed-in member's own row", () => {
+		const markup = renderToStaticMarkup(
+			<TenantUserListView
+				{...baseProps}
+				currentUserEmail={active.email}
+				state={{
+					status: "loaded",
+					data: [
+						active,
+						{ ...active, id: "tu2", email: "other@example.com", name: "Other" },
+					],
+				}}
+			/>,
+		);
+		expect(markup.split(">停止<").length - 1).toBe(1);
 	});
 });

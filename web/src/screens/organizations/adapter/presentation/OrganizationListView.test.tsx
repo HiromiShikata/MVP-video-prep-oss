@@ -89,4 +89,14 @@ describe("OrganizationListView", () => {
 			expect(markup).not.toContain(unexpected);
 		}
 	});
+
+	it("puts the rename action at the right edge of its cell", () => {
+		const markup = renderToStaticMarkup(
+			<OrganizationListView {...baseProps} canEdit />,
+		);
+		const cell =
+			markup.split("<td").find((segment) => segment.includes("名前を変える")) ??
+			"";
+		expect(cell).toContain("justify-end");
+	});
 });

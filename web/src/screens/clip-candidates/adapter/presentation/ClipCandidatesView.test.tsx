@@ -196,4 +196,12 @@ describe("ClipCandidatesView", () => {
 		expect(markup).toContain("w-24");
 		expect(markup).not.toContain("w-28");
 	});
+
+	it("shows the reason under the title in the same cell and no 状態 column or line", () => {
+		const markup = renderToStaticMarkup(<ClipCandidatesView {...baseProps} />);
+		const titleCell =
+			markup.split("<td").find((segment) => segment.includes("Title c1")) ?? "";
+		expect(titleCell).toContain("Reason c1");
+		expect(markup).not.toContain(">状態<");
+	});
 });

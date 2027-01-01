@@ -186,4 +186,19 @@ describe("SubtitleEditorView", () => {
 		expect(textColumn).toContain("basis-full");
 		expect(textColumn).toContain("field-sizing-content");
 	});
+
+	it("puts the text with its play and delete buttons on the second level of a phone row", () => {
+		const markup = renderToStaticMarkup(<SubtitleEditorView {...baseProps} />);
+		const row =
+			markup
+				.split("<li ")
+				.find((segment) => segment.includes('aria-label="1行目の開始"')) ?? "";
+		const group =
+			row
+				.split('<div class="')
+				.find((segment) => segment.includes('aria-label="1行目の文字"')) ?? "";
+		expect(group).toContain("basis-full");
+		expect(group).toContain('aria-label="1行目を再生"');
+		expect(group).toContain('aria-label="1行目を削除"');
+	});
 });
