@@ -783,6 +783,32 @@ describe("subtitle lines and checks (criteria 9 and 14)", () => {
 		expect(((items[0] as Json).check as Json).verdict).toBe("fix");
 	});
 
+	it("returns all three items as undecided with no rule when the style guide has no rules", async () => {
+		await statement(
+			env.DB,
+			"INSERT INTO style_guides (id, tenant_id, name, updated_at, created_by_tenant_user_id) VALUES (?, ?, ?, ?, ?)",
+			["sg-empty", "tenant-a", "Empty style", registeredAt, "tu-owner"],
+		).run();
+		const cookie = await signIn("owner@a.example");
+		const response = await jsonRequest(
+			"/api/tenants/tenant-a/clip-candidates/cand-a2/checks",
+			"POST",
+			{ styleGuideId: "sg-empty" },
+			cookie,
+		);
+		expect(response.status).toBe(200);
+		const items = (await readJson(response)).items as Json[];
+		expect(items.map((item) => (item.check as Json).itemCode)).toEqual(
+			itemCodes,
+		);
+		expect(items.map((item) => (item.check as Json).verdict)).toEqual([
+			"undecided",
+			"undecided",
+			"undecided",
+		]);
+		expect(items.every((item) => item.rule === null)).toBe(true);
+	});
+
 	it("reads back the latest check run with the style guide name", async () => {
 		const cookie = await signIn("owner@a.example");
 		const response = await request(
