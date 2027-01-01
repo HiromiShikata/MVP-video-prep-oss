@@ -132,6 +132,7 @@ const tenantApi = {
 					visibleScope: "tenant",
 				},
 			],
+			organizationIds: ["o1"],
 		}),
 	[`GET /api/tenants/${tenantId}`]: (route: import("@playwright/test").Route) =>
 		respondJson(route, 200, {
