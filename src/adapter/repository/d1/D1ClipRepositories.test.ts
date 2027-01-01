@@ -420,6 +420,37 @@ describe("D1 clip repositories", () => {
 				.bind("retained-primary-job")
 				.first(),
 		).toBeNull();
+	it("deletes the export file names of the jobs removed with their source media", async () => {
+		const jobs = new D1ClipExportJobRepository(local.env.DB);
+		const candidates = new D1ClipCandidateRepository(local.env.DB);
+		const data = new D1SourceMediaDataRepository(local.env.DB);
+		const countNames = async (): Promise<number> =>
+			(
+				await local.env.DB.prepare(
+					"SELECT COUNT(*) AS count FROM clip_export_job_names WHERE tenant_id=? AND export_job_id=?",
+				)
+					.bind("tenant-a", "job-names")
+					.first<{ count: number }>()
+			)?.count ?? -1;
+		await candidates.insertIfAbsent(
+			"tenant-a",
+			candidate("cand-names", "m-names", 1),
+		);
+		await jobs.save({
+			id: "job-names",
+			tenantId: "tenant-a",
+			sourceMediaId: "m-names",
+			clipCandidateId: null,
+			clipCandidateIds: ["cand-names"],
+			format: "csv",
+			status: { kind: "completed" },
+			fileKey: "exports/job-names.csv",
+			fileName: "names.csv",
+		});
+		expect(await countNames()).toBe(1);
+		await data.deleteStoredRows("tenant-a", "m-names");
+		expect(await jobs.findById("tenant-a", "job-names")).toBeNull();
+		expect(await countNames()).toBe(0);
 	});
 
 	it("counts proposed candidates and fix items per source media in one tenant", async () => {

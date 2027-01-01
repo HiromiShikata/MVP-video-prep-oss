@@ -50,6 +50,13 @@ const actors: Record<string, PermissionActor> = {
 		tenantUserStatus: "active",
 		grants: [grant("media", ["view"])],
 	},
+	exportOnly: {
+		isSuperAdmin: false,
+		tenantId: "tenant-a",
+		tenantUserId: "user-e",
+		tenantUserStatus: "active",
+		grants: [grant("export", ["view"])],
+	},
 	orgScoped: {
 		isSuperAdmin: false,
 		tenantId: "tenant-a",
@@ -491,6 +498,74 @@ describe("clip API routes", () => {
 				error: { code: item.code },
 			});
 		}
+	});
+
+	it("rejects duplicate candidate ids with 400 and leaves no export job behind", async () => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-dup",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example duplicate",
+				"Example reason",
+				"adopted",
+			)
+			.run();
+		const response = await request("/api/tenants/tenant-a/exports", "full", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				format: "csv",
+				clipCandidateIds: ["cand-dup", "cand-dup"],
+			}),
+		});
+		expect(response.status).toBe(400);
+		const listed = await request("/api/tenants/tenant-a/exports", "full");
+		expect(await listed.json()).toMatchObject({ history: [] });
+		const rows = await local.env.DB.prepare(
+			"SELECT COUNT(*) AS count FROM clip_export_jobs",
+		).first<{ count: number }>();
+		expect(rows?.count).toBe(0);
+	});
+
+	it.each([
+		{
+			name: "an actor holding media view sees the adopted candidate",
+			actor: "full",
+			expectedIds: ["cand-visible"],
+		},
+		{
+			name: "an actor holding export view only sees no candidate of that media",
+			actor: "exportOnly",
+			expectedIds: [],
+		},
+	])("$name", async ({ actor, expectedIds }) => {
+		await local.env.DB.prepare(
+			"INSERT INTO clip_candidates VALUES (?,?,?,?,?,?,?,?)",
+		)
+			.bind(
+				"cand-visible",
+				"tenant-a",
+				"media-a",
+				1,
+				9,
+				"Example visible",
+				"Example reason",
+				"adopted",
+			)
+			.run();
+		const response = await request("/api/tenants/tenant-a/exports", actor);
+		expect(response.status).toBe(200);
+		const body = (await response.json()) as {
+			adoptedCandidates: { id: string }[];
+		};
+		expect(body.adoptedCandidates.map((candidate) => candidate.id)).toEqual(
+			expectedIds,
+		);
 	});
 
 	it("rejects the removed body forms", async () => {
