@@ -5,6 +5,7 @@ export interface Env {
 	MEDIA: R2Bucket;
 	AI: Ai;
 	RETENTION_DELETION_ENABLED?: string;
+	TRANSCRIPTION_DAILY_LIMIT_MINUTES?: string;
 }
 
 export type WorkerEnv = Env & {

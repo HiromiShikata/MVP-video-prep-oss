@@ -6,6 +6,7 @@ import type { TenantUser } from "../entity/tenantUser";
 import type { User } from "../entity/user";
 import type { InvitationAcceptanceRepository } from "./adapter-interface/repository/InvitationAcceptanceRepository";
 import { InvitationAcceptanceCreateUseCase } from "./invitationAcceptanceCreateUseCase";
+import { InMemorySignInAttemptRepository } from "./testDoubles";
 import {
 	invitationFixture,
 	InMemoryInvitationRepository,
@@ -81,6 +82,7 @@ const setup = (
 	const tenantUserOrganizationRepository =
 		new InMemoryTenantUserOrganizationRepository();
 	const sessionRepository = new InMemorySessionRepository();
+	const signInAttemptRepository = new InMemorySignInAttemptRepository();
 	const acceptanceBatches = new AcceptanceBatches();
 	void tenantRepository.save(tenant);
 	void roleRepository.save(ownerRole);
@@ -121,6 +123,7 @@ const setup = (
 		roleRepository,
 		organizationRepository,
 		sessionRepository,
+		signInAttemptRepository,
 		passwordHasher: new PrefixPasswordHasher(),
 		tokenGenerator: new SequenceTokenGenerator(),
 		tokenHasher: new PrefixTokenHasher(),
@@ -129,6 +132,7 @@ const setup = (
 	});
 	return {
 		accept,
+		signInAttemptRepository,
 		invitationRepository,
 		acceptanceBatches,
 		userRepository,
@@ -223,5 +227,34 @@ describe("InvitationAcceptanceCreateUseCase", () => {
 		expect(await accept({ ...tokenInput, password: "wrong-password" })).toEqual(
 			{ ok: false, error: { reason: "password_mismatch" } },
 		);
+	});
+
+	it("refuses an existing account for 15 minutes after five wrong passwords", async () => {
+		const { accept, tokenInput } = setup({ withExistingUser: true });
+		const wrong = { ...tokenInput, password: "wrong-password" };
+		for (let attempt = 0; attempt < 5; attempt += 1)
+			expect(await accept(wrong)).toEqual({
+				ok: false,
+				error: { reason: "password_mismatch" },
+			});
+		expect(await accept({ ...tokenInput, password: "known-password" })).toEqual(
+			{
+				ok: false,
+				error: { reason: "too_many_sign_in_attempts" },
+			},
+		);
+	});
+
+	it("records the failure under the account email", async () => {
+		const { accept, tokenInput, signInAttemptRepository } = setup({
+			withExistingUser: true,
+		});
+		expect(
+			signInAttemptRepository.states.get("invitee@example.com"),
+		).toBeUndefined();
+		await accept({ ...tokenInput, password: "wrong-password" });
+		expect(
+			signInAttemptRepository.states.get("invitee@example.com")?.failureCount,
+		).toBe(1);
 	});
 });

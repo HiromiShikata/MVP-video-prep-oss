@@ -61,8 +61,10 @@ const makeDeps = (currentActor: PermissionActor = actor) => {
 	};
 	const files = {
 		createMultipartUpload: async () => "upload-a",
-		uploadPart: async (_key: string, _uploadId: string, partNumber: number) =>
-			`etag-${partNumber}`,
+		uploadPart: async (_key: string, _uploadId: string, partNumber: number) => {
+			calls.push(`part-${partNumber}`);
+			return `etag-${partNumber}`;
+		},
 		completeMultipartUpload: async () => {
 			calls.push("complete");
 		},
@@ -235,5 +237,57 @@ describe("source media upload lifecycle", () => {
 				actor: viewActor,
 			}),
 		).toEqual({ ok: false, error: { reason: "forbidden" } });
+	});
+});
+
+describe("source media part size limits", () => {
+	const input = { actor, tenantId: "tenant-a", sourceMediaId: "media-a" };
+	const MiB = 1024 * 1024;
+	const GiB = 1024 * MiB;
+
+	it("refuses a part larger than the part size before it reaches storage", async () => {
+		const deps = makeDeps();
+		await startSourceMediaUpload(deps, input);
+		expect(
+			await uploadSourceMediaPart(deps, {
+				...input,
+				partNumber: 1,
+				bytes: new Uint8Array(8 * MiB + 1),
+			}),
+		).toEqual({ ok: false, error: { reason: "part_too_large" } });
+		expect(deps.calls).not.toContain("part-1");
+		expect(deps.getSession()?.uploadedParts).toEqual([]);
+	});
+
+	it("refuses a part whose number is above 10000", async () => {
+		const deps = makeDeps();
+		await startSourceMediaUpload(deps, input);
+		expect(
+			await uploadSourceMediaPart(deps, {
+				...input,
+				partNumber: 10_001,
+				bytes: new Uint8Array([1]),
+			}),
+		).toEqual({ ok: false, error: { reason: "part_number_out_of_range" } });
+		expect(deps.calls).toEqual([]);
+	});
+
+	it("refuses a part that takes the media total over 5 GiB", async () => {
+		const deps = makeDeps();
+		await startSourceMediaUpload(deps, input);
+		await deps.sourceMedia.saveUploadSession("tenant-a", "media-a", {
+			storageUploadId: "upload-a",
+			uploadedParts: [
+				{ partNumber: 1, etag: "etag-1", sizeBytes: 5 * GiB - 1 },
+			],
+		});
+		expect(
+			await uploadSourceMediaPart(deps, {
+				...input,
+				partNumber: 2,
+				bytes: new Uint8Array([1, 2]),
+			}),
+		).toEqual({ ok: false, error: { reason: "total_too_large" } });
+		expect(deps.calls).not.toContain("part-2");
 	});
 });

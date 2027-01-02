@@ -138,10 +138,12 @@ describe("continueTranscription", () => {
 		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
 			kind: "failed",
 			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
 		});
 		expect(fakes.state.chunks.get("media-a/1")?.status).toEqual({
 			kind: "failed",
 			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
 		});
 
 		const restarted = await startTranscription(
@@ -183,26 +185,32 @@ describe("continueTranscription", () => {
 			error: { reason: "limit_reached" as const },
 			reason:
 				"AI usage limit reached (HTTP 429 or code 3036). Run it again later.",
+			reasonCode: "usage_limit",
 		},
 		{
 			name: "service failure",
 			error: { reason: "service_failed" as const },
 			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
 		},
-	])("maps a $name to a failed media reason", async ({ error, reason }) => {
-		const fakes = setup({ durationSeconds: 60 });
-		const transcription = new FakeTranscription(() => fail(error));
-		const outcomes = await runUntil(
-			fakes,
-			transcription,
-			new FakeCandidateGenerator(oneProposal()),
-		);
-		expect(outcomes).toEqual(["failed"]);
-		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
-			kind: "failed",
-			reason,
-		});
-	});
+	])(
+		"maps a $name to a failed media reason",
+		async ({ error, reason, reasonCode }) => {
+			const fakes = setup({ durationSeconds: 60 });
+			const transcription = new FakeTranscription(() => fail(error));
+			const outcomes = await runUntil(
+				fakes,
+				transcription,
+				new FakeCandidateGenerator(oneProposal()),
+			);
+			expect(outcomes).toEqual(["failed"]);
+			expect(fakes.state.media.get("media-a")?.processingState).toEqual({
+				kind: "failed",
+				reason,
+				reasonCode,
+			});
+		},
+	);
 
 	it("rejects segments with negative start and fails the chunk instead of storing them", async () => {
 		const fakes = setup({ durationSeconds: 60 });
@@ -219,6 +227,7 @@ describe("continueTranscription", () => {
 		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
 			kind: "failed",
 			reason: "AI returned an invalid transcription. Run it again.",
+			reasonCode: "invalid_transcription",
 		});
 	});
 
@@ -274,6 +283,7 @@ describe("continueTranscription", () => {
 		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
 			kind: "failed",
 			reason: "AI returned no valid clip candidates. Run it again.",
+			reasonCode: "job_failed",
 		});
 		expect(fakes.state.candidates.size).toBe(0);
 
@@ -323,6 +333,7 @@ describe("continueTranscription", () => {
 		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
 			kind: "failed",
 			reason: "Audio chunks are incomplete.",
+			reasonCode: "audio_incomplete",
 		});
 	});
 

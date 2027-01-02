@@ -2,8 +2,16 @@ import type { ButtonHTMLAttributes } from "react";
 
 export type ButtonVariant = "primary" | "secondary";
 
+export type ButtonSize = "default" | "icon";
+
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 	variant?: ButtonVariant;
+	size?: ButtonSize;
+};
+
+const sizeClassName: Record<ButtonSize, string> = {
+	default: "min-h-10 px-4",
+	icon: "size-9 shrink-0 p-0",
 };
 
 const variantClassName: Record<ButtonVariant, string> = {
@@ -14,6 +22,7 @@ const variantClassName: Record<ButtonVariant, string> = {
 
 export function Button({
 	variant = "primary",
+	size = "default",
 	className = "",
 	type = "button",
 	...rest
@@ -21,7 +30,7 @@ export function Button({
 	return (
 		<button
 			type={type}
-			className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-base font-bold ${variantClassName[variant]} ${className}`}
+			className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-base font-bold ${sizeClassName[size]} ${variantClassName[variant]} ${className}`}
 			{...rest}
 		/>
 	);

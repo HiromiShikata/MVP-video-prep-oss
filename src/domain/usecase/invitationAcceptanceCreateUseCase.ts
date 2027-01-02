@@ -8,6 +8,7 @@ import type { InvitationRepository } from "./adapter-interface/repository/Invita
 import type { OrganizationRepository } from "./adapter-interface/repository/OrganizationRepository";
 import type { RoleRepository } from "./adapter-interface/repository/RoleRepository";
 import type { SessionRepository } from "./adapter-interface/repository/SessionRepository";
+import type { SignInAttemptRepository } from "./adapter-interface/repository/SignInAttemptRepository";
 import type { TenantRepository } from "./adapter-interface/repository/TenantRepository";
 import type { TenantUserRepository } from "./adapter-interface/repository/TenantUserRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
@@ -41,6 +42,7 @@ export type InvitationAcceptanceCreateUseCaseDependencies = {
 	roleRepository: RoleRepository;
 	organizationRepository: OrganizationRepository;
 	sessionRepository: SessionRepository;
+	signInAttemptRepository: SignInAttemptRepository;
 	passwordHasher: PasswordHasher;
 	tokenGenerator: TokenGenerator;
 	tokenHasher: TokenHasher;
@@ -73,7 +75,8 @@ export type InvitationAcceptanceCreateError =
 				| "name_empty"
 				| "password_mismatch"
 				| "already_member"
-				| "suspended_user";
+				| "suspended_user"
+				| "too_many_sign_in_attempts";
 	  }
 	| { reason: "role_not_found" | "organization_not_found" }
 	| UserPasswordPolicyError
@@ -127,13 +130,20 @@ export const InvitationAcceptanceCreateUseCase =
 				user = { ...existing, passwordHash };
 				passwordUpdate = { userId: existing.id, passwordHash };
 			} else {
+				const reserved = await d.signInAttemptRepository.reserveAttempt(
+					existing.email,
+					now,
+				);
+				if (!reserved) return fail({ reason: "too_many_sign_in_attempts" });
 				if (
 					!(await d.passwordHasher.verify(
 						input.password,
 						existing.passwordHash,
 					))
-				)
+				) {
 					return fail({ reason: "password_mismatch" });
+				}
+				await d.signInAttemptRepository.deleteByEmail(existing.email);
 				user = existing;
 			}
 		} else {

@@ -22,6 +22,7 @@ export const registerStyleGuideReferenceVideo = async (
 		bytes?: Uint8Array;
 		durationSeconds: number;
 		contentType: "video/mp4" | "video/webm" | "video/quicktime";
+		fileName?: string | null;
 	},
 ) => {
 	const guide = await d.styleGuides.findById(i.tenantId, i.styleGuideId);
@@ -48,6 +49,7 @@ export const registerStyleGuideReferenceVideo = async (
 		durationSeconds: i.durationSeconds,
 		kind: "finished",
 		contentType: i.contentType,
+		fileName: i.fileName ?? null,
 	});
 	if (!v.ok)
 		return fail({ reason: "invalid_input" as const, detail: v.error.reason });

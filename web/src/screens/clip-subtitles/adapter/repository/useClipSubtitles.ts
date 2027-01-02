@@ -1,0 +1,32 @@
+import { browserApiClient } from "../../../../api/browserApiClient";
+import { useApiResource } from "../../../../api/useApiResource";
+import type {
+	ClipSubtitleSaveRequest,
+	ClipSubtitlesResponse,
+} from "../../domain/api";
+
+const subtitlesPath = (tenantId: string, clipCandidateId: string): string =>
+	`/api/tenants/${encodeURIComponent(tenantId)}/clip-candidates/${encodeURIComponent(clipCandidateId)}/subtitles`;
+
+export const useClipSubtitles = (tenantId: string, clipCandidateId: string) =>
+	useApiResource<ClipSubtitlesResponse>(
+		subtitlesPath(tenantId, clipCandidateId),
+		"字幕を読み込めませんでした。",
+	);
+
+export const useClipSubtitleChanges = (
+	tenantId: string,
+	clipCandidateId: string,
+) => ({
+	createDraft: () =>
+		browserApiClient.request<ClipSubtitlesResponse>({
+			method: "POST",
+			path: subtitlesPath(tenantId, clipCandidateId),
+		}),
+	saveLines: (request: ClipSubtitleSaveRequest) =>
+		browserApiClient.request<ClipSubtitlesResponse>({
+			method: "PUT",
+			path: subtitlesPath(tenantId, clipCandidateId),
+			body: request,
+		}),
+});

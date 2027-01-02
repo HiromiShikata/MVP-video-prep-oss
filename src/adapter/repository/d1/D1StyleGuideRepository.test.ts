@@ -45,10 +45,47 @@ const toEnv = (env: Record<string, unknown>): Env => {
 };
 
 const createSchema = async (db: D1Database) => {
-	await applyMigrations(db, ["0003_style_guides_and_source_media.sql"]);
+	await applyMigrations(db, [
+		"0003_style_guides_and_source_media.sql",
+		"0009_style_guide_reference_video_file_name.sql",
+	]);
 };
 
 describe("D1StyleGuideRepository", () => {
+	it.each([
+		{ name: "a chosen file name", fileName: "reference-example.mp4" },
+		{ name: "an unknown legacy file name", fileName: null },
+	])("round-trips $name", async ({ name, fileName }) => {
+		if (platform === undefined) throw new Error("Platform was not started");
+		const env = toEnv(platform.env as Record<string, unknown>);
+		const repository = new D1StyleGuideRepository(env.DB);
+		const suffix = name === "a chosen file name" ? "chosen" : "legacy";
+		const guideId = `guide-${suffix}`;
+		const tenantId = `tenant-${suffix}`;
+		const videoId = `video-${suffix}`;
+		const guide = {
+			id: guideId,
+			tenantId,
+			name: "Example Guide",
+			updatedAt: "2026-01-01T00:00:00Z",
+			createdByTenantUserId: `user-${suffix}`,
+		};
+		const video = {
+			id: videoId,
+			styleGuideId: guideId,
+			fileKey: `tenants/${tenantId}/reference-videos/${videoId}`,
+			durationSeconds: 30,
+			kind: "finished" as const,
+			fileName,
+		} as Parameters<typeof repository.saveReferenceVideo>[0];
+		await repository.save(guide);
+		await repository.saveReferenceVideo(video);
+		expect(await repository.findReferenceVideos(guideId)).toEqual([video]);
+		expect(await repository.findReferenceVideo(guideId, videoId)).toEqual(
+			video,
+		);
+	});
+
 	it("round-trips guides, rules, and reference videos with tenant and guide scoping", async () => {
 		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);
@@ -73,6 +110,7 @@ describe("D1StyleGuideRepository", () => {
 				fileKey: "tenants/tenant-a/reference-videos/video-a",
 				durationSeconds: 30,
 				kind: "finished" as const,
+				fileName: null,
 			};
 			await repository.save(guide);
 			await repository.saveRule(rule);

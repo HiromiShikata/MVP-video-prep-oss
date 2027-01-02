@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	isProcessingActive,
 	type ProcessingEvent,
 	type ProcessingState,
 	transitionProcessingState,
@@ -96,5 +97,34 @@ describe("transitionProcessingState", () => {
 				result: describeResult(c.state, c.event),
 			})),
 		).toEqual(cases.map((c) => ({ name: c.name, result: c.expected })));
+	});
+
+	it("records the machine-readable failure reason code", () => {
+		const result = transitionProcessingState(processing, {
+			type: "fail",
+			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
+		});
+		expect(
+			result.ok && result.value.kind === "failed" ? result.value : null,
+		).toEqual({
+			kind: "failed",
+			reason: "AI service failed. Run it again.",
+			reasonCode: "service_failed",
+		});
+	});
+});
+
+describe("isProcessingActive", () => {
+	it.each([
+		{ state: { kind: "waiting" } as ProcessingState, expected: true },
+		{ state: { kind: "processing" } as ProcessingState, expected: true },
+		{ state: { kind: "completed" } as ProcessingState, expected: false },
+		{
+			state: { kind: "failed", reason: "service_failed" } as ProcessingState,
+			expected: false,
+		},
+	])("$state.kind is active: $expected", ({ state, expected }) => {
+		expect(isProcessingActive(state)).toBe(expected);
 	});
 });

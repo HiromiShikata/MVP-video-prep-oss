@@ -4,7 +4,11 @@ import {
 	createTestD1Database,
 	type TestD1Database,
 } from "../src/adapter/repository/d1/createTestD1Database";
-import { buildFirstSuperAdminSql } from "./createFirstSuperAdmin";
+import {
+	buildFirstSuperAdminSql,
+	wranglerTargetFlag,
+	superAdminTargetFrom,
+} from "./createFirstSuperAdmin";
 
 let testDatabase: TestD1Database;
 
@@ -74,5 +78,37 @@ describe("buildFirstSuperAdminSql", () => {
 				statements.map((statement) => testDatabase.db.prepare(statement)),
 			),
 		).rejects.toThrow();
+	});
+});
+
+describe("superAdminTargetFrom", () => {
+	it.each([
+		{
+			name: "no argument writes to the local database",
+			args: [],
+			expected: "local",
+		},
+		{
+			name: "--remote writes to the published database",
+			args: ["--remote"],
+			expected: "remote",
+		},
+	] as const)("$name", ({ args, expected }) => {
+		expect(superAdminTargetFrom(args)).toBe(expected);
+	});
+
+	it.each([
+		{ name: "an unknown option", args: ["--local-only"] },
+		{ name: "--local, which is the default", args: ["--local"] },
+		{ name: "--remote with another argument", args: ["--remote", "--force"] },
+	])("refuses $name instead of guessing the database", ({ args }) => {
+		expect(() => superAdminTargetFrom(args)).toThrow();
+	});
+
+	it.each([
+		{ target: "local", flag: "--local" },
+		{ target: "remote", flag: "--remote" },
+	] as const)("passes $flag to wrangler for $target", ({ target, flag }) => {
+		expect(wranglerTargetFlag(target)).toBe(flag);
 	});
 });

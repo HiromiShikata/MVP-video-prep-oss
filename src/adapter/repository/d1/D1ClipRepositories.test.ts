@@ -240,7 +240,7 @@ describe("D1 clip repositories", () => {
 				"j-1",
 				"tenant-a",
 				"m-1",
-				"[]",
+				null,
 				"csv",
 				JSON.stringify({ kind: "completed" }),
 				"exports/j-1.csv",

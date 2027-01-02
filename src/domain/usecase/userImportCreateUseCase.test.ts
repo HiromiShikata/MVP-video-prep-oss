@@ -74,13 +74,11 @@ class Roles implements RoleRepository {
 	async countAssignments(_roleId: string): Promise<number> {
 		return 0;
 	}
-
 	async findActiveMemberCountsByTenant(
 		_tenantId: string,
 	): Promise<ReadonlyMap<string, number>> {
 		return new Map();
 	}
-
 	readonly role: Role = {
 		id: "role-member",
 		tenantId: "tenant-a",
@@ -98,8 +96,10 @@ class Roles implements RoleRepository {
 	}
 }
 class Organizations implements OrganizationRepository {
-	async findActiveMemberCountsByTenant(): Promise<never> {
-		throw new Error("not used by this test");
+	async findActiveMemberCountsByTenant(
+		_tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		return new Map();
 	}
 	rows: Organization[] = [
 		{ id: "org-a", tenantId: "tenant-a", name: "Org A", status: "active" },
@@ -215,6 +215,21 @@ describe("UserImportCreateUseCase", () => {
 		expect(
 			imports.calls[0]?.organizations.map((organization) => organization.name),
 		).toEqual(["Org B", "Org C"]);
+	});
+	it("checks a valid file in dry-run mode and registers nothing", async () => {
+		const { create, imports } = setup();
+		const result = await create({
+			actor,
+			kind: "organizations",
+			csvText: "name\nOrg B\nOrg C\n",
+			roleId: null,
+			dryRun: true,
+		});
+		expect(result).toEqual({
+			ok: true,
+			value: { rowCount: 2 },
+		});
+		expect(imports.calls).toHaveLength(0);
 	});
 	it("validates a dry run without registering or issuing invitations", async () => {
 		const setupValue = setup();

@@ -134,15 +134,53 @@ describe("timestamp formatting", () => {
 });
 
 describe("buildSubtitleSrt", () => {
-	it("writes numbered blocks with UTC-independent timestamps and keeps line breaks inside a block", () => {
+	it("writes numbered blocks with UTC-independent timestamps", () => {
 		const result = buildSubtitleSrt([
 			{ startMs: 0, endMs: 1500, text: "first" },
-			{ startMs: 2000, endMs: 3000, text: "second\nline two" },
+			{ startMs: 2000, endMs: 3000, text: "second" },
 		]);
 		expect(result).toEqual({
 			ok: true,
 			value:
-				"1\n00:00:00,000 --> 00:00:01,500\nfirst\n\n2\n00:00:02,000 --> 00:00:03,000\nsecond\nline two\n",
+				"1\n00:00:00,000 --> 00:00:01,500\nfirst\n\n2\n00:00:02,000 --> 00:00:03,000\nsecond\n",
+		});
+	});
+
+	it.each([
+		{
+			name: "a single line break",
+			text: "second\nline two",
+			expected: "second line two",
+		},
+		{
+			name: "a blank line",
+			text: "second\n\nline two",
+			expected: "second line two",
+		},
+		{ name: "CRLF blank lines", text: "a\r\n\r\nb", expected: "a b" },
+		{ name: "spaces around breaks", text: "a \n  b", expected: "a b" },
+	])(
+		"collapses $name inside one cue into a single space",
+		({ text, expected }) => {
+			expect(buildSubtitleSrt([{ startMs: 0, endMs: 1000, text }])).toEqual({
+				ok: true,
+				value: `1\n00:00:00,000 --> 00:00:01,000\n${expected}\n`,
+			});
+		},
+	);
+
+	it("does not let a subtitle text add another cue", () => {
+		const result = buildSubtitleSrt([
+			{
+				startMs: 0,
+				endMs: 1000,
+				text: "hello\n\n2\n00:00:05,000 --> 00:00:06,000\ninjected",
+			},
+		]);
+		expect(result).toEqual({
+			ok: true,
+			value:
+				"1\n00:00:00,000 --> 00:00:01,000\nhello 2 00:00:05,000 --> 00:00:06,000 injected\n",
 		});
 	});
 

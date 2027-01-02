@@ -2,7 +2,11 @@ import type { SourceMedia } from "../../../entity/sourceMedia";
 import type { Timestamp } from "../../../entity/timestamp";
 export type SourceMediaUploadSession = {
 	storageUploadId: string;
-	uploadedParts: readonly { partNumber: number; etag: string }[];
+	uploadedParts: readonly {
+		partNumber: number;
+		etag: string;
+		sizeBytes: number;
+	}[];
 };
 export interface SourceMediaRepository {
 	findById(

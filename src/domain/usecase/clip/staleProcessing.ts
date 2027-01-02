@@ -55,8 +55,13 @@ export const expireStaleMedia = (
 		...media,
 		processingState:
 			stage.kind === "withoutStage"
-				? { kind: "failed", reason: CLIP_STALE_REASON }
-				: { kind: "failed", reason: CLIP_STALE_REASON, stage: stage.stage },
+				? { kind: "failed", reason: CLIP_STALE_REASON, reasonCode: "stale" }
+				: {
+						kind: "failed",
+						reason: CLIP_STALE_REASON,
+						reasonCode: "stale",
+						stage: stage.stage,
+					},
 	};
 };
 

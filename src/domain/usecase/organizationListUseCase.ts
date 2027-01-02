@@ -25,7 +25,12 @@ export const OrganizationListUseCase =
 				...row,
 				memberCount: memberCounts.get(row.id) ?? 0,
 			}));
-		if (visible.length === 0 && !input.actor.isSuperAdmin)
+		const access = decision(input.actor, []);
+		if (
+			visible.length === 0 &&
+			!access.allowed &&
+			access.reason === "not_granted"
+		)
 			return fail({ reason: "not_granted" });
 		return succeed(visible);
 	};

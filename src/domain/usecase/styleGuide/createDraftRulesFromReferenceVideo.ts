@@ -57,10 +57,14 @@ export const createDraftRulesFromReferenceVideo = async (
 	const transcription = await d.transcription.transcribe({
 		sourceMediaId: video.id,
 		fileKey: video.fileKey,
+		durationMs: video.durationSeconds * 1000,
 	});
 	if (!transcription.ok)
 		return fail({
-			reason: transcription.error.reason as "service_failed" | "limit_reached",
+			reason: transcription.error.reason as
+				| "service_failed"
+				| "limit_reached"
+				| "daily_limit_reached",
 		});
 	const observation = await d.imageReader.readObservation({
 		fileKey: video.fileKey,

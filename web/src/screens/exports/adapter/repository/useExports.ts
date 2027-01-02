@@ -1,0 +1,25 @@
+import { browserApiClient } from "../../../../api/browserApiClient";
+import { useApiResource } from "../../../../api/useApiResource";
+import type {
+	ExportCreateRequest,
+	ExportHistoryItem,
+	ExportsResponse,
+} from "../../domain/api";
+
+const exportsPath = (tenantId: string): string =>
+	`/api/tenants/${encodeURIComponent(tenantId)}/exports`;
+
+export const useExports = (tenantId: string) =>
+	useApiResource<ExportsResponse>(
+		exportsPath(tenantId),
+		"書き出しを読み込めませんでした。",
+	);
+
+export const useExportChanges = (tenantId: string) => ({
+	createExport: (request: ExportCreateRequest) =>
+		browserApiClient.request<ExportHistoryItem>({
+			method: "POST",
+			path: exportsPath(tenantId),
+			body: request,
+		}),
+});

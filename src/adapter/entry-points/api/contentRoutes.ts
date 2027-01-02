@@ -9,6 +9,11 @@ import { D1SourceMediaRepository } from "../../repository/d1/D1SourceMediaReposi
 import { D1TenantRepository } from "../../repository/d1/D1TenantRepository";
 import { D1TenantUserOrganizationRepository } from "../../repository/d1/D1TenantUserOrganizationRepository";
 import { R2FileStorage } from "../../external/r2/R2FileStorage";
+import { readUploadPartBody } from "./uploadPartBody";
+import {
+	UPLOAD_PART_MAX_BYTES,
+	uploadPartRefusal,
+} from "../../../domain/entity/mediaUploadLimit";
 import { createStyleGuide } from "../../../domain/usecase/styleGuide/createStyleGuide";
 import { listStyleGuides } from "../../../domain/usecase/styleGuide/listStyleGuides";
 import { getStyleGuide } from "../../../domain/usecase/styleGuide/getStyleGuide";
@@ -125,9 +130,15 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 							e.reason === "upload_incomplete" ||
 							e.reason === "upload_already_started"
 						? 409
-						: e.reason === "service_failed" || e.reason === "limit_reached"
-							? 502
-							: 400;
+						: e.reason === "daily_limit_reached"
+							? 429
+							: e.reason === "service_failed" || e.reason === "limit_reached"
+								? 502
+								: e.reason === "part_number_out_of_range" ||
+										e.reason === "part_too_large" ||
+										e.reason === "total_too_large"
+									? 413
+									: 400;
 		return c.json(
 			e.detail
 				? { error: { code: e.reason, message: e.detail } }
@@ -356,6 +367,11 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 							isRecord(body) && isVideoContentType(body.contentType)
 								? body.contentType
 								: ("" as VideoContentType),
+						fileName:
+							isRecord(body) &&
+							(typeof body.fileName === "string" || body.fileName === null)
+								? body.fileName
+								: null,
 					},
 				),
 				201,
@@ -417,8 +433,18 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 	);
 	contentRoutes.put(
 		"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/upload-parts/:partNumber",
-		async (c) =>
-			result(
+		async (c) => {
+			const partNumber = Number(routeParam(c, "partNumber"));
+			const numberRefusal = uploadPartRefusal({
+				partNumber,
+				sizeBytes: 0,
+				otherPartsBytes: 0,
+			});
+			if (numberRefusal) return c.json({ error: { code: numberRefusal } }, 413);
+			const bytes = await readUploadPartBody(c.req.raw, UPLOAD_PART_MAX_BYTES);
+			if (bytes === null)
+				return c.json({ error: { code: "part_too_large" } }, 413);
+			return result(
 				c,
 				await uploadStyleGuideReferenceVideoPart(
 					{ ...deps(c) },
@@ -427,12 +453,13 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 						tenantId: routeParam(c, "tenantId"),
 						styleGuideId: routeParam(c, "styleGuideId"),
 						referenceVideoId: routeParam(c, "referenceVideoId"),
-						partNumber: Number(routeParam(c, "partNumber")),
-						bytes: new Uint8Array(await c.req.arrayBuffer()),
+						partNumber,
+						bytes,
 					},
 				),
 				200,
-			),
+			);
+		},
 	);
 	contentRoutes.post(
 		"/style-guides/:styleGuideId/reference-videos/:referenceVideoId/upload-parts/complete",
@@ -580,8 +607,18 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 	);
 	contentRoutes.put(
 		"/source-media/:sourceMediaId/upload-parts/:partNumber",
-		async (c) =>
-			result(
+		async (c) => {
+			const partNumber = Number(routeParam(c, "partNumber"));
+			const numberRefusal = uploadPartRefusal({
+				partNumber,
+				sizeBytes: 0,
+				otherPartsBytes: 0,
+			});
+			if (numberRefusal) return c.json({ error: { code: numberRefusal } }, 413);
+			const bytes = await readUploadPartBody(c.req.raw, UPLOAD_PART_MAX_BYTES);
+			if (bytes === null)
+				return c.json({ error: { code: "part_too_large" } }, 413);
+			return result(
 				c,
 				await uploadSourceMediaPart(
 					{ ...deps(c) },
@@ -589,12 +626,13 @@ export const createContentRoutes = (ports: ContentAiPorts) => {
 						actor: actorFor(c),
 						tenantId: routeParam(c, "tenantId"),
 						sourceMediaId: routeParam(c, "sourceMediaId"),
-						partNumber: Number(routeParam(c, "partNumber")),
-						bytes: new Uint8Array(await c.req.arrayBuffer()),
+						partNumber,
+						bytes,
 					},
 				),
 				200,
-			),
+			);
+		},
 	);
 	contentRoutes.post(
 		"/source-media/:sourceMediaId/upload-parts/complete",

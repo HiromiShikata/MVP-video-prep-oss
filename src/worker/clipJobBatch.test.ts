@@ -6,7 +6,8 @@ import {
 	mediaFixture,
 	tenantId,
 } from "../../tests/support/clipTestDoubles";
-import { CLIP_QUEUE_MAX_RETRIES, handleClipJobBatch } from "./index";
+import { handleClipJobBatch } from "./index";
+import { CLIP_QUEUE_MAX_RETRIES } from "./clipQueueRetries";
 import type { WorkerEnv } from "./env";
 import type { ClipDependencies } from "./clipDependencies";
 
@@ -81,6 +82,7 @@ describe("clip job batch failures", () => {
 		expect(fakes.state.media.get("media-a")?.processingState).toEqual({
 			kind: "failed",
 			reason: CLIP_JOB_FAILED_REASON,
+			reasonCode: "job_failed",
 		});
 	});
 	it("retries and logs when the media cannot be moved to failed on the last delivery", async () => {

@@ -7,6 +7,7 @@ compatibility_flags = ["nodejs_compat"]
 directory = "./dist/web"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"
@@ -38,6 +39,7 @@ crons = ["0 0 * * *"]
 
 # Retention deletion stays off in every environment until the owner approves it (see README, Deploy).
 [vars]
+TRANSCRIPTION_DAILY_LIMIT_MINUTES = "180"
 RETENTION_DELETION_ENABLED = "false"
 
 # The deployed environment declares its own bindings, triggers and vars, because
@@ -46,6 +48,7 @@ RETENTION_DELETION_ENABLED = "false"
 directory = "./dist/web"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
 
 [[env.production.d1_databases]]
 binding = "DB"

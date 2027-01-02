@@ -12,6 +12,7 @@ export const failureStatus: Readonly<
 	Record<string, { status: ContentfulStatusCode; code: string }>
 > = {
 	invalid_credentials: { status: 401, code: "invalid_credentials" },
+	too_many_sign_in_attempts: { status: 429, code: "too_many_sign_in_attempts" },
 	unauthenticated: { status: 401, code: "unauthenticated" },
 	other_tenant: { status: 404, code: "not_found" },
 	suspended_user: { status: 403, code: "suspended_user" },
@@ -46,6 +47,7 @@ export const failureStatus: Readonly<
 	},
 	tenant_mismatch: { status: 422, code: "validation_failed" },
 	already_suspended: { status: 409, code: "already_suspended" },
+	self_suspension: { status: 409, code: "self_suspension" },
 	tenant_user_not_found: { status: 404, code: "not_found" },
 	organization_target_not_found: { status: 404, code: "not_found" },
 	role_target_not_found: { status: 404, code: "not_found" },

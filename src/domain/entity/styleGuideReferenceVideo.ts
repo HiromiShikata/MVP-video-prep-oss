@@ -7,6 +7,7 @@ export type StyleGuideReferenceVideo = {
 	durationSeconds: number;
 	kind: "finished";
 	contentType?: string;
+	fileName?: string | null;
 };
 
 export const createStyleGuideReferenceVideo = (

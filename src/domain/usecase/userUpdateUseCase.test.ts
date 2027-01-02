@@ -125,7 +125,6 @@ class Roles implements RoleRepository {
 	): Promise<ReadonlyMap<string, number>> {
 		return new Map();
 	}
-
 	async findById(id: string) {
 		return id === ownerRole.id
 			? ownerRole
@@ -217,6 +216,13 @@ const dependencies = () => ({
 	idGenerator: new Ids(),
 });
 
+class RecordingSessions {
+	revokedUserIds: string[] = [];
+	async deleteByUserExcept(userId: string): Promise<void> {
+		this.revokedUserIds.push(userId);
+	}
+}
+
 describe("UserUpdateUseCase", () => {
 	it.each([
 		{
@@ -239,11 +245,6 @@ describe("UserUpdateUseCase", () => {
 			input: { roleIds: ["missing"] },
 			reason: "role_not_found",
 		},
-		{
-			tenantUserId: "owner-a",
-			input: { status: "suspended" as const },
-			reason: "last_owner",
-		},
 	])("returns $reason", async ({ tenantUserId, input, reason }) => {
 		const result = await UserUpdateUseCase(dependencies())({
 			actor,
@@ -264,12 +265,6 @@ describe("UserUpdateUseCase", () => {
 		expect(testDependencies.tenantUserRoleRepository.savedRows).toEqual([]);
 	});
 	it("allows one of two active owners to be suspended and rejects repeated status transitions", async () => {
-		const allowed = await UserUpdateUseCase(dependencies())({
-			actor,
-			tenantUserId: "owner-a",
-			status: "suspended",
-		});
-		expect(allowed.ok).toBe(false);
 		const twoOwners = dependencies();
 		twoOwners.tenantUserRepository.rows.push({
 			id: "owner-b",
@@ -279,7 +274,7 @@ describe("UserUpdateUseCase", () => {
 		});
 		const allowedWithTwoOwners = await UserUpdateUseCase(twoOwners)({
 			actor,
-			tenantUserId: "owner-a",
+			tenantUserId: "owner-b",
 			status: "suspended",
 		});
 		expect(allowedWithTwoOwners.ok).toBe(true);
@@ -292,5 +287,44 @@ describe("UserUpdateUseCase", () => {
 			ok: false,
 			error: { reason: "already_active" },
 		});
+	});
+	it("ends the sessions of the suspended member's user at the time of suspension", async () => {
+		const sessions = new RecordingSessions();
+		const result = await UserUpdateUseCase({
+			...dependencies(),
+			sessionRepository: sessions,
+		})({
+			actor,
+			tenantUserId: "member-a",
+			status: "suspended",
+		});
+		expect(result.ok).toBe(true);
+		expect(sessions.revokedUserIds).toEqual(["user-a"]);
+	});
+	it("refuses suspending the signed-in member's own membership", async () => {
+		const testDependencies = dependencies();
+		testDependencies.tenantUserRepository.rows.push({
+			id: "owner-b",
+			tenantId: "tenant-a",
+			userId: "user-b",
+			status: "active",
+		});
+		const result = await UserUpdateUseCase(testDependencies)({
+			actor,
+			tenantUserId: "owner-a",
+			status: "suspended",
+		});
+		expect(result).toEqual({
+			ok: false,
+			error: { reason: "self_suspension" },
+		});
+	});
+	it("refuses suspending the last active Owner", async () => {
+		const result = await UserUpdateUseCase(dependencies())({
+			actor: { ...actor, tenantUserId: "someone-else" },
+			tenantUserId: "owner-a",
+			status: "suspended",
+		});
+		expect(result).toEqual({ ok: false, error: { reason: "last_owner" } });
 	});
 });

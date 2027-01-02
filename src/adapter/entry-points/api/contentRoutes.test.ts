@@ -69,6 +69,9 @@ const createSchema = async (db: D1Database) => {
 		"0006_clip_export_candidate_ids.sql",
 		"0007_clip_export_creations.sql",
 		"0008_clip_export_file_name.sql",
+		"0009_style_guide_reference_video_file_name.sql",
+		"0020_sign_in_attempts.sql",
+		"0021_transcription_daily_usage.sql",
 	]);
 	await db.batch([
 		db.prepare(
@@ -119,6 +122,7 @@ const segments: readonly TranscriptSegment[] = [
 const aiCalls = { image: 0, transcription: 0 };
 let aiFailure: ExternalServiceError | null = null;
 const imageReader: ImageReader = {
+	readSubtitlePosition: async () => ({ ok: true as const, value: null }),
 	readObservation: async () => {
 		aiCalls.image += 1;
 		if (aiFailure) return { ok: false, error: aiFailure };
@@ -222,6 +226,55 @@ describe("contentRoutes", () => {
 		aiCalls.image = 0;
 		aiCalls.transcription = 0;
 		aiFailure = null;
+	});
+	it.each([
+		{ name: "a chosen file name", fileName: "reference-example.mp4" },
+		{ name: "an unknown legacy file name", fileName: null },
+	])("returns $name in the reference video list", async ({ fileName }) => {
+		const { env: rawEnv, dispose } = await platformEnv();
+		const env = toEnv(rawEnv);
+		try {
+			await applyDatabaseSetup(env.DB);
+			const currentActor = actor(["create", "view", "register"]);
+			const guideResponse = await request(
+				"/api/tenants/tenant-a/style-guides",
+				{
+					method: "POST",
+					body: JSON.stringify({ name: "Example Guide" }),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			const guide = (await guideResponse.json()) as { id: string };
+			const register = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						durationSeconds: 42,
+						contentType: "video/mp4",
+						fileName,
+					}),
+					headers: { "content-type": "application/json" },
+				},
+				currentActor,
+				env,
+			);
+			expect(register.status).toBe(201);
+			const list = await request(
+				`/api/tenants/tenant-a/style-guides/${guide.id}/reference-videos`,
+				{},
+				currentActor,
+				env,
+			);
+			expect(await list.json()).toMatchObject({
+				items: [expect.objectContaining({ fileName })],
+				total: 1,
+			});
+		} finally {
+			await dispose();
+		}
 	});
 	it("returns the error envelope for every route without an actor", async () => {
 		const paths = [
@@ -328,9 +381,9 @@ describe("contentRoutes", () => {
 			);
 			expect(created.status).toBe(201);
 
-			const findByIdFailure = vi
-				.spyOn(D1StyleGuideRepository.prototype, "findById")
-				.mockResolvedValueOnce(null);
+			const findRulesFailure = vi
+				.spyOn(D1StyleGuideRepository.prototype, "findRules")
+				.mockRejectedValueOnce(new Error("rules repository failure"));
 			try {
 				const response = await request(
 					"/api/tenants/tenant-a/style-guides",
@@ -338,12 +391,25 @@ describe("contentRoutes", () => {
 					actor(["view"]),
 					env,
 				);
-				expect(response.status).toBe(404);
-				const body = await response.json();
-				expect(body).toEqual({ error: { code: "not_found" } });
-				expect(body).not.toHaveProperty("items");
-			} finally {
+				expect(response.status).toBe(500);
+				expect(response.status).not.toBe(200);
+				findRulesFailure.mockRestore();
+				const findByIdFailure = vi
+					.spyOn(D1StyleGuideRepository.prototype, "findById")
+					.mockResolvedValueOnce(null);
+				const missingResponse = await request(
+					"/api/tenants/tenant-a/style-guides",
+					{},
+					actor(["view"]),
+					env,
+				);
+				expect(missingResponse.status).toBe(404);
+				const missingBody = await missingResponse.json();
+				expect(missingBody).toEqual({ error: { code: "not_found" } });
+				expect(missingBody).not.toHaveProperty("items");
 				findByIdFailure.mockRestore();
+			} finally {
+				vi.restoreAllMocks();
 			}
 		} finally {
 			await dispose();
@@ -1590,6 +1656,57 @@ describe("contentRoutes", () => {
 					)
 				).status,
 			).toBe(200);
+		} finally {
+			await dispose();
+		}
+	});
+});
+
+describe("contentRoutes upload part limits", () => {
+	const MiB = 1024 * 1024;
+	const sourceMediaPart = (partNumber: string) =>
+		`/api/tenants/tenant-a/source-media/media-a/upload-parts/${partNumber}`;
+	const referenceVideoPart = (partNumber: string) =>
+		"/api/tenants/tenant-a/style-guides/guide-a/reference-videos/video-a/upload-parts/" +
+		partNumber;
+
+	it.each([
+		{
+			name: "a source media part above 10000",
+			path: sourceMediaPart("10001"),
+			body: new Uint8Array([1]),
+			code: "part_number_out_of_range",
+		},
+		{
+			name: "a reference video part above 10000",
+			path: referenceVideoPart("10001"),
+			body: new Uint8Array([1]),
+			code: "part_number_out_of_range",
+		},
+		{
+			name: "a source media part over the 8 MiB part size",
+			path: sourceMediaPart("1"),
+			body: new Uint8Array(8 * MiB + 1),
+			code: "part_too_large",
+		},
+		{
+			name: "a reference video part over the 8 MiB part size",
+			path: referenceVideoPart("1"),
+			body: new Uint8Array(8 * MiB + 1),
+			code: "part_too_large",
+		},
+	])("answers 413 $code for $name", async ({ path, body, code }) => {
+		const { env: rawEnv, dispose } = await platformEnv();
+		const env = toEnv(rawEnv);
+		try {
+			const response = await request(
+				path,
+				{ method: "PUT", body },
+				actor(["register"]),
+				env,
+			);
+			expect(response.status).toBe(413);
+			expect(await response.json()).toEqual({ error: { code } });
 		} finally {
 			await dispose();
 		}

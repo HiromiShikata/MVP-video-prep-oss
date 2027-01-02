@@ -27,6 +27,9 @@ const meta = {
 			},
 			{ key: "exports", label: "書き出し", href: "#exports", isCurrent: false },
 		],
+		tenantName: "Example Tenant",
+		tenantsHref: "#tenants",
+		isSuperAdmin: false,
 		userName: "表示名",
 		userMenuItems: [
 			{ key: "profile", label: "プロフィール", href: "#profile" },
@@ -34,6 +37,7 @@ const meta = {
 		],
 		isSidebarOpen: false,
 		onToggleSidebar: () => undefined,
+		onCloseSidebar: () => undefined,
 		children: <p className="text-muted-foreground">項目がまだありません。</p>,
 	},
 } satisfies Meta<typeof AppShell>;

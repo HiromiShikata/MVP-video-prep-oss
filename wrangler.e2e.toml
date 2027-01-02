@@ -1,0 +1,28 @@
+name = "stylecut"
+main = "e2e/worker/fakeAiEntry.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist/web"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stylecut"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "stylecut-media"
+
+[[queues.producers]]
+binding = "CLIP_QUEUE"
+queue = "stylecut-clip-jobs"
+
+[[queues.consumers]]
+queue = "stylecut-clip-jobs"
+max_retries = 3

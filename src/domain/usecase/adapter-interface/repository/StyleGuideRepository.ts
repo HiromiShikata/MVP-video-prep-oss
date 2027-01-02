@@ -40,5 +40,9 @@ export interface StyleGuideRepository {
 
 export type SourceMediaUploadSession = {
 	storageUploadId: string;
-	uploadedParts: readonly { partNumber: number; etag: string }[];
+	uploadedParts: readonly {
+		partNumber: number;
+		etag: string;
+		sizeBytes: number;
+	}[];
 };

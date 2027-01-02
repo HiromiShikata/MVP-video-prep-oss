@@ -8,7 +8,7 @@ export const parseCsv = (text: string): readonly CsvRecord[] => {
 	let cells: string[] = [];
 	let cell = "";
 	let inQuotes = false;
-	let lineNumber = 1;
+	let rowNumber = 1;
 	let recordLine = 1;
 	let index = 0;
 	const endCell = () => {
@@ -32,7 +32,7 @@ export const parseCsv = (text: string): readonly CsvRecord[] => {
 				inQuotes = false;
 			} else {
 				if (char === "\n") {
-					lineNumber += 1;
+					rowNumber += 1;
 				}
 				cell += char;
 			}
@@ -43,12 +43,12 @@ export const parseCsv = (text: string): readonly CsvRecord[] => {
 		} else if (char === "\r" && text[index + 1] === "\n") {
 			index += 1;
 			endRecord();
-			lineNumber += 1;
-			recordLine = lineNumber;
+			rowNumber += 1;
+			recordLine = rowNumber;
 		} else if (char === "\n") {
 			endRecord();
-			lineNumber += 1;
-			recordLine = lineNumber;
+			rowNumber += 1;
+			recordLine = rowNumber;
 		} else {
 			cell += char;
 		}

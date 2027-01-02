@@ -86,7 +86,6 @@ class Roles implements RoleRepository {
 	): Promise<ReadonlyMap<string, number>> {
 		return new Map();
 	}
-
 	async findById() {
 		return null;
 	}

@@ -58,6 +58,10 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					}),
 				},
 				imageReader: {
+					readSubtitlePosition: async () => ({
+						ok: true as const,
+						value: null,
+					}),
 					readObservation: async () => ({
 						ok: true,
 						value: {
@@ -109,6 +113,10 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					}),
 				},
 				imageReader: {
+					readSubtitlePosition: async () => ({
+						ok: true as const,
+						value: null,
+					}),
 					readObservation: async () => ({
 						ok: true,
 						value: {
@@ -149,6 +157,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 			},
 		};
 		const imageReader: ImageReader = {
+			readSubtitlePosition: async () => ({ ok: true as const, value: null }),
 			readObservation: async () => {
 				observationCalls += 1;
 				return { ok: true, value: observation };
@@ -246,6 +255,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 			}),
 		};
 		const imageReader: ImageReader = {
+			readSubtitlePosition: async () => ({ ok: true as const, value: null }),
 			readObservation: async () => ({
 				ok: true,
 				value: {

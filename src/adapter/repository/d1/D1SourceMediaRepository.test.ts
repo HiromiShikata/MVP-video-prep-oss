@@ -51,6 +51,43 @@ afterAll(async () => {
 });
 
 describe("D1SourceMediaRepository", () => {
+	it("decodes a failed row written before failure reason codes without a code", async () => {
+		const { env: rawEnv, dispose } = await getPlatformProxy({
+			persist: false,
+			remoteBindings: false,
+		});
+		const env = toEnv(rawEnv);
+		try {
+			await applyMigration(env.DB);
+			await env.DB.prepare(
+				"INSERT INTO source_media (id, tenant_id, name, file_key, duration_seconds, processing_state_json, rights_confirmed_at, registered_by_tenant_user_id, registered_at, retention_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			)
+				.bind(
+					"media-old-failure",
+					"tenant-a",
+					"Old failure",
+					"source/old-failure",
+					60,
+					JSON.stringify({ kind: "failed", reason: "old English reason" }),
+					"2026-01-01T00:00:00Z",
+					"user-a",
+					"2026-01-01T00:00:00Z",
+					"2026-02-01T00:00:00Z",
+				)
+				.run();
+			const media = await new D1SourceMediaRepository(env.DB).findById(
+				"tenant-a",
+				"media-old-failure",
+			);
+			expect(media?.processingState).toEqual({
+				kind: "failed",
+				reason: "old English reason",
+			});
+		} finally {
+			await dispose();
+		}
+	});
+
 	it("round-trips media, upload sessions, expiry queries, and deletion", async () => {
 		if (platform === undefined) throw new Error("Platform was not started");
 		const env = toEnv(platform.env as Record<string, unknown>);
@@ -71,14 +108,14 @@ describe("D1SourceMediaRepository", () => {
 		await repository.save(media);
 		await repository.saveUploadSession("tenant-a", "media-a", {
 			storageUploadId: "upload-a",
-			uploadedParts: [{ partNumber: 1, etag: "etag-1" }],
+			uploadedParts: [{ partNumber: 1, etag: "etag-1", sizeBytes: 1 }],
 		});
 		expect(await repository.findById("tenant-a", "media-a")).toEqual(media);
 		expect(await repository.findById("tenant-b", "media-a")).toBeNull();
 		expect(await repository.findAll("tenant-a")).toEqual([media]);
 		expect(await repository.findUploadSession("tenant-a", "media-a")).toEqual({
 			storageUploadId: "upload-a",
-			uploadedParts: [{ partNumber: 1, etag: "etag-1" }],
+			uploadedParts: [{ partNumber: 1, etag: "etag-1", sizeBytes: 1 }],
 		});
 		expect(
 			(await repository.findExpired("2026-02-01T00:00:00Z")).map(
@@ -92,4 +129,32 @@ describe("D1SourceMediaRepository", () => {
 		await repository.delete("media-a");
 		expect(await repository.findById("tenant-a", "media-a")).toBeNull();
 	});
+
+	it("reads a session stored before part sizes were kept as full-size parts", async () => {
+		if (platform === undefined) throw new Error("Platform was not started");
+		const env = toEnv(platform.env as Record<string, unknown>);
+		const tables = await env.DB.prepare(
+			"SELECT name FROM sqlite_master WHERE name = 'source_media_upload_sessions'",
+		).first();
+		if (tables === null) await applyMigration(env.DB);
+		await env.DB.prepare(
+			"INSERT INTO source_media_upload_sessions VALUES (?,?,?,?)",
+		)
+			.bind(
+				"tenant-legacy",
+				"media-legacy",
+				"upload-legacy",
+				JSON.stringify([{ partNumber: 1, etag: "etag-1" }]),
+			)
+			.run();
+		const repository = new D1SourceMediaRepository(env.DB);
+		expect(
+			await repository.findUploadSession("tenant-legacy", "media-legacy"),
+		).toEqual({
+			storageUploadId: "upload-legacy",
+			uploadedParts: [
+				{ partNumber: 1, etag: "etag-1", sizeBytes: 8 * 1024 * 1024 },
+			],
+		});
+	}, 120_000);
 });

@@ -1,3 +1,3 @@
 export type ExternalServiceError = {
-	reason: "service_failed" | "limit_reached";
+	reason: "service_failed" | "limit_reached" | "daily_limit_reached";
 };

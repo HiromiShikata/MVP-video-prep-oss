@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from "react";
+import { ApiError } from "./apiClient";
+import { browserApiClient } from "./browserApiClient";
+import type { ResourceState } from "./resourceState";
+import {
+	RESOURCE_POLL_INTERVAL_MS,
+	type ResourcePolling,
+	shouldPollResource,
+} from "./resourcePolling";
+
+const failureMessage = (error: unknown, fallback: string): string =>
+	error instanceof ApiError && error.status === 0
+		? "通信できませんでした。時間をおいて再度お試しください。"
+		: fallback;
+
+export function useApiResource<T>(
+	path: string,
+	fallbackMessage: string,
+	polling?: ResourcePolling<T>,
+): { state: ResourceState<T>; reload: () => void } {
+	const [state, setState] = useState<ResourceState<T>>({ status: "loading" });
+
+	const fetchAndSet = useCallback(
+		(showLoading: boolean) => {
+			if (showLoading) {
+				setState({ status: "loading" });
+			}
+			browserApiClient.request<T>({ method: "GET", path }).then(
+				(data) => setState({ status: "loaded", data }),
+				(error: unknown) =>
+					setState({
+						status: "failed",
+						message: failureMessage(error, fallbackMessage),
+					}),
+			);
+		},
+		[path, fallbackMessage],
+	);
+
+	const reload = useCallback(() => fetchAndSet(true), [fetchAndSet]);
+
+	useEffect(() => {
+		fetchAndSet(true);
+	}, [fetchAndSet]);
+
+	const shouldPoll = shouldPollResource(state, polling);
+
+	useEffect(() => {
+		if (!shouldPoll || state.status !== "loaded") {
+			return;
+		}
+		const timer = setTimeout(
+			() => fetchAndSet(false),
+			RESOURCE_POLL_INTERVAL_MS,
+		);
+		return () => clearTimeout(timer);
+	}, [shouldPoll, state, fetchAndSet]);
+
+	return { state, reload };
+}

@@ -61,7 +61,6 @@ class Roles implements RoleRepository {
 	): Promise<ReadonlyMap<string, number>> {
 		return new Map();
 	}
-
 	rows: Role[] = [];
 	async findById(id: string) {
 		return this.rows.find((role) => role.id === id) ?? null;

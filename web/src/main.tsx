@@ -3,8 +3,7 @@ import "@fontsource/noto-sans-jp/700.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./theme.css";
-import { AppShellScreen } from "./screens/app-shell";
-import { DashboardScreen } from "./screens/dashboard";
+import { App } from "./App";
 
 const root = document.getElementById("root");
 if (root === null) {
@@ -13,8 +12,6 @@ if (root === null) {
 
 createRoot(root).render(
 	<StrictMode>
-		<AppShellScreen>
-			<DashboardScreen />
-		</AppShellScreen>
+		<App />
 	</StrictMode>,
 );

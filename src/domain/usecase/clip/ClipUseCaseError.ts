@@ -13,6 +13,7 @@ export type ClipUseCaseError = {
 		| "style_guide_missing"
 		| "service_failed"
 		| "limit_reached"
+		| "daily_limit_reached"
 		| "subtitle_lines_missing";
 	detail?: string;
 };
