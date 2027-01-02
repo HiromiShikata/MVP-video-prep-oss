@@ -3,7 +3,6 @@ import { isAcceptedVideoFile } from "../../../format/videoFile";
 export type SourceMediaRegistrationForm = {
 	name: string;
 	file: File | null;
-	/** The rights consent. Registration is refused without it. */
 	rightsConfirmed: boolean;
 };
 

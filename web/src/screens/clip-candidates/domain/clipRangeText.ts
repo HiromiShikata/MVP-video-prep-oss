@@ -5,7 +5,6 @@ import {
 } from "../../../../../src/domain/entity/clipCandidate";
 import { parseClipSeconds } from "../../../format/timecode";
 
-/** The start and end as the user typed them, in `HH:MM:SS`. */
 export type ClipRangeText = {
 	startText: string;
 	endText: string;
@@ -21,7 +20,6 @@ const rangeErrorMessage: Record<ClipRangeError["reason"], string> = {
 	not_finite: "時間は数字で入力します。",
 };
 
-/** Turns the typed start and end into a range that the domain accepts. */
 export const parseClipRangeText = (
 	text: ClipRangeText,
 	sourceDurationSeconds: number,

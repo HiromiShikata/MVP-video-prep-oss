@@ -27,7 +27,6 @@ export type SubtitleEditorViewProps = {
 	canEdit: boolean;
 	state: ResourceState<ClipSubtitlesResponse>;
 	lines: ReadonlyArray<EditableSubtitleLine>;
-	/** The message of each line that has a problem, keyed by its zero-based index. */
 	lineErrors: Readonly<Record<number, string>>;
 	notice: string | null;
 	isBusy: boolean;
@@ -42,13 +41,10 @@ export type SubtitleEditorViewProps = {
 	) => void;
 	onAddLine: () => void;
 	onRemoveLine: (index: number) => void;
-	/** The registered video, played over the candidate's range. */
 	sourceMediaUrl: string;
 	playback: PlaybackRequest | null;
-	/** The saved lines on the video's timeline, shown over the picture. */
 	cues: ReadonlyArray<SubtitleCue>;
 	subtitlePosition: SubtitlePosition;
-	/** Plays the range from the start of the line at this index. */
 	onPlayLine: (index: number) => void;
 };
 

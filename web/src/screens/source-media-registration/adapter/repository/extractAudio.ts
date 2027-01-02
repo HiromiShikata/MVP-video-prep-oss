@@ -9,7 +9,6 @@ import {
 } from "mediabunny";
 import type { AudioChunkPlan } from "../../domain/audioChunks";
 
-/** The audio sample rate and channel count the transcription needs. */
 const TARGET_SAMPLE_RATE = 16000;
 const TARGET_CHANNELS = 1;
 
@@ -23,10 +22,6 @@ const UNDECODABLE_MESSAGE =
 const UNREADABLE_MESSAGE =
 	"動画を読み込めませんでした。別のファイルを選んでください。";
 
-/**
- * Reads the video in the browser: it must have an audio track the browser can
- * decode. Returns the duration the browser reads from the file.
- */
 export const checkAudioTrack = async (file: Blob): Promise<AudioCheck> => {
 	const input = new Input({
 		formats: ALL_FORMATS,
@@ -48,10 +43,6 @@ export const checkAudioTrack = async (file: Blob): Promise<AudioCheck> => {
 	}
 };
 
-/**
- * Converts one chunk of the video's audio to 16 kHz mono WAV bytes. The video
- * track is dropped from the output.
- */
 export const extractAudioChunk = async (
 	file: Blob,
 	chunk: AudioChunkPlan,

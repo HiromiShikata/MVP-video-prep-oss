@@ -4,7 +4,6 @@ import type { OrganizationNameBody } from "../../domain/organizationForm";
 const organizationsPath = (tenantId: string): string =>
 	`/api/tenants/${encodeURIComponent(tenantId)}/organizations`;
 
-/** `POST /api/tenants/{tenantId}/organizations` creates an organization. */
 export const createOrganization = (
 	tenantId: string,
 	body: OrganizationNameBody,
@@ -15,7 +14,6 @@ export const createOrganization = (
 		body,
 	});
 
-/** `PATCH /api/tenants/{tenantId}/organizations/{id}` renames an organization. */
 export const renameOrganization = (
 	tenantId: string,
 	organizationId: string,

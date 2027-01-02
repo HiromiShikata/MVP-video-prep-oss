@@ -5,13 +5,11 @@ export const acceptedVideoMimeTypes: ReadonlyArray<string> = [
 	"video/quicktime",
 ];
 
-/** The file input's `accept` value, so the picker offers only accepted files. */
 export const videoFileInputAccept = [
 	...acceptedVideoExtensions,
 	...acceptedVideoMimeTypes,
 ].join(",");
 
-/** A file is accepted when its extension or its MIME type is MP4 or MOV. */
 export const isAcceptedVideoFile = (file: {
 	name: string;
 	type: string;
@@ -23,11 +21,6 @@ export const isAcceptedVideoFile = (file: {
 	return byExtension || acceptedVideoMimeTypes.includes(file.type);
 };
 
-/**
- * The content type the server stores with a source media. Only MP4 and MOV are
- * accepted, so the type comes from the MIME type when it names one, and from
- * the extension otherwise. Null when the file is not an accepted video.
- */
 export const acceptedVideoContentTypeOf = (file: {
 	name: string;
 	type: string;

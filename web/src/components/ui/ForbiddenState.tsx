@@ -4,7 +4,6 @@ export type ForbiddenStateProps = {
 	title: string;
 };
 
-/** Shown in place of a screen the signed-in member has no permission to view. */
 export function ForbiddenState({ title }: ForbiddenStateProps) {
 	return (
 		<div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-background p-8 text-center">

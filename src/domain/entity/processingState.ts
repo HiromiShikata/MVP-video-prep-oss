@@ -22,7 +22,6 @@ export type ProcessingState =
 			stage?: ProcessingStage;
 	  };
 
-/** True while the queue still works on the state, so a screen showing it reads it again. */
 export const isProcessingActive = (state: ProcessingState): boolean =>
 	state.kind === "waiting" || state.kind === "processing";
 
@@ -51,7 +50,6 @@ const failureCodeValues: readonly ProcessingFailureCode[] = [
 	"unknown",
 ];
 
-/** A stored state without a valid code keeps no code, so a legacy row is not given one. */
 export const decodeProcessingState = (value: unknown): ProcessingState => {
 	if (typeof value !== "object" || value === null) return { kind: "waiting" };
 	const state = value as Record<string, unknown>;

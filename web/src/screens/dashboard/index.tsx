@@ -20,7 +20,6 @@ export function DashboardScreen({ tenantId }: DashboardScreenProps) {
 	return <DashboardView state={viewState} onRetry={reload} />;
 }
 
-/** A response missing a count fails the screen instead of showing a card without a number. */
 const toViewState = (
 	state: ResourceState<DashboardResponse>,
 	tenantId: string,

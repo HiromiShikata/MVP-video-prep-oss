@@ -25,7 +25,6 @@ export function ExportsScreen({ tenantId, session }: ExportsScreenProps) {
 	const [notice, setNotice] = useState<string | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 
-	/** Starts one export job, then reloads the history so it shows the job. */
 	const startExport = (request: ExportCreateRequest, failure: string) => {
 		setIsBusy(true);
 		setNotice(null);

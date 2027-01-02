@@ -12,7 +12,6 @@ import type { ExternalServiceError } from "../../../domain/usecase/adapter-inter
 import type { TranscriptSegment } from "../../../domain/entity/sourceMediaTranscript";
 import type { TranscriptionUsageRepository } from "../../../domain/usecase/adapter-interface/repository/TranscriptionUsageRepository";
 
-/** Refuses a transcription before the model is called once the day's audio total would pass the limit. */
 export class DailyLimitedTranscriptionService implements TranscriptionService {
 	constructor(
 		private readonly d: {

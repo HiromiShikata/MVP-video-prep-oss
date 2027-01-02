@@ -1,8 +1,3 @@
-/**
- * Reads the length of a chosen video from its metadata in the browser, so the
- * user never types it. The result is whole seconds; the promise rejects when
- * the browser cannot read the metadata.
- */
 export const readVideoDurationSeconds = (file: File): Promise<number> =>
 	new Promise((resolve, reject) => {
 		const url = URL.createObjectURL(file);

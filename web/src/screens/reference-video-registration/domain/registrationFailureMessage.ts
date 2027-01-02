@@ -1,7 +1,6 @@
 import { ApiError } from "../../../api/apiClient";
 import { uploadRefusalMessage } from "../../source-media-registration/domain/uploadLimits";
 
-/** The message shown when a reference video is not registered; refusals share the source-media wording. */
 export const registrationFailureMessage = (error: unknown): string => {
 	if (error instanceof ApiError) {
 		const refusal = uploadRefusalMessage(error.code);

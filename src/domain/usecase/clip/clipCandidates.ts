@@ -66,7 +66,6 @@ export const loadCandidateForAccess = async (
 		: fail({ reason: "forbidden" });
 };
 
-/** The candidates of one media with the media's name and length, which the editing screen needs. */
 export type ClipCandidateList = {
 	sourceMedia: { id: string; name: string; durationSeconds: number };
 	candidates: readonly ClipCandidate[];

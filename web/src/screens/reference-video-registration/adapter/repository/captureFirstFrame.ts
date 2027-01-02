@@ -1,8 +1,3 @@
-/**
- * Draws the first frame (0 seconds) of a chosen video onto a canvas in the
- * browser and returns it as PNG bytes. The promise rejects when the browser
- * cannot decode the frame.
- */
 export const captureFirstFrame = (file: File): Promise<Uint8Array> =>
 	new Promise((resolve, reject) => {
 		const url = URL.createObjectURL(file);

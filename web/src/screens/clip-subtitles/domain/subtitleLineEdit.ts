@@ -9,7 +9,6 @@ import {
 	parseSubtitleMilliseconds,
 } from "../../../format/timecode";
 
-/** One subtitle line as the user edits it: times and text as typed. */
 export type EditableSubtitleLine = {
 	key: string;
 	startText: string;
@@ -29,7 +28,6 @@ export const toEditableSubtitleLines = (
 		text: line.text,
 	}));
 
-/** Appends an empty line that starts where the last one ends. */
 export const addSubtitleLine = (
 	lines: ReadonlyArray<EditableSubtitleLine>,
 ): ReadonlyArray<EditableSubtitleLine> => {
@@ -45,7 +43,6 @@ export const addSubtitleLine = (
 	];
 };
 
-/** A subtitle keeps one line of text: a line break from typing or pasting is removed. */
 export const toSingleLineText = (typed: string): string =>
 	typed.replace(/\r?\n/g, "");
 
@@ -78,10 +75,6 @@ export type SubtitleLinesParseResult =
 	| { ok: true; lines: ReadonlyArray<SubtitleLineInput> }
 	| { ok: false; errors: Readonly<Record<number, string>> };
 
-/**
- * Turns the typed lines into the input the domain accepts. Each error is keyed
- * by the zero-based index of the line it belongs to.
- */
 export const parseEditableSubtitleLines = (
 	lines: ReadonlyArray<EditableSubtitleLine>,
 ): SubtitleLinesParseResult => {

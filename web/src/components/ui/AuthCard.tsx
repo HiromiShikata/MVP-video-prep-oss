@@ -13,7 +13,6 @@ export type AuthCardProps = {
 	children: ReactNode;
 };
 
-/** The centered layout of the screens shown before sign-in. */
 export function AuthCard({
 	productName,
 	title,

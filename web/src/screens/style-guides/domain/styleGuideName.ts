@@ -1,6 +1,5 @@
 export type StyleGuideNameError = "name_empty";
 
-/** A style guide needs a name before it can be created. */
 export const validateStyleGuideName = (
 	name: string,
 ): StyleGuideNameError | null => (name.trim() === "" ? "name_empty" : null);

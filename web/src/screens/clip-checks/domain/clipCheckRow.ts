@@ -57,7 +57,6 @@ const positionLabel: Record<SubtitlePosition, string> = {
 	bottom: "下",
 };
 
-/** The criterion as the user reads it, such as `60 秒以下`. */
 export const describeRule = (rule: StyleRuleValue | null): string => {
 	if (rule === null) return "";
 	switch (rule.itemCode) {
@@ -70,7 +69,6 @@ export const describeRule = (rule: StyleRuleValue | null): string => {
 	}
 };
 
-/** What the candidate shows for the same item; `—` when it is not known yet. */
 export const describeObservation = (
 	itemCode: StyleRuleValue["itemCode"],
 	observation: ClipObservation,

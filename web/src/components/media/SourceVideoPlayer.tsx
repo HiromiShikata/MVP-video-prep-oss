@@ -11,22 +11,16 @@ import {
 } from "./playback";
 
 export type SourceVideoPlayerProps = {
-	/** The registered video, served with HTTP Range support. */
 	src: string;
-	/** The accessible name of the video. */
 	label: string;
-	/** The range to show; a new object seeks the player to its start. */
 	playback: PlaybackRequest | null;
-	/** Subtitle lines on the video's timeline, shown over the picture. */
 	cues?: ReadonlyArray<SubtitleCue>;
-	/** Where the subtitle overlay sits, as the style guide sets it. */
 	subtitlePosition?: SubtitlePosition;
 };
 
 const unplayableMessage =
 	"この動画はこのブラウザでは再生できません。別のブラウザで開いてください。";
 
-/** One video with playback controls, a current time, and a subtitle overlay. */
 export function SourceVideoPlayer({
 	src,
 	label,

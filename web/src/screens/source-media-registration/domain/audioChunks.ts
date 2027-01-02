@@ -1,4 +1,3 @@
-/** Length of one audio chunk: about five minutes of the source video. */
 export const AUDIO_CHUNK_SECONDS = 60;
 
 export type AudioChunkPlan = {
@@ -7,11 +6,6 @@ export type AudioChunkPlan = {
 	durationMs: number;
 };
 
-/**
- * Splits the audio of a video into consecutive chunks of at most
- * `chunkSeconds`. The last chunk ends at the end of the video. A video with no
- * length gives no chunks.
- */
 export const planAudioChunks = (
 	durationSeconds: number,
 	chunkSeconds: number = AUDIO_CHUNK_SECONDS,

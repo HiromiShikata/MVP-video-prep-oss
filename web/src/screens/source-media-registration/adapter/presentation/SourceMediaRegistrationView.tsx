@@ -22,7 +22,6 @@ export type SourceMediaRegistrationViewProps = {
 	breadcrumbs: ReadonlyArray<Breadcrumb>;
 	form: SourceMediaRegistrationForm;
 	errors: SourceMediaRegistrationErrors;
-	/** The length read from the chosen file, or null before it is read. */
 	durationSeconds: number | null;
 	isSending: boolean;
 	progress: SourceMediaUploadProgress | null;

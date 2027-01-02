@@ -2,7 +2,6 @@ import { browserApiClient } from "../../../../api/browserApiClient";
 import { useApiResource } from "../../../../api/useApiResource";
 import type { TenantSettingsInput } from "../../domain/tenantSettingsInput";
 
-/** The tenant as `GET /api/tenants/{tenantId}` answers it. */
 export type TenantSettingsResponse = {
 	tenant: {
 		id: string;
@@ -22,7 +21,6 @@ export const useTenantSettings = (tenantId: string) =>
 		"テナント設定を読み込めませんでした。",
 	);
 
-/** `PATCH /api/tenants/{tenantId}` saves the name and the retention days. */
 export const saveTenantSettings = (
 	tenantId: string,
 	input: TenantSettingsInput,

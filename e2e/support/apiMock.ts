@@ -38,10 +38,6 @@ export const respondJson = (route: Route, status: number, body: unknown) =>
 		body: body === undefined ? "" : JSON.stringify(body),
 	});
 
-/**
- * Answers the API in the browser, so the screens run without any server. It
- * is a test harness only; the shipped code calls the real routes.
- */
 export const mockApi = async (
 	page: Page,
 	handlers: Record<string, (route: Route) => Promise<void> | void>,

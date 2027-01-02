@@ -8,7 +8,6 @@ export type ClipCandidateTabItem = {
 	label: string;
 };
 
-/** The three tabs of the list, in display order. */
 export const clipCandidateTabs: ReadonlyArray<ClipCandidateTabItem> = [
 	{ key: "proposed", label: "確認待ち" },
 	{ key: "adopted", label: "採用" },
@@ -39,7 +38,6 @@ export const filterClipCandidatesByStatus = (
 ): ReadonlyArray<ClipCandidate> =>
 	candidates.filter((candidate) => candidate.status === status);
 
-/** The decisions a candidate in this status can still take. */
 export const clipCandidateDecisions = (
 	status: ClipCandidateStatus,
 ): ReadonlyArray<"adopt" | "exclude"> => {

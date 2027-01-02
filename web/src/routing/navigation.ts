@@ -82,7 +82,6 @@ const isCurrentPath = (
 	currentPath === href ||
 	(definition.matchesPathBelow && currentPath.startsWith(`${href}/`));
 
-/** A source's clip pages (subtitles and checks) belong to the 素材 section. */
 const isClipPathOfTenant = (tenantId: string, currentPath: string): boolean =>
 	currentPath.startsWith(
 		`/tenants/${encodeURIComponent(tenantId)}/clip-candidates/`,
@@ -95,12 +94,6 @@ const isUsersCurrentPath = (href: string, currentPath: string): boolean =>
 	currentPath.includes("/organizations/") ||
 	currentPath.endsWith("/invitations");
 
-/**
- * Lists the navigation items the signed-in user may open. An item appears only
- * when the user holds the view permission of the section it leads to. The
- * section items follow the tenant in the URL, and only when the session holds
- * that tenant (a SuperAdmin may open any tenant).
- */
 export const buildNavigationItems = (
 	session: SessionState,
 	currentPath: string,

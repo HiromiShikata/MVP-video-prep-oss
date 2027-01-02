@@ -1,7 +1,3 @@
-/**
- * Reads the length of a video file in the browser, rounded up to whole
- * seconds. This is a browser-native read, so no server call is made for it.
- */
 export const readVideoDurationSeconds = (file: Blob): Promise<number> =>
 	new Promise((resolve, reject) => {
 		const url = URL.createObjectURL(file);

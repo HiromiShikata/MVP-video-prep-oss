@@ -5,7 +5,6 @@ import type { ExternalServiceError } from "./ExternalServiceError";
 export type TranscriptionInput = {
 	sourceMediaId: string;
 	fileKey: string;
-	/** The length of the audio this call transcribes, which the daily limit charges. */
 	durationMs: number;
 };
 

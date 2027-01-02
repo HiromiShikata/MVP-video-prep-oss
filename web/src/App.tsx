@@ -38,7 +38,6 @@ import { canOperate, isSuperAdmin, type SessionState } from "./session/session";
 import { ForbiddenState } from "./components/ui/ForbiddenState";
 import type { SessionLoadState } from "./session/sessionLoadState";
 
-/** The user menu; a SuperAdmin also reaches the tenant list from it. */
 const userMenuItemsFor = (session: SessionState) => [
 	{ key: "profile", label: "プロフィール", href: routePaths.profile() },
 	...(isSuperAdmin(session)
@@ -70,7 +69,6 @@ const handleLinkClick = (event: globalThis.MouseEvent) => {
 	}
 };
 
-/** The tenant named in the URL, or null for a page outside any tenant. */
 const tenantIdOfPath = (pathname: string): string | null => {
 	const route = parseRoute(pathname, "");
 	return "tenantId" in route ? route.tenantId : null;

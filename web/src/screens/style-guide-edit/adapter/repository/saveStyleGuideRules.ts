@@ -5,11 +5,6 @@ import type {
 	StyleRuleValue,
 } from "../../../../../../src/domain/entity/styleGuideRule";
 
-/**
- * Saves each item once: a replacement for an existing rule of the same item,
- * or a new rule when the item has none yet. The items are saved one after
- * another so that a failure stops at a known item.
- */
 export const saveStyleGuideRules = async (
 	tenantId: string,
 	styleGuideId: string,

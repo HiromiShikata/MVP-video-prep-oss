@@ -46,7 +46,6 @@ export const tenantUserChangeBodyOf = (
 	roleIds: draft.roleIds,
 });
 
-/** Changing a member's organizations and roles needs the invite operation of the user and organization permission. */
 export const canChangeTenantUser = (session: SessionState): boolean =>
 	canOperate(session, "user_invitation", "invite");
 

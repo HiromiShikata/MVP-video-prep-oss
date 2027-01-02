@@ -14,7 +14,6 @@ import type {
 import type { ProcessingFailureCode } from "../../../../../../src/domain/entity/processingState";
 import { processingFailureReason } from "../../../../domain/processingFailure";
 
-/** The draft of the style guide rules, which starts once the video is registered. */
 export type ReferenceVideoDraftState =
 	| { status: "idle" }
 	| { status: "drafting" }
@@ -34,7 +33,6 @@ export type ReferenceVideoRegistrationViewProps = {
 	onSelectFile: (file: File | null) => void;
 	onSubmit: () => void;
 	onCancel: () => void;
-	/** Starts the draft again for the video that is already registered. */
 	onRetryDraft: () => void;
 	onOpenStyleGuide: () => void;
 	failureReasonCode?: ProcessingFailureCode;
@@ -44,7 +42,6 @@ export type ReferenceVideoRegistrationViewProps = {
 
 const kindOptions = [{ value: "finished", label: "完成版" }];
 
-/** The length read from the chosen file, shown instead of typed. */
 const durationText = (
 	form: ReferenceVideoForm,
 	errors: ReferenceVideoFormErrors,

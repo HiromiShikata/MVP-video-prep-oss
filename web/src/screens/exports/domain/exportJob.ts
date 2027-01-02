@@ -2,10 +2,6 @@ import type { ClipExportFormat } from "../../../../../src/domain/entity/clipExpo
 import type { ProcessingState } from "../../../../../src/domain/entity/processingState";
 import { processingFailureReason } from "../../../domain/processingFailure";
 
-/**
- * The notice for a failed export start. A subtitle export with no subtitle lines names
- * the step to do first; any other failure keeps the screen's own message.
- */
 export const exportFailureNotice = (
 	errorCode: string | undefined,
 	fallback: string,
@@ -14,7 +10,6 @@ export const exportFailureNotice = (
 		? "字幕の行がありません。先に字幕を作成してから、もう一度書き出してください。"
 		: fallback;
 
-/** The path a completed export file is downloaded from: `GET .../exports/{id}/download`. */
 export const exportDownloadPath = (
 	tenantId: string,
 	exportId: string,
@@ -52,14 +47,11 @@ export const exportStatusBadge = (
 	}
 };
 
-/** The reason a job failed, or null when it did not fail. */
 export const exportFailureReason = (status: ProcessingState): string | null =>
 	status.kind === "failed" && status.reasonCode === undefined
 		? status.reason
 		: processingFailureReason(status);
 
-/** The last part of the stored file key, or a dash while there is no file. */
-/** Adds or removes one candidate from the selection, keeping the order it was picked. */
 export const toggleExportCandidate = (
 	selectedIds: ReadonlyArray<string>,
 	candidateId: string,

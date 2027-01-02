@@ -37,7 +37,6 @@ export type CsvImportViewProps = {
 	result: CsvImportResult;
 	canImport: boolean;
 	isBusy: boolean;
-	/** The roles a user import can give its users; null for an organization import. */
 	roleOptions: ReadonlyArray<CsvImportRoleOption> | null;
 	roleId: string | null;
 	onSelectFile: (file: File) => void;

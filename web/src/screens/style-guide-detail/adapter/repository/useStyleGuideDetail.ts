@@ -7,7 +7,6 @@ import type { StyleGuideReferenceVideo } from "../../../../../../src/domain/enti
 const guidePath = (tenantId: string, styleGuideId: string): string =>
 	`/api/tenants/${encodeURIComponent(tenantId)}/style-guides/${encodeURIComponent(styleGuideId)}`;
 
-/** Reads the guide, its rules and its reference videos as three resources. */
 export const useStyleGuideDetail = (tenantId: string, styleGuideId: string) => {
 	const base = guidePath(tenantId, styleGuideId);
 	const guide = useApiResource<StyleGuide>(

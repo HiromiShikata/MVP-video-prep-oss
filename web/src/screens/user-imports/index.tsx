@@ -22,7 +22,6 @@ export type UserImportScreenProps = {
 	session: SessionState;
 };
 
-/** Imports users (`users`) or organizations (`organizations`) from a CSV file. */
 export function UserImportScreen({
 	tenantId,
 	kind,

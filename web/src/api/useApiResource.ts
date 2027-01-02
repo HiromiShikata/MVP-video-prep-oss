@@ -13,11 +13,6 @@ const failureMessage = (error: unknown, fallback: string): string =>
 		? "通信できませんでした。時間をおいて再度お試しください。"
 		: fallback;
 
-/**
- * Loads a `GET` resource on mount, and again each time `reload` is called.
- * With `polling`, it also reads the resource again every five seconds while
- * `pollWhile` holds; a failed read or a finished state stops the reads.
- */
 export function useApiResource<T>(
 	path: string,
 	fallbackMessage: string,

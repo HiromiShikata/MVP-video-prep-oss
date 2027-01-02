@@ -27,7 +27,6 @@ export type CapturePermission = {
 export type CaptureRole = {
 	name: string;
 	organizationNames: string[];
-	/** The permissions the role grants; none when the content omits them. */
 	permissions: CapturePermission[];
 };
 
@@ -190,17 +189,12 @@ const permissionsOf = (value: unknown, field: string): CapturePermission[] => {
 	return value.map((item, index) => permissionOf(item, `${field}[${index}]`));
 };
 
-/**
- * Reads content.json from the directory and checks every field the seed uses.
- * Media paths in the file are relative to the directory and become absolute.
- */
 export const readCaptureContent = (directory: string): CaptureContent =>
 	parseCaptureContent(
 		JSON.parse(readFileSync(join(directory, "content.json"), "utf8")),
 		directory,
 	);
 
-/** Checks the parsed content.json of the directory; media paths become absolute. */
 export const parseCaptureContent = (
 	parsed: unknown,
 	directory: string,
@@ -304,11 +298,6 @@ export const parseCaptureContent = (
 	return content;
 };
 
-/**
- * The answers the fake AI gives the worker, taken from the same content. The
- * worker transcribes the audio in chunks of one minute, so the transcript is
- * split into chunks, each with times relative to its own chunk, in chunk order.
- */
 export const fakeAiAnswersOf = (
 	content: CaptureContent,
 	chunkSeconds = 60,

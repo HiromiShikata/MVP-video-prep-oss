@@ -12,10 +12,6 @@ export type PageHeaderProps = {
 	action?: ReactNode;
 };
 
-/**
- * The page's one primary action sits at the top right on a wide screen. On a
- * narrow screen it is pinned to the bottom of the viewport.
- */
 export function PageHeader({ breadcrumbs, title, action }: PageHeaderProps) {
 	return (
 		<header className="flex flex-col gap-2">

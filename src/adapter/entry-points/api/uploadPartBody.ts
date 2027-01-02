@@ -1,9 +1,3 @@
-/**
- * Reads a part body into memory only while it stays within `maxBytes`.
- * A declared Content-Length over the limit is refused before the body is read;
- * otherwise the bytes are counted as they arrive and the read stops at the first byte over the limit.
- * Returns null when the body is over the limit.
- */
 export const readUploadPartBody = async (
 	request: Request,
 	maxBytes: number,

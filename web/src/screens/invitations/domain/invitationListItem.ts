@@ -2,7 +2,6 @@ import type { StatusTone } from "../../../components/ui/StatusBadge";
 
 export type InvitationState = "valid" | "expired" | "cancelled" | "used";
 
-/** One invitation as `GET /api/tenants/{tenantId}/invitations` lists it. */
 export type InvitationListItem = {
 	id: string;
 	email: string;
@@ -34,7 +33,6 @@ export const invitationStateBadge = (
 	}
 };
 
-/** Only an invitation nobody has used and that is still open can be cancelled. */
 export const canCancelInvitation = (invitation: InvitationListItem): boolean =>
 	invitation.state === "valid";
 
@@ -73,7 +71,6 @@ export const hasInvitationDraftErrors = (
 	errors: InvitationDraftErrors,
 ): boolean => errors.email !== null || errors.roleId !== null;
 
-/** Adds or removes one organization from the chosen list. */
 export const toggleOrganizationId = (
 	organizationIds: ReadonlyArray<string>,
 	organizationId: string,

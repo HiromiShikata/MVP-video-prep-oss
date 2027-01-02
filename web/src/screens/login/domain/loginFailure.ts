@@ -3,7 +3,6 @@ import { ApiError } from "../../../api/apiClient";
 export const LOGIN_REQUIRED_MESSAGE =
 	"メールアドレスとパスワードを入力してください。";
 
-/** The message shown for a failed sign-in, decided from the API's answer. */
 export const loginFailureMessage = (error: unknown): string => {
 	if (!(error instanceof ApiError)) {
 		return "ログインできませんでした。時間をおいて再度お試しください。";

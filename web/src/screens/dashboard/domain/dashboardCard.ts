@@ -9,9 +9,7 @@ export type DashboardCard = {
 	key: DashboardCardKey;
 	title: string;
 	count: number;
-	/** The name of the list the count leads to, shown as the card's link. */
 	linkLabel: string;
-	/** The tenant section the card's link opens. */
 	section: string;
 };
 
@@ -22,10 +20,6 @@ const countFields: ReadonlyArray<keyof DashboardCardsInput> = [
 	"failedExportCount",
 ];
 
-/**
- * Reads each count, failing on a missing or malformed field so that a card
- * never shows an empty or guessed number.
- */
 const readCount = (
 	counts: DashboardCardsInput,
 	field: keyof DashboardCardsInput,
@@ -39,7 +33,6 @@ const readCount = (
 	return value;
 };
 
-/** The four cards in their display order, each with its count. */
 export const dashboardCards = (
 	counts: DashboardCardsInput,
 ): ReadonlyArray<DashboardCard> => {

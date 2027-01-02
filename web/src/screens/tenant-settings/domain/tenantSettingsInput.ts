@@ -1,4 +1,3 @@
-/** The tenant's settings as the screen edits them; the retention is text until it is checked. */
 export type TenantSettingsInput = {
 	name: string;
 	sourceMediaRetentionDays: string;
@@ -35,7 +34,6 @@ export const hasTenantSettingsErrors = (
 	errors: TenantSettingsErrors,
 ): boolean => errors.name !== null || errors.sourceMediaRetentionDays !== null;
 
-/** The form shows the saved values as text. */
 export const tenantSettingsInputOf = (tenant: {
 	name: string;
 	sourceMediaRetentionDays: number;
@@ -44,8 +42,4 @@ export const tenantSettingsInputOf = (tenant: {
 	sourceMediaRetentionDays: String(tenant.sourceMediaRetentionDays),
 });
 
-/**
- * The provider's use of the tenant's data for its training stays disabled, as
- * the product states. The screen shows it and has no control to change it.
- */
 export const LEARNING_USE_LABEL = "無効";

@@ -4,7 +4,6 @@ import { useApiResource } from "../../../../api/useApiResource";
 import type { GrantedRolePermission } from "../../domain/roleDraft";
 import type { RoleUpdateBody } from "../../domain/roleOrganizationScope";
 
-/** `GET /api/tenants/{tenantId}/roles/{roleId}` answers the role, what it holds and the organizations it sees. */
 export type RoleDetailResponse = {
 	role: {
 		id: string;
@@ -25,7 +24,6 @@ export const useRoleDetail = (tenantId: string, roleId: string) =>
 		"ロールを読み込めませんでした。",
 	);
 
-/** `PATCH` replaces the name, the permissions and the organizations of a custom role. */
 export const saveRole = (
 	tenantId: string,
 	roleId: string,
@@ -37,7 +35,6 @@ export const saveRole = (
 		body,
 	});
 
-/** `DELETE` removes a custom role. */
 export const deleteRole = (
 	tenantId: string,
 	roleId: string,

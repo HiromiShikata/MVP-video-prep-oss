@@ -1,7 +1,6 @@
 import type { MembershipStatus } from "../../../../../src/domain/entity/tenantUser";
 import type { StatusTone } from "../../../components/ui/StatusBadge";
 
-/** One member as `GET /api/tenants/{tenantId}/users` answers it: organizations and roles by id. */
 export type TenantUserApiItem = {
 	id: string;
 	email: string;
@@ -11,7 +10,6 @@ export type TenantUserApiItem = {
 	roleIds: ReadonlyArray<string>;
 };
 
-/** One member of the tenant as listed on the users screen. */
 export type TenantUserListItem = {
 	id: string;
 	email: string;
@@ -33,7 +31,6 @@ export const membershipStatusBadge = (
 		? { tone: "success", label: "有効" }
 		: { tone: "neutral", label: "停止中" };
 
-/** Only an active member can be stopped. */
 export const canSuspendTenantUser = (user: TenantUserListItem): boolean =>
 	user.status === "active";
 
@@ -46,7 +43,6 @@ const namesOf = (
 		return name === undefined ? [] : [name];
 	});
 
-/** Shapes the members the API answers into the rows the users screen lists. */
 export const tenantUserListItemsOf = (
 	users: ReadonlyArray<TenantUserApiItem>,
 	organizationNameById: ReadonlyMap<string, string>,

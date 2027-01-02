@@ -106,11 +106,6 @@ export function ReferenceVideoRegistrationScreen({
 		);
 	};
 
-	/**
-	 * Starts the draft of the style guide rules for a registered video. Success
-	 * opens the style guide, where the draft rules are marked 案; a failure keeps
-	 * the video registered and offers to run the draft again, with the reason.
-	 */
 	const runDraft = (referenceVideoId: string) => {
 		setDraft({ status: "drafting" });
 		startStyleGuideDraftRules(
@@ -132,7 +127,6 @@ export function ReferenceVideoRegistrationScreen({
 		);
 	};
 
-	/** Reads the length of the chosen file; a result for a file replaced meanwhile is ignored. */
 	const selectFile = (file: File | null) => {
 		chosenFileRef.current = file;
 		setForm({ ...initialReferenceVideoForm, file });

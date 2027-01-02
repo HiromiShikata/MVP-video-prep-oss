@@ -19,11 +19,9 @@ const messageFor = (error: unknown): string =>
 		? "通信できませんでした。時間をおいて再度お試しください。"
 		: "セッションを確認できませんでした。";
 
-/** Loads the signed-in session and keeps it current for the whole app. */
 export function useSession(): SessionController {
 	const [state, setState] = useState<SessionLoadState>({ status: "loading" });
 
-	/** Re-reads the session in place, so the current screen stays mounted. */
 	const refresh = useCallback(() => {
 		browserApiClient
 			.request<SessionState>({

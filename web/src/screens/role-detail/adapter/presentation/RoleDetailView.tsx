@@ -66,7 +66,6 @@ export type RoleDetailViewProps = {
 	onRetry: () => void;
 };
 
-/** The range shown as text when a permission has only one range. */
 const fixedScopeLabelOf = (scope: VisibleScope): string =>
 	scope === "tenant" ? "テナント全体" : visibleScopeLabelOf[scope];
 

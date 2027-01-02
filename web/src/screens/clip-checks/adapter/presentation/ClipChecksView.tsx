@@ -32,7 +32,6 @@ import {
 	filterChecks,
 } from "../../domain/clipCheckRow";
 
-/** Where a `fix` verdict is corrected: the candidate time range or its subtitles. */
 export type CorrectionTarget = { label: string; href: string };
 
 export type ClipChecksViewProps = {
@@ -42,18 +41,13 @@ export type ClipChecksViewProps = {
 	notice: string | null;
 	isBusy: boolean;
 	breadcrumbs: ReadonlyArray<Breadcrumb>;
-	/** The registered video, played over the candidate's range. */
 	sourceMediaUrl: string;
 	playback: PlaybackRequest | null;
-	/** The screen that corrects a `fix` verdict for one criterion. */
 	correctionTarget: (itemCode: StyleRuleValue["itemCode"]) => CorrectionTarget;
 	onRetry: () => void;
 	onRunChecks: () => void;
-	/** The style guide name the checks ran against, shown in the header. */
 	styleGuideName?: string | null;
-	/** True after a run found no style guide to check against. */
 	styleGuideMissing?: boolean;
-	/** Where the user creates a style guide, for the empty state. */
 	styleGuidesHref?: string;
 	onFilterChange: (filter: CheckFilter) => void;
 };

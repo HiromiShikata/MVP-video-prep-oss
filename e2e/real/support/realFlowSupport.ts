@@ -11,7 +11,6 @@ export const SUPER_ADMIN = {
 
 const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR ?? "";
 
-/** A label unique to one test run, so repeated runs against one database do not collide. */
 export const uniqueSuffix = (): string =>
 	`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -54,11 +53,6 @@ export type TenantFixture = {
 	ownerContext: BrowserContext;
 };
 
-/**
- * Creates a tenant as the SuperAdmin on the create screen, then accepts the
- * invitation as its Owner in a separate browser context. Returns the Owner's
- * page, signed in and on the tenant dashboard.
- */
 export const createTenantWithOwner = async (
 	browser: Browser,
 	label: string,
@@ -109,10 +103,6 @@ export const createTenantWithOwner = async (
 	};
 };
 
-/**
- * Waits until the screen has finished loading its data. The loading state is a
- * status message of the screen, so it is gone once the data has arrived.
- */
 export const waitForScreenLoaded = async (page: Page): Promise<void> => {
 	await page
 		.getByRole("status")

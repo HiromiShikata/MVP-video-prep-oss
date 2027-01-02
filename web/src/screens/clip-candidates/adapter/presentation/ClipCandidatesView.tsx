@@ -44,9 +44,7 @@ export type ClipCandidatesViewProps = {
 	state: ResourceState<ClipCandidatesViewData>;
 	transcript: ResourceState<ReadonlyArray<TranscriptSegment>>;
 	tab: ClipCandidateStatus;
-	/** A message about the last change, such as a refused time or a failed request. */
 	notice: string | null;
-	/** A refused time, shown at the time field of its candidate. */
 	rangeError: { candidateId: string; message: string } | null;
 	isBusy: boolean;
 	sourceMediaListPath: string;
@@ -55,14 +53,10 @@ export type ClipCandidatesViewProps = {
 	onCreateCandidates: () => void;
 	onDecide: (clipCandidateId: string, decision: "adopt" | "exclude") => void;
 	onReviseRange: (clipCandidateId: string, text: ClipRangeText) => void;
-	/** The registered video, played in the player above the candidates. */
 	sourceMediaUrl: string;
-	/** The range the player shows; a new object seeks it. */
 	playback: PlaybackRequest | null;
 	onPlayCandidate: (candidate: ClipCandidate) => void;
-	/** Opens the subtitle draft of an adopted candidate. */
 	onOpenSubtitles: (clipCandidateId: string) => void;
-	/** Opens the check of an adopted candidate against the style guide. */
 	onOpenChecks: (clipCandidateId: string) => void;
 	processingState?: ProcessingState;
 	canRerun?: boolean;
@@ -126,7 +120,6 @@ function ClipCandidatesTable({
 	candidates: ReadonlyArray<ClipCandidate>;
 	tab: ClipCandidateStatus;
 	rangeError: ClipCandidatesViewProps["rangeError"];
-	/** Whether the user may adopt, exclude or correct the candidates. */
 	canEdit: boolean;
 	isBusy: boolean;
 	onDecide: ClipCandidatesViewProps["onDecide"];

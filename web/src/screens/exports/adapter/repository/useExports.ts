@@ -9,14 +9,12 @@ import type {
 const exportsPath = (tenantId: string): string =>
 	`/api/tenants/${encodeURIComponent(tenantId)}/exports`;
 
-/** Loads `GET /api/tenants/{tenantId}/exports`. */
 export const useExports = (tenantId: string) =>
 	useApiResource<ExportsResponse>(
 		exportsPath(tenantId),
 		"書き出しを読み込めませんでした。",
 	);
 
-/** Starts one export job; a failed job is started again with the same request. */
 export const useExportChanges = (tenantId: string) => ({
 	createExport: (request: ExportCreateRequest) =>
 		browserApiClient.request<ExportHistoryItem>({

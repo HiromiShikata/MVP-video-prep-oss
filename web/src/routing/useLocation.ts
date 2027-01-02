@@ -10,7 +10,6 @@ const readLocation = (): CurrentLocation => ({
 	search: window.location.search,
 });
 
-/** Moves to another path inside the app without reloading the page. */
 export const navigateTo = (path: string, mode: "push" | "replace" = "push") => {
 	if (mode === "replace") {
 		window.history.replaceState(null, "", path);
@@ -20,7 +19,6 @@ export const navigateTo = (path: string, mode: "push" | "replace" = "push") => {
 	window.dispatchEvent(new PopStateEvent("popstate"));
 };
 
-/** Tracks the browser location, including back and forward navigation. */
 export function useLocation(): CurrentLocation {
 	const [location, setLocation] = useState<CurrentLocation>(readLocation);
 
@@ -33,7 +31,6 @@ export function useLocation(): CurrentLocation {
 	return location;
 }
 
-/** The path of a same-origin link click that the app should handle itself. */
 export const internalLinkPath = (anchor: HTMLAnchorElement): string | null => {
 	const href = anchor.getAttribute("href");
 	if (href === null || !href.startsWith("/") || href.startsWith("//")) {

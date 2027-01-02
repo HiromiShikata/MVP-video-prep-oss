@@ -122,7 +122,6 @@ export const parseRoute = (pathname: string, search: string): Route => {
 	return { kind: "notFound" };
 };
 
-/** The paths of the user, organization, invitation, role and settings screens. */
 const parseUserAndRoleSection = (
 	tenantId: string,
 	section: string,

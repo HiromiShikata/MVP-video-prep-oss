@@ -1,7 +1,6 @@
 import type { OrganizationStatus } from "../../../../../src/domain/entity/organization";
 import type { StatusTone } from "../../../components/ui/StatusBadge";
 
-/** One organization of the tenant as listed on the organizations screen. */
 export type OrganizationListItem = {
 	id: string;
 	name: string;

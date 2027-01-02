@@ -8,14 +8,12 @@ import {
 import { createRolePermission } from "../../../../../src/domain/entity/rolePermission";
 import type { Role } from "../../../../../src/domain/entity/role";
 
-/** One permission row of the role form: the operations held and the range seen. */
 export type RolePermissionDraft = {
 	permissionCode: PermissionCode;
 	operations: ReadonlyArray<PermissionOperation>;
 	visibleScope: VisibleScope | null;
 };
 
-/** A permission the role holds, as the role detail answers it. */
 export type GrantedRolePermission = {
 	permissionCode: PermissionCode;
 	operations: ReadonlyArray<PermissionOperation>;
@@ -53,7 +51,6 @@ export const visibleScopeLabelOf: Readonly<Record<VisibleScope, string>> = {
 
 export const SCOPE_NOT_CHOSEN_LABEL = "選ぶ";
 
-/** Builds one draft row per permission, filled from what the role already holds. */
 export const roleDraftsOf = (
 	granted: ReadonlyArray<GrantedRolePermission>,
 ): ReadonlyArray<RolePermissionDraft> =>
@@ -68,7 +65,6 @@ export const roleDraftsOf = (
 				};
 	});
 
-/** A permission that has a single range (for example the tenant) takes it without a choice. */
 const onlyScopeOf = (permissionCode: PermissionCode): VisibleScope | null => {
 	const scopes = permissionDefinitions[permissionCode].visibleScopes;
 	return scopes.length === 1 ? (scopes[0] ?? null) : null;
@@ -125,13 +121,8 @@ const domainReasonMessage = (reason: string): string =>
 				? "同じ操作が重なっています。"
 				: "権限を確かめてください。";
 
-/** A custom role stands in for the role being edited; only its editability is checked here. */
 const CHECK_ROLE: Role = { id: "", tenantId: null, name: "", kind: "custom" };
 
-/**
- * Checks the name and every permission row the role will hold. A row without
- * operations grants nothing and is not checked.
- */
 export const validateRoleDraft = (
 	name: string,
 	drafts: ReadonlyArray<RolePermissionDraft>,
@@ -166,7 +157,6 @@ export const validateRoleDraft = (
 export const hasRoleDraftErrors = (errors: RoleDraftErrors): boolean =>
 	errors.name !== null || Object.keys(errors.permissions).length > 0;
 
-/** The permissions the role keeps: only rows that grant at least one operation. */
 export const grantedPermissionsOf = (
 	drafts: ReadonlyArray<RolePermissionDraft>,
 ): ReadonlyArray<GrantedRolePermission> =>

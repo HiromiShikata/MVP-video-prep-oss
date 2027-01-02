@@ -32,7 +32,6 @@ export const csvImportTitleOf = (kind: CsvImportKind): string =>
 export const csvImportParentLabelOf = (kind: CsvImportKind): string =>
 	kind === "users" ? "ユーザーと組織" : "組織";
 
-/** A CSV file that holds only the header row, to fill in and import. */
 export const csvTemplateHrefOf = (kind: CsvImportKind): string => {
 	const header =
 		kind === "users"
@@ -47,10 +46,6 @@ export type CsvColumnStatus = {
 	label: string;
 };
 
-/**
- * Compares the header row of the chosen file with the fixed columns the import
- * reads. Before a file is chosen every column is undecided.
- */
 export const csvColumnStatusesOf = (
 	kind: CsvImportKind,
 	csvText: string | null,
@@ -79,7 +74,6 @@ const importRowReasonLabels: Partial<Record<string, string>> = {
 	organization_not_found: "組織が見つかりません",
 };
 
-/** The text shown for a reason code the server returns for a faulty row. */
 export const importRowReasonText = (reason: string): string =>
 	importRowReasonLabels[reason] ?? reason;
 
@@ -88,7 +82,6 @@ export type ImportRowFailure = {
 	reason: string;
 };
 
-/** The outcome of the last check or import, shown in the result section. */
 export type CsvImportResult =
 	| { status: "none" }
 	| { status: "invalid"; rows: ReadonlyArray<ImportRowFailure> }

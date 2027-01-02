@@ -20,7 +20,6 @@ import type {
 export type StyleGuideEditViewProps = {
 	title: string;
 	breadcrumbs: ReadonlyArray<Breadcrumb>;
-	/** null until the saved rules have loaded. */
 	form: StyleRuleForm | null;
 	loadState: ResourceState<unknown>;
 	errors: StyleRuleFormErrors;

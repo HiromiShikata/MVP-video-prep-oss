@@ -2,7 +2,6 @@ import type { ButtonHTMLAttributes } from "react";
 
 export type ButtonVariant = "primary" | "secondary";
 
-/** `icon` is a square 36px button that holds one icon. */
 export type ButtonSize = "default" | "icon";
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

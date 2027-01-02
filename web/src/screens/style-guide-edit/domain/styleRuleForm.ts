@@ -6,7 +6,6 @@ import type {
 } from "../../../../../src/domain/entity/styleGuideRule";
 import { formatTimecode, parseTimecode } from "../../../format/timecode";
 
-/** The text the user types for the three items. Every item is required to save. */
 export type StyleRuleForm = {
 	duration: string;
 	subtitlePosition: SubtitlePosition | "";
@@ -37,7 +36,6 @@ const subtitlePositionOf = (
 		: "";
 };
 
-/** Fills the form from the saved rules; an item with no rule starts blank. */
 export const formFromRules = (
 	rules: ReadonlyArray<StyleGuideRule>,
 ): StyleRuleForm => {
@@ -97,10 +95,6 @@ export const hasStyleRuleFormErrors = (errors: StyleRuleFormErrors): boolean =>
 	errors.subtitlePosition !== null ||
 	errors.charsPerLine !== null;
 
-/**
- * Turns a valid form into the three rule values the API stores. The caller
- * must check the errors first; an invalid form yields no values.
- */
 export const toStyleRuleValues = (
 	form: StyleRuleForm,
 ): ReadonlyArray<StyleRuleValue> => {

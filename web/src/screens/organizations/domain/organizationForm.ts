@@ -17,7 +17,6 @@ export const organizationNameBodyOf = (
 	name: input.trim(),
 });
 
-/** Creating and renaming an organization needs the organization import operation. */
 export const canEditOrganizationName = (session: SessionState): boolean =>
 	canOperate(session, "user_invitation", "import");
 

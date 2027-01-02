@@ -40,7 +40,6 @@ export type TenantUserListViewProps = {
 	canImport: boolean;
 	canInvite: boolean;
 	canSuspend: boolean;
-	/** The signed-in member: their own row has no stop action. */
 	currentUserEmail: string;
 	canChange?: boolean;
 	suspendTarget: TenantUserListItem | null;

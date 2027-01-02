@@ -31,21 +31,17 @@ export type AppShellUserMenuItem = {
 export type AppShellProps = {
 	productName: string;
 	navigationItems: ReadonlyArray<AppShellNavigationItem>;
-	/** The tenant the user works in, or null outside any tenant. */
 	tenantName: string | null;
-	/** Where the tenant indicator leads, for a SuperAdmin who may switch tenants. */
 	tenantsHref: string | null;
 	isSuperAdmin: boolean;
 	userName: string;
 	userMenuItems: ReadonlyArray<AppShellUserMenuItem>;
 	isSidebarOpen: boolean;
 	onToggleSidebar: () => void;
-	/** Closes the sidebar; used when a menu link is tapped. */
 	onCloseSidebar: () => void;
 	children: ReactNode;
 };
 
-/** The icon of each user menu item, by its key. */
 const userMenuIcons: Record<string, LucideIcon> = {
 	profile: UserRound,
 	logout: LogOut,
@@ -165,7 +161,6 @@ export function AppShell({
 						</a>
 					))}
 				</nav>
-				{/* On a phone the page action bar is fixed to the bottom; the space is its real height. */}
 				<main
 					className="min-w-0 flex-1 px-4 py-6"
 					style={{ paddingBottom: `${bottomBarSpacePx(barHeight)}px` }}

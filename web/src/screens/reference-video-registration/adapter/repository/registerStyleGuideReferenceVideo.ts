@@ -12,13 +12,6 @@ import { acceptedVideoContentTypeOf } from "../../../../format/videoFile";
 import { captureFirstFrame } from "./captureFirstFrame";
 import { ApiError, type ApiListResponse } from "../../../../api/apiClient";
 
-/**
- * Registers a reference video of a style guide in the order the server
- * defines: `POST reference-videos` with the length as JSON, the file as
- * numbered parts (`upload-parts`, `upload-parts/{n}`, `upload-parts/complete`),
- * and then the audio of the video in chunks (`audio-chunks/{index}`). The
- * request can be cancelled through the signal.
- */
 export const registerStyleGuideReferenceVideo = async (
 	tenantId: string,
 	styleGuideId: string,
@@ -75,11 +68,6 @@ export const registerStyleGuideReferenceVideo = async (
 	return created;
 };
 
-/**
- * Starts the draft of the style guide rules from a registered reference video
- * (`POST .../reference-videos/{id}/draft-rules`) and returns the drafted rules.
- * A failure leaves the video registered, so the draft can be started again.
- */
 export const startStyleGuideDraftRules = async (
 	tenantId: string,
 	styleGuideId: string,

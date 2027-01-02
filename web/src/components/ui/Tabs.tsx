@@ -12,10 +12,6 @@ export type TabsProps = {
 	onSelect: (key: string) => void;
 };
 
-/**
- * Arrow keys move the selection between tabs, and Home and End jump to the
- * first and last tab, following the WAI-ARIA tabs pattern.
- */
 export const nextTabKey = (
 	items: ReadonlyArray<TabItem>,
 	selectedKey: string,

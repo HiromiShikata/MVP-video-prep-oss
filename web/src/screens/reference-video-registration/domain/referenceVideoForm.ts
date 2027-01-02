@@ -4,7 +4,6 @@ export type ReferenceVideoKind = "finished";
 
 export type ReferenceVideoForm = {
 	file: File | null;
-	/** The length read from the chosen file, in whole seconds; null until it is read. */
 	durationSeconds: number | null;
 	kind: ReferenceVideoKind;
 };

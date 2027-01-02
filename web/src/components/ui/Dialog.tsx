@@ -8,10 +8,6 @@ export type DialogProps = {
 	footer?: ReactNode;
 };
 
-/**
- * Escape closes the dialog. Focus starts on the first control the children
- * mark with autoFocus; the dialog itself has no hook so it stays presentational.
- */
 export const shouldCloseOnKey = (key: string): boolean => key === "Escape";
 
 export function Dialog({

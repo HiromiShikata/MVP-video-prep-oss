@@ -1,7 +1,3 @@
-/**
- * The size of one uploaded part. Every part but the last is exactly this size,
- * which keeps each request well inside the Worker's memory limit.
- */
 export const SOURCE_MEDIA_PART_BYTES = 8 * 1024 * 1024;
 
 export type UploadPartRange = {
@@ -10,7 +6,6 @@ export type UploadPartRange = {
 	end: number;
 };
 
-/** Splits a file of `sizeBytes` into consecutive ranges numbered from 1. */
 export const planUploadParts = (
 	sizeBytes: number,
 	partBytes: number = SOURCE_MEDIA_PART_BYTES,

@@ -1,7 +1,6 @@
 export type TenantCreateInput = {
 	name: string;
 	ownerEmail: string;
-	/** Kept as text until it is checked; sent as a whole number. */
 	sourceMediaRetentionDays: string;
 };
 
@@ -11,7 +10,6 @@ export type TenantCreateErrors = {
 	sourceMediaRetentionDays: string | null;
 };
 
-/** The retention period the screen starts with, in days. */
 export const DEFAULT_SOURCE_MEDIA_RETENTION_DAYS = "90";
 
 export const TENANT_NAME_REQUIRED_MESSAGE = "テナント名を入力してください。";

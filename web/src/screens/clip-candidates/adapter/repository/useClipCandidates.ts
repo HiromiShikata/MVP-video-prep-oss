@@ -13,10 +13,6 @@ import {
 const sourceMediaPath = (tenantId: string, sourceMediaId: string): string =>
 	`/api/tenants/${encodeURIComponent(tenantId)}/source-media/${encodeURIComponent(sourceMediaId)}`;
 
-/**
- * Loads the candidates of one source media, with the media's name and length.
- * While `isProcessing` holds, the candidates are read again every five seconds.
- */
 export const useClipCandidates = (
 	tenantId: string,
 	sourceMediaId: string,
@@ -28,11 +24,6 @@ export const useClipCandidates = (
 		{ pollWhile: () => isProcessing },
 	);
 
-/**
- * Loads the transcript of one source media with its processing state (the
- * transcription status). While the state is waiting or processing, it is read
- * again every five seconds.
- */
 export const useSourceMediaTranscript = (
 	tenantId: string,
 	sourceMediaId: string,
@@ -46,7 +37,6 @@ export const useSourceMediaTranscript = (
 const clipCandidatePath = (tenantId: string, clipCandidateId: string): string =>
 	`/api/tenants/${encodeURIComponent(tenantId)}/clip-candidates/${encodeURIComponent(clipCandidateId)}`;
 
-/** The changes a user makes on the candidates of one source media. */
 export const useClipCandidateChanges = (
 	tenantId: string,
 	sourceMediaId: string,

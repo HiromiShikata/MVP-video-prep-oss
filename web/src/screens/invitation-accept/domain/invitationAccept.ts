@@ -2,7 +2,6 @@ import { ApiError } from "../../../api/apiClient";
 
 export const MIN_PASSWORD_LENGTH = 8;
 
-/** The tenant and the invited address that a valid invitation token reveals. */
 export type InvitationLookup = {
 	tenant: { name: string };
 	email: string;
@@ -53,7 +52,6 @@ const UNUSABLE_INVITATION_CODES: ReadonlyArray<string> = [
 	"invitation_used",
 ];
 
-/** Why an invitation link cannot be used, shown to the person who opened it. */
 export const invitationUnusableMessage = (error: unknown): string => {
 	if (error instanceof ApiError) {
 		if (error.status === 0) {
@@ -71,7 +69,6 @@ export const invitationUnusableMessage = (error: unknown): string => {
 	return "この招待リンクは正しくありません。Owner から届いたリンクを開いてください。";
 };
 
-/** Why a submit of the invitation form was refused, shown above the form. */
 export const invitationAcceptFailureMessage = (error: unknown): string => {
 	if (!(error instanceof ApiError)) {
 		return GENERIC_SUBMIT_FAILURE_MESSAGE;

@@ -43,18 +43,8 @@ export type ApiRequest = {
 	method: ApiMethod;
 	path: string;
 	body?: unknown;
-	/**
-	 * Sent as the raw request body instead of `body`. A Blob is sent as an
-	 * octet stream, and FormData keeps the multipart boundary the browser sets.
-	 */
 	rawBody?: Blob | FormData;
-	/** Aborts the request; the promise then rejects with a network error. */
 	signal?: AbortSignal;
-	/**
-	 * Authentication endpoints answer 401 for a wrong password or an unusable
-	 * invitation. Those answers belong to the screen that sent the request, so
-	 * they must not send the user back to the login screen.
-	 */
 	expectUnauthenticated?: boolean;
 };
 

@@ -2,7 +2,6 @@ import { defineConfig, devices } from "@playwright/test";
 
 const port = Number(process.env.REAL_SERVER_PORT ?? 8787);
 
-/** The end-to-end run against the real worker with local D1, R2 and queue. */
 export default defineConfig({
 	testDir: "./e2e/real",
 	timeout: 180_000,

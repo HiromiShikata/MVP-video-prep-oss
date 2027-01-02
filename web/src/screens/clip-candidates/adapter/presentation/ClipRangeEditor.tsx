@@ -7,7 +7,6 @@ export type ClipRangeEditorProps = {
 	startSeconds: number;
 	endSeconds: number;
 	disabled: boolean;
-	/** The message for a refused time, shown under the two fields. */
 	error: string | null;
 	onCommit: (text: ClipRangeText) => void;
 };
@@ -15,11 +14,6 @@ export type ClipRangeEditorProps = {
 const inputClassName =
 	"h-10 w-24 rounded-md border border-border bg-background px-3 text-base tabular-nums text-foreground disabled:bg-muted";
 
-/**
- * The start and end of a candidate as two text fields. A change is sent when
- * the field loses focus or Enter is pressed; the parent re-keys this editor
- * after each save, so the fields always show the saved times.
- */
 export function ClipRangeEditor({
 	candidateId,
 	startSeconds,

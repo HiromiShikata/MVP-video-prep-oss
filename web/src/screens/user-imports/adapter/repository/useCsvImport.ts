@@ -15,7 +15,6 @@ export type CsvImportRegistrationResult = {
 	invitations: ReadonlyArray<ImportedInvitation>;
 };
 
-/** The import record and the invitations the API returns after a registration. */
 export type CsvImportRegisterResponse = {
 	import: { registeredCount: number };
 	invitations?: ReadonlyArray<ImportedInvitation>;
@@ -24,11 +23,6 @@ export type CsvImportRegisterResponse = {
 const importPath = (tenantId: string): string =>
 	`/api/tenants/${encodeURIComponent(tenantId)}/user-imports`;
 
-/**
- * `POST /api/tenants/{tenantId}/user-imports` with `dryRun: true` checks the
- * file and registers nothing. A file with a faulty row is answered with 400 and
- * the rows, and nothing is registered.
- */
 export const checkCsvImport = (
 	tenantId: string,
 	kind: CsvImportKind,
@@ -41,7 +35,6 @@ export const checkCsvImport = (
 		body: { kind, csv, roleId, dryRun: true },
 	});
 
-/** The same request with `dryRun: false` registers the checked file. */
 export const registerCsvImport = (
 	tenantId: string,
 	kind: CsvImportKind,
@@ -59,7 +52,6 @@ export const registerCsvImport = (
 			invitations: importedInvitationsOf(response),
 		}));
 
-/** Turns a failed check or import into the result the screen shows. */
 export const csvImportFailureOf = (error: unknown): CsvImportResult => {
 	if (error instanceof ApiError && error.rows.length > 0) {
 		return {

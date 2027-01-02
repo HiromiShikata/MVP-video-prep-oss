@@ -51,7 +51,6 @@ export function ClipCandidatesScreen({
 		wasProcessing.current = isProcessing;
 	}, [isProcessing, reloadCandidates]);
 
-	/** Sends one change, then reloads the list and the processing state so they show the saved state. */
 	const runChange = (change: () => Promise<unknown>, failure: string) => {
 		setIsBusy(true);
 		setNotice(null);

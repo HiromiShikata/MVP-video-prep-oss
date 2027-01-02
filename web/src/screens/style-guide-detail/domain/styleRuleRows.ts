@@ -7,7 +7,6 @@ import { formatTimecode } from "../../../format/timecode";
 
 export type StyleRuleItemCode = StyleRuleValue["itemCode"];
 
-/** The three items every style guide carries, in the order the screen lists them. */
 export const styleRuleItemCodes: ReadonlyArray<StyleRuleItemCode> = [
 	"duration",
 	"subtitle_position",
@@ -32,7 +31,6 @@ export type StyleRuleRow = {
 	rule: StyleGuideRule | null;
 };
 
-/** One row per item; an item with no saved rule keeps a null rule. */
 export const buildStyleRuleRows = (
 	rules: ReadonlyArray<StyleGuideRule>,
 ): ReadonlyArray<StyleRuleRow> =>
@@ -42,10 +40,6 @@ export const buildStyleRuleRows = (
 		rule: rules.find((rule) => rule.value.itemCode === itemCode) ?? null,
 	}));
 
-/**
- * The duration is an upper limit: a cut at or under it fits, and a longer cut
- * needs fixing. The label says so.
- */
 export const describeStyleRuleValue = (value: StyleRuleValue): string => {
 	switch (value.itemCode) {
 		case "duration":

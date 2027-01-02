@@ -3,7 +3,6 @@ import { defineConfig, devices } from "@playwright/test";
 const port = Number(process.env.CAPTURE_PORT ?? 8787);
 const baseURL = `http://127.0.0.1:${port}`;
 
-/** Captures every screen from the real worker; see e2e/capture. */
 export default defineConfig({
 	testDir: "./e2e/capture",
 	testMatch: "captureScreens.spec.ts",

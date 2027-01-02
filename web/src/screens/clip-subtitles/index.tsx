@@ -46,7 +46,6 @@ type WorkspaceProps = {
 	changes: ReturnType<typeof useClipSubtitleChanges>;
 };
 
-/** The saved lines on the source video's timeline: the clip starts at its candidate's start. */
 const cuesOf = (data: ClipSubtitlesResponse): ReadonlyArray<SubtitleCue> =>
 	data.lines.map((line) => ({
 		startSeconds: data.clipCandidate.startSeconds + line.startMs / 1000,
@@ -54,7 +53,6 @@ const cuesOf = (data: ClipSubtitlesResponse): ReadonlyArray<SubtitleCue> =>
 		text: line.text,
 	}));
 
-/** Holds the lines being edited. It is mounted only once the subtitles are loaded. */
 function SubtitleWorkspace({
 	tenantId,
 	canEdit,
@@ -73,7 +71,6 @@ function SubtitleWorkspace({
 	const [isBusy, setIsBusy] = useState(false);
 	const [playback, setPlayback] = useState<PlaybackRequest | null>(null);
 
-	/** Plays the range from the line's start to the end of the clip. */
 	const playLine = (index: number) => {
 		const line = lines[index];
 		const startMs =
@@ -89,7 +86,6 @@ function SubtitleWorkspace({
 		});
 	};
 
-	/** Sends one change, then reloads so the view shows the saved state. */
 	const runChange = (change: () => Promise<unknown>, failure: string) => {
 		setIsBusy(true);
 		setNotice(null);

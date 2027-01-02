@@ -74,10 +74,6 @@ const runFfmpeg = (args: string[]) =>
 		timeout: 300_000,
 	});
 
-/**
- * The neutral media: a 20 second video with a tone, and a test frame. It is
- * made only when no content directory is given.
- */
 const makeNeutralMedia = (dir: string): CaptureMedia => {
 	const video = join(dir, "neutral.mp4");
 	const audio = join(dir, "neutral.wav");
@@ -141,7 +137,6 @@ const makeNeutralMedia = (dir: string): CaptureMedia => {
 	};
 };
 
-/** The media of the content: the cut reference clip, the video, its audio and frames. */
 const makeContentMedia = (
 	content: CaptureContent,
 	dir: string,
@@ -221,7 +216,6 @@ const makeContentMedia = (
 	};
 };
 
-/** The neutral content, used when the capture gets no content directory. */
 const neutralContent = (dir: string): CaptureContent => ({
 	tenantName: "Example Tenant",
 	owner: {
@@ -377,10 +371,6 @@ const neutralContent = (dir: string): CaptureContent => ({
 	exportFormats: ["srt"],
 });
 
-/**
- * Loads the content for the capture: the directory's content when it is
- * given, the neutral content with a generated video otherwise.
- */
 export const loadCaptureContent = (
 	contentDirectory: string | undefined,
 ): { content: CaptureContent; media: CaptureMedia } => {
@@ -498,10 +488,6 @@ const tokenOf = (acceptUrl: string): string => {
 	return token;
 };
 
-/**
- * Creates a tenant with no data, whose owner has accepted the invitation. The
- * list screens of this tenant are captured once in their empty state.
- */
 export const seedEmptyTenant = async (
 	baseURL: string,
 ): Promise<{ tenantId: string; ownerContext: APIRequestContext }> => {
@@ -528,12 +514,6 @@ export const seedEmptyTenant = async (
 	return { tenantId: tenant.tenant.id, ownerContext };
 };
 
-/**
- * Creates one tenant as the SuperAdmin, accepts the Owner invitation, and
- * fills the tenant with the content: users, organizations, roles, a style
- * guide, a reference video, one source media with its transcript, clip
- * candidates, subtitles, and exports. Returns the ids the capture uses.
- */
 export const seedSampleData = async (
 	baseURL: string,
 	content: CaptureContent,

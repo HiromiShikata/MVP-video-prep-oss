@@ -22,7 +22,6 @@ import type {
 	InvitationDraftErrors,
 } from "../../domain/invitationListItem";
 
-/** One invitation row, with the names already looked up for display. */
 export type InvitationRowView = {
 	id: string;
 	email: string;

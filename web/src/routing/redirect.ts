@@ -6,7 +6,6 @@ export type RouteDecision =
 
 type SignedInState = Extract<SessionLoadState, { status: "signedIn" }>;
 
-/** The screen a signed-in user lands on: the tenant list for a SuperAdmin. */
 export const homePath = (state: SignedInState): string => {
 	if (state.session.user.accountKind === "superAdmin") {
 		return routePaths.tenants();
@@ -17,11 +16,6 @@ export const homePath = (state: SignedInState): string => {
 	return routePaths.login();
 };
 
-/**
- * Decides whether a route renders or is replaced by another route. Protected
- * screens need a signed-in user; the tenant list and tenant creation need a
- * SuperAdmin.
- */
 export const decideRouteDecision = (
 	route: Route,
 	state: SessionLoadState,
