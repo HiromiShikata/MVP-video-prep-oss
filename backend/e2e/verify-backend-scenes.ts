@@ -23,8 +23,6 @@ import {
 	waitFor,
 } from "../../acceptance/scene-support";
 
-// API-only scenes. Shared helpers live in acceptance/scene-support.ts and are also used by
-// the browser runner. Set is selected with SCENE_SET: api | limit | ai | retention | flag-off.
 const SET = process.env.SCENE_SET ?? "api";
 const { scene, results } = makeRecorder(join(OUT, `results-${SET}.json`));
 

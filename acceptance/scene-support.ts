@@ -1,6 +1,3 @@
-// Shared helpers for the acceptance scene runners.
-// Used by acceptance/verify-scenes.ts (browser scenes) and
-// backend/e2e/verify-backend-scenes.ts (API-only scenes).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { APIRequestContext, Page } from "playwright";
@@ -83,7 +80,6 @@ export const waitFor = async (fn: () => Promise<boolean>, ms = 60_000) => {
 	return false;
 };
 
-// Creates a result recorder that writes one entry per scene to `file`.
 export const makeRecorder = (file: string) => {
 	const results: Result[] = [];
 	const scene = async (
@@ -291,8 +287,6 @@ export const resetLog = () => {
 	reqLog = [];
 };
 
-// A setup step creates data that a later scene reads. It records no result:
-// its outcome is only logged, and the scenes that read the data report any gap.
 export const setupStep = async (
 	_crit: number,
 	id: string,

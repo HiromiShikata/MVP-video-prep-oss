@@ -32,9 +32,6 @@ import {
 	waitFor,
 } from "./scene-support";
 
-// Browser scenes only. Each group runs in its own process and server, sets up its own
-// data in the group's setup code, and never depends on another group.
-// Group is selected with SCENE_GROUP: access | content | screens.
 const GROUP = process.env.SCENE_GROUP ?? "";
 
 async function accessSet(browser: Browser) {
@@ -3408,8 +3405,6 @@ async function screensSet(browser: Browser) {
 		"Owner B (UI)",
 		"heading and empty-state text on each screen",
 		async () => {
-			// Screens whose list is empty for a tenant with only its owner. Users, invitations,
-			// roles and tenants always list the owner or another tenant, so they cannot be empty here.
 			const emptyScreens: Array<[string, string]> = [
 				["source-media", "素材はまだありません"],
 				["style-guides", "制作基準はまだありません"],
