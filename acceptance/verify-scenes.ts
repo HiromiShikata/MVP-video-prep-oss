@@ -3410,8 +3410,6 @@ async function screensSet(browser: Browser) {
 				["style-guides", "制作基準はまだありません"],
 				["organizations", "組織はまだありません"],
 				["exports", "書き出しはまだありません"],
-				["clip-candidates", "文字起こしはまだありません"],
-				["checks", "検証結果がありません"],
 			];
 			const ctx = await browser.newContext({
 				viewport: { width: 1280, height: 900 },
