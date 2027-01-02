@@ -4,7 +4,6 @@ import {
 	type Browser,
 	chromium,
 	type Page,
-	request as pwRequest,
 } from "playwright";
 import {
 	acceptInvitation,
@@ -39,25 +38,17 @@ import {
 	reloadScreen,
 } from "./content-navigation";
 import {
-	ALL_SEVEN,
 	FIXTURE,
 	SHOTS,
-	api,
 	BASE,
-	idOf,
 	makeRecorder,
 	OUT,
 	PWD,
-	resetLog,
-	roleBody,
 	S,
 	SA,
-	setupStep,
 	shot,
 	sleep,
-	tokenOf,
 	uiLogin,
-	uploadMedia,
 } from "./scene-support";
 import {
 	afterSave,
