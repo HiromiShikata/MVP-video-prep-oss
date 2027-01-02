@@ -12,9 +12,12 @@ export type ClipExportFormat = "srt" | "csv";
 export type ClipExportJob = {
 	id: string;
 	tenantId: string;
+	sourceMediaId: string;
+	clipCandidateIds: readonly string[];
 	format: ClipExportFormat;
 	status: ProcessingState;
 	fileKey: string | null;
+	fileName?: string;
 };
 
 export type ClipTableRow = {
@@ -27,6 +30,16 @@ export type ClipTableRow = {
 
 const pad = (value: number, width: number): string =>
 	String(value).padStart(width, "0");
+
+export const buildExportFileName = (input: {
+	firstTitle: string;
+	additionalCount: number;
+	format: ClipExportFormat;
+}): string => {
+	const suffix =
+		input.additionalCount > 0 ? ` ほか ${input.additionalCount} 件` : "";
+	return `${input.firstTitle}${suffix}.${input.format}`;
+};
 
 export const formatClockTimestamp = (seconds: number): string => {
 	const whole = Math.floor(seconds);
@@ -52,20 +65,16 @@ export const buildSubtitleSrt = (
 	return succeed(blocks.length === 0 ? "" : `${blocks.join("\n\n")}\n`);
 };
 
-const spreadsheetFormulaPattern = /^[=+\-@\t\r]/;
-
-export const neutralizeSpreadsheetFormula = (value: string): string => {
-	return spreadsheetFormulaPattern.test(value) ? `'${value}` : value;
-};
+export { neutralizeSpreadsheetFormula } from "../csv";
 
 export const buildClipTableCsv = (rows: readonly ClipTableRow[]): string => {
 	const header = ["No", "Title", "Start", "End", "Reason"];
 	const body = rows.map((row) => [
 		String(row.number),
-		neutralizeSpreadsheetFormula(row.title),
+		row.title,
 		formatClockTimestamp(row.startSeconds),
 		formatClockTimestamp(row.endSeconds),
-		neutralizeSpreadsheetFormula(row.reason),
+		row.reason,
 	]);
 	return buildCsvText([header, ...body]);
 };

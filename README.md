@@ -21,7 +21,7 @@ Requires Node.js 22 or later and pnpm 10.
 pnpm install
 ```
 
-`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the unit tests affected by the push.
+`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the tests related to the push in both the `unit` and `workers-runtime` projects (see "Test groups" under Commands).
 
 ## Commands
 
@@ -36,7 +36,48 @@ pnpm install
 | `pnpm storybook` | Run Storybook on port 6006 |
 | `pnpm test:e2e` | Playwright end-to-end tests against the built web app |
 
-The Worker runs locally with `pnpm exec wrangler dev --local`. The D1 database ID in `wrangler.toml` is a placeholder; production IDs are supplied at deploy time and never committed.
+### Test groups
+
+`vitest.workspace.ts` defines two groups. The `workers-runtime` group lists the test files that start a Workers runtime (Miniflare or the wrangler platform proxy, which runs workerd). The `unit` group holds every other test file. Together they are every test file.
+
+The pre-push hook runs lint and typecheck, then the tests related to the pushed commits: the `unit` group, and the `workers-runtime` files one at a time (`--no-file-parallelism`). `pnpm test` runs both groups in full. The CI `unit-test` check runs the tests related to the pull request in both groups. A new test file that starts a runtime should be added to the `workers-runtime` list.
+
+### First SuperAdmin in the local D1
+
+Apply the migrations to the local D1 database, then create the first SuperAdmin. The three values come from environment variables only, and the password is hashed before it reaches the database. Nothing is written to a file that is committed.
+
+```sh
+pnpm exec wrangler d1 migrations apply DB --local
+STYLECUT_SUPER_ADMIN_EMAIL=admin@example.com \
+STYLECUT_SUPER_ADMIN_NAME="Local Admin" \
+STYLECUT_SUPER_ADMIN_PASSWORD="<a password of at least 8 characters>" \
+pnpm tsx scripts/createFirstSuperAdmin.ts
+```
+
+The script refuses to run a second time for the same email, because the user row is unique.
+
+### Deploy
+
+Deploy the production environment with:
+
+```sh
+pnpm exec wrangler deploy --env production
+```
+
+`[env.production.vars]` sets `RETENTION_DELETION_ENABLED` to `"false"`, so the daily run deletes nothing for retention. The daily run still marks stalled processing as failed. The top-level Worker (`wrangler deploy` without `--env`) also keeps the value `"false"`.
+
+#### Enabling retention deletion
+
+Change it only after the owner has approved automatic deletion. In a pull request that cites the approval, set `RETENTION_DELETION_ENABLED = "true"` under `[env.production.vars]` in `wrangler.toml`, merge it, then deploy with the command above. Do not set it under the top-level `[vars]`.
+
+#### What the first run deletes
+
+The daily run at 00:00 UTC, for each source media whose retention period has passed:
+
+- deletes its video, transcripts, clip candidates and subtitles from R2 and D1;
+- deletes every export that holds one of its candidates: the export history entry and its file in R2. An export that combines the subtitles of several media is deleted as a whole, including the parts taken from media that have not expired.
+
+Source media within its retention period, and its candidates and subtitles, are kept. Exports are made again from those candidates.
 
 ## Where code lives
 

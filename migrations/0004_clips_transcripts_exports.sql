@@ -1,0 +1,9 @@
+CREATE TABLE source_media_audio_chunks (tenant_id TEXT NOT NULL, source_media_id TEXT NOT NULL, chunk_index INTEGER NOT NULL, file_key TEXT NOT NULL, start_ms INTEGER NOT NULL, duration_ms INTEGER NOT NULL, status_json TEXT NOT NULL, PRIMARY KEY (tenant_id, source_media_id, chunk_index));
+CREATE TABLE source_media_frames (tenant_id TEXT NOT NULL, source_media_id TEXT NOT NULL, at_seconds REAL NOT NULL, file_key TEXT NOT NULL, PRIMARY KEY (tenant_id, source_media_id, at_seconds));
+CREATE TABLE transcript_segments (tenant_id TEXT NOT NULL, source_media_id TEXT NOT NULL, chunk_index INTEGER NOT NULL, segment_index INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY (tenant_id, source_media_id, chunk_index, segment_index));
+CREATE TABLE clip_generation_windows (tenant_id TEXT NOT NULL, source_media_id TEXT NOT NULL, window_index INTEGER NOT NULL, PRIMARY KEY (tenant_id, source_media_id, window_index));
+CREATE TABLE clip_candidates (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, source_media_id TEXT NOT NULL, start_seconds REAL NOT NULL, end_seconds REAL NOT NULL, title TEXT NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL);
+CREATE TABLE clip_subtitle_drafts (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, clip_candidate_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL);
+CREATE TABLE clip_subtitle_lines (subtitle_draft_id TEXT NOT NULL, line_index INTEGER NOT NULL, id TEXT NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY (subtitle_draft_id, line_index));
+CREATE TABLE clip_candidate_checks (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, clip_candidate_id TEXT NOT NULL, style_guide_id TEXT NOT NULL, item_code TEXT NOT NULL, verdict TEXT NOT NULL);
+CREATE TABLE clip_export_jobs (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, source_media_id TEXT NOT NULL, clip_candidate_id TEXT, format TEXT NOT NULL, status_json TEXT NOT NULL, file_key TEXT);

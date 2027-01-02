@@ -5,9 +5,9 @@ describe("parseCsv", () => {
 	it("parses quoted cells, doubled quotes and records with their physical line numbers", () => {
 		const text = 'a,b\r\n"x, y","say ""hi"""\r\n\r\n"multi\nline",z\n';
 		expect(parseCsv(text)).toEqual([
-			{ lineNumber: 1, cells: ["a", "b"] },
-			{ lineNumber: 2, cells: ["x, y", 'say "hi"'] },
-			{ lineNumber: 4, cells: ["multi\nline", "z"] },
+			{ rowNumber: 1, cells: ["a", "b"] },
+			{ rowNumber: 2, cells: ["x, y", 'say "hi"'] },
+			{ rowNumber: 4, cells: ["multi\nline", "z"] },
 		]);
 	});
 });
