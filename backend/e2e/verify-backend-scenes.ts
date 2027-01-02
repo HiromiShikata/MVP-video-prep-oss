@@ -370,6 +370,63 @@ async function retentionSet() {
 			};
 		},
 	);
+	const inProgressCreated = await api(
+		ownerA,
+		"POST",
+		`/api/tenants/${A}/source-media`,
+		{
+			name: "Retention in progress",
+			durationSeconds: 20,
+			contentType: "video/mp4",
+			rightsConfirmed: true,
+		},
+	);
+	const inProgressId =
+		idOf(inProgressCreated.body?.sourceMedia) ??
+		idOf(inProgressCreated.body) ??
+		"";
+	d1(
+		`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z', processing_state_json = '{"kind":"processing","stage":"transcript"}' WHERE id = '${inProgressId}'`,
+	);
+	await scene(
+		11,
+		"11d",
+		"Expired media whose processing is in progress is kept by the scheduled run",
+		"Scheduler",
+		"create 201, row 1, GET 200",
+		async () => {
+			const code = execFileSync(
+				"curl",
+				[
+					"-s",
+					"-o",
+					"/dev/null",
+					"-w",
+					"%{http_code}",
+					`${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`,
+				],
+				{ encoding: "utf8" },
+			);
+			await sleep(5000);
+			const rows = d1(
+				`SELECT COUNT(*) AS n FROM source_media WHERE id = '${inProgressId}'`,
+			);
+			const get = await api(
+				ownerA,
+				"GET",
+				`/api/tenants/${A}/source-media/${inProgressId}`,
+			);
+			return {
+				note: `created ${inProgressCreated.status}; processing state remains processing`,
+				ok:
+					inProgressCreated.status === 201 &&
+					inProgressId !== "" &&
+					Number(rows[0]?.n) === 1 &&
+					get.status === 200,
+				response: `create ${inProgressCreated.status}; scheduled ${code}; D1 rows ${rows[0]?.n}; GET ${get.status}`,
+			};
+		},
+	);
 	await scene(
 		11,
 		"11b",

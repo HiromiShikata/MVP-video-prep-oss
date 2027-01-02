@@ -201,7 +201,8 @@ async function accessSet(browser: Browser) {
 			});
 			const page = await ctx.newPage();
 			await uiLogin(page, SA.email, SA.password);
-			await page.goto(`${BASE}/tenants/new`, { waitUntil: "networkidle" });
+			await page.getByRole("button", { name: /テナントを作成/ }).click();
+			await page.waitForLoadState("networkidle");
 			const s = await shot(page, "c1-tenant-create");
 			await ctx.close();
 			return {
@@ -734,7 +735,7 @@ async function accessSet(browser: Browser) {
 		"PATCH",
 		`/api/tenants/${A}/clip-candidates/${c("-Intro")}`,
 		{ action: "adopt" },
-	).catch(() => {});
+	);
 	await api(
 		ownerA,
 		"PATCH",
@@ -1400,9 +1401,10 @@ async function contentSet(browser: Browser) {
 			});
 			const page = await ctx.newPage();
 			await uiLogin(page, "owner-a@example.com", PWD);
-			await page.goto(`${BASE}/tenants/${A}/style-guides/${S.guideA}`, {
-				waitUntil: "networkidle",
-			});
+			await page.getByRole("link", { name: "制作基準" }).click();
+			await page.waitForLoadState("networkidle");
+			await page.getByRole("button", { name: "開く" }).first().click();
+			await page.waitForLoadState("networkidle");
 			const s = await shot(page, "c6f-rules-ui");
 			await ctx.close();
 			return {
@@ -1470,14 +1472,13 @@ async function contentSet(browser: Browser) {
 			const btn = page.getByRole("button", { name: /登録/ }).first();
 			const before = await btn.isDisabled();
 			const box = page.getByRole("checkbox").first();
-			const boxCount = await box.count();
-			if (boxCount > 0) await box.check();
+			await box.check();
 			const after = await btn.isDisabled();
 			const s = await shot(page, "c7d-rights-ui");
 			await ctx.close();
 			return {
-				ok: before && boxCount > 0 && !after,
-				response: `disabled before ${before}; checkboxes ${boxCount}; disabled after ${after}`,
+				ok: before && !after,
+				response: `disabled before ${before}; checkbox checked; disabled after ${after}`,
 				shot: s,
 			};
 		},
@@ -2050,11 +2051,7 @@ async function contentSet(browser: Browser) {
 			await uiLogin(page, "owner-a@example.com", PWD);
 			await page.goto(`${BASE}/tenants/${A}`, { waitUntil: "networkidle" });
 			const s1 = await shot(page, "c12c-dashboard-ui");
-			await page
-				.getByText("確認待ち")
-				.first()
-				.click()
-				.catch(() => {});
+			await page.getByText("確認待ち").first().click();
 			await sleep(2000);
 			const moved = page.url() !== `${BASE}/tenants/${A}`;
 			const s2 = await shot(page, "c12c-after-card-click");
@@ -2077,7 +2074,7 @@ async function contentSet(browser: Browser) {
 		"PATCH",
 		`/api/tenants/${A}/clip-candidates/${c("-Intro")}`,
 		{ action: "adopt" },
-	).catch(() => {});
+	);
 	await api(
 		ownerA,
 		"PATCH",
@@ -3258,7 +3255,7 @@ async function screensSet(browser: Browser) {
 		"PATCH",
 		`/api/tenants/${A}/clip-candidates/${c("-Intro")}`,
 		{ action: "adopt" },
-	).catch(() => {});
+	);
 	await api(
 		ownerA,
 		"PATCH",
@@ -3326,12 +3323,38 @@ async function screensSet(browser: Browser) {
 				const errors: string[] = [];
 				page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
 				await uiLogin(page, "owner-a@example.com", PWD);
+				const openByNavigation: Record<string, () => Promise<void>> = {
+					[`/tenants/${A}`]: async () => {
+						await page.getByRole("link", { name: "ダッシュボード" }).click();
+					},
+					[`/tenants/${A}/users`]: async () => {
+						await page.getByRole("link", { name: "ユーザーと組織" }).click();
+					},
+					[`/tenants/${A}/roles`]: async () => {
+						await page.getByRole("link", { name: "ロールと権限" }).click();
+					},
+					[`/tenants/${A}/settings`]: async () => {
+						await page.getByRole("link", { name: "テナント設定" }).click();
+					},
+					[`/tenants/${A}/source-media`]: async () => {
+						await page.getByRole("link", { name: "素材" }).click();
+					},
+					[`/tenants/${A}/exports`]: async () => {
+						await page.getByRole("link", { name: "書き出し" }).click();
+					},
+					[`/tenants/${A}/style-guides`]: async () => {
+						await page.getByRole("link", { name: "制作基準" }).click();
+					},
+				};
 				const per: string[] = [];
 				for (const [name, path] of screens) {
 					errors.length = 0;
-					await page
-						.goto(`${BASE}${path}`, { waitUntil: "networkidle" })
-						.catch(() => {});
+					await (
+						openByNavigation[path] ??
+						(async () => {
+							await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
+						})
+					)();
 					await sleep(500);
 					const layout = await page.evaluate(() => {
 						const vw = document.documentElement.clientWidth;
@@ -3351,8 +3374,7 @@ async function screensSet(browser: Browser) {
 							wide,
 							headings: document.querySelectorAll("h1, h2").length,
 							h1Visible: (() => {
-								const h = document.querySelector("h1");
-								if (!h) return false;
+								const h = document.querySelector("h1") as HTMLElement;
 								const r = h.getBoundingClientRect();
 								return (
 									r.width > 0 &&
@@ -3416,6 +3438,7 @@ async function screensSet(browser: Browser) {
 			});
 			const page = await ctx.newPage();
 			await uiLogin(page, "owner-b@example.com", PWD);
+			await page.waitForLoadState("networkidle");
 			const visible = (loc: import("playwright").Locator) =>
 				loc
 					.first()
@@ -3424,9 +3447,15 @@ async function screensSet(browser: Browser) {
 						() => true,
 						() => false,
 					);
-			const rows: string[] = [];
-			let allOk = true;
-			let s: string | undefined;
+			const dashboardHeading = await visible(page.locator("h1"));
+			const dashboardEmpty = await visible(
+				page.getByText("対応する項目はありません。"),
+			);
+			const rows: string[] = [
+				`dashboard: heading ${dashboardHeading}, empty state ${dashboardEmpty}`,
+			];
+			let allOk = dashboardHeading && dashboardEmpty;
+			let s: string | undefined = await shot(page, "c13-empty-dashboard");
 			for (const [route, title] of emptyScreens) {
 				await page.goto(`${BASE}/tenants/${B}/${route}`, {
 					waitUntil: "networkidle",
