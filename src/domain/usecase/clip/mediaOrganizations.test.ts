@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClipExportJob } from "../../entity/clipExportJob";
 import type { TenantUserOrganization } from "../../entity/tenantUserOrganization";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
 import {
 	actorWith,
 	createClipFakes,
@@ -52,7 +53,8 @@ const seedMixedList = () => {
 		membership("user-b", "org-out"),
 	);
 	const lookups: (readonly string[])[] = [];
-	const tenantUserOrganizations = {
+	const tenantUserOrganizations: TenantUserOrganizationRepository = {
+		...fakes.tenantUserOrganizations,
 		findByTenantUserIds: (tenantUserIds: readonly string[]) => {
 			lookups.push(tenantUserIds);
 			return fakes.tenantUserOrganizations.findByTenantUserIds(tenantUserIds);
@@ -86,6 +88,7 @@ describe("organization scope of lists", () => {
 				exportJobs: fakes.exportJobs,
 				files: fakes.files,
 				tenantUserOrganizations,
+				clock: fakes.clock,
 			},
 			{ actor: scopedActorWithOrg, tenantId },
 		);

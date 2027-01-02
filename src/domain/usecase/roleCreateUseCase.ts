@@ -137,7 +137,7 @@ export const RoleCreateUseCase =
 			)
 		)
 			return fail({ reason: "wider_than_own_permission" });
-		await d.roleRepository.saveDefinition?.(
+		await d.roleRepository.saveDefinition(
 			built.value.role,
 			built.value.permissions,
 			built.value.organizations,

@@ -13,7 +13,7 @@ export const streamStyleGuideReferenceVideoContent = async (
 	d: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {
@@ -60,8 +60,6 @@ export const streamStyleGuideReferenceVideoContent = async (
 		grants.length === 0
 	)
 		return fail({ reason: "forbidden" as const });
-	if (!d.files.head || !d.files.openStream)
-		return fail({ reason: "service_failed" as const });
 	const head = await d.files.head(video.fileKey);
 	if (!head) return fail({ reason: "not_found" as const });
 	let start = 0,

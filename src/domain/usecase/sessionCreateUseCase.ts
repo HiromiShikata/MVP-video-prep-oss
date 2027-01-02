@@ -53,7 +53,6 @@ export const SessionCreateUseCase =
 		}
 		const user = await dependencies.userRepository.findByEmail(email.value);
 		if (user === null || user.passwordHash === null) {
-			// Hash anyway so that an unknown email takes as long as a wrong password.
 			await dependencies.passwordHasher.hash(input.password);
 			return invalid;
 		}

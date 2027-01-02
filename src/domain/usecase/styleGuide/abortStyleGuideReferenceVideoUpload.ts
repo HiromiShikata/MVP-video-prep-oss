@@ -10,7 +10,7 @@ export const abortStyleGuideReferenceVideoUpload = async (
 	d: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {
@@ -48,13 +48,10 @@ export const abortStyleGuideReferenceVideoUpload = async (
 			i.referenceVideoId,
 		));
 	if (s) await d.files.abortMultipartUpload(video.fileKey, s.storageUploadId);
-	await d.styleGuides.deleteReferenceVideoUploadSession?.(
+	await d.styleGuides.deleteReferenceVideoUploadSession(
 		i.styleGuideId,
 		i.referenceVideoId,
 	);
-	await d.styleGuides.deleteReferenceVideo?.(
-		i.styleGuideId,
-		i.referenceVideoId,
-	);
+	await d.styleGuides.deleteReferenceVideo(i.styleGuideId, i.referenceVideoId);
 	return succeed(undefined);
 };

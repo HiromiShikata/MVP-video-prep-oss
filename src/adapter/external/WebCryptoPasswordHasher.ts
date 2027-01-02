@@ -19,7 +19,6 @@ const fromHex = (hex: string): Uint8Array | null => {
 	return bytes;
 };
 
-// Compares every byte so the time taken does not reveal how many leading bytes match.
 const equalBytes = (left: Uint8Array, right: Uint8Array): boolean => {
 	if (left.length !== right.length) {
 		return false;

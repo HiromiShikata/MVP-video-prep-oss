@@ -6,7 +6,9 @@ import {
 	type PermissionCode,
 	type PermissionOperation,
 } from "../entity/permission";
-import { allowed } from "./helpers";
+import { allowed, organizationIdsFor } from "./helpers";
+import type { TenantUserOrganization } from "../entity/tenantUserOrganization";
+import { InMemoryTenantUserOrganizationRepository } from "./testDoubles";
 
 const suspendedSuperAdmin: PermissionActor = {
 	isSuperAdmin: true,
@@ -92,6 +94,50 @@ describe("allowed", () => {
 			);
 
 			expect(result).toBe(expected);
+		},
+	);
+});
+
+describe("organizationIdsFor", () => {
+	const row = (
+		tenantUserId: string,
+		organizationId: string,
+	): TenantUserOrganization => ({
+		id: `${tenantUserId}-${organizationId}`,
+		tenantId: "tenant-a",
+		tenantUserId,
+		organizationId,
+	});
+	it.each([
+		{
+			name: "no membership rows",
+			rows: [],
+			tenantUserIds: ["user-a"],
+			expected: { "user-a": [] },
+		},
+		{
+			name: "one user with two organizations and a repeated organization",
+			rows: [
+				row("user-a", "org-1"),
+				row("user-a", "org-2"),
+				row("user-a", "org-1"),
+			],
+			tenantUserIds: ["user-a"],
+			expected: { "user-a": ["org-1", "org-2"] },
+		},
+		{
+			name: "a requested user without rows beside a user with rows",
+			rows: [row("user-b", "org-1")],
+			tenantUserIds: ["user-a", "user-b"],
+			expected: { "user-a": [], "user-b": ["org-1"] },
+		},
+	])(
+		"maps each requested tenant user to its organizations: $name",
+		async ({ rows, tenantUserIds, expected }) => {
+			const repository = new InMemoryTenantUserOrganizationRepository();
+			for (const membership of rows) await repository.save(membership);
+			const result = await organizationIdsFor(repository, tenantUserIds);
+			expect(Object.fromEntries(result)).toEqual(expected);
 		},
 	);
 });

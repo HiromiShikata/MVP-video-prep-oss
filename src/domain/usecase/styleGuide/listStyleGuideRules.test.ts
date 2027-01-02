@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { notUsedStyleGuideUploadMethods } from "../testDoubles";
 import { listStyleGuideRules } from "./listStyleGuideRules";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 
 const guide = {
 	id: "guide-a",
@@ -47,6 +49,7 @@ const makeActor = (
 const makeRepository = (
 	guideResult: typeof guide | null = guide,
 ): StyleGuideRepository => ({
+	...notUsedStyleGuideUploadMethods,
 	findById: async () => guideResult,
 	findRules: async () => rules,
 	save: async () => undefined,
@@ -83,6 +86,7 @@ describe("listStyleGuideRules", () => {
 			{
 				styleGuides: makeRepository(),
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{ actor, tenantId: "tenant-a", styleGuideId: "guide-a" },
 		);
@@ -106,6 +110,7 @@ describe("listStyleGuideRules", () => {
 			{
 				styleGuides: repository,
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{ actor, tenantId, styleGuideId: "guide-a" },
 		);
@@ -118,6 +123,7 @@ describe("listStyleGuideRules", () => {
 			{
 				styleGuides: makeRepository(),
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{ actor, tenantId: "tenant-a", styleGuideId: "guide-a" },
 		);

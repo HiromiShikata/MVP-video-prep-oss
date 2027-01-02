@@ -7,6 +7,8 @@ import type { Invitation } from "../entity/invitation";
 import type { Organization } from "../entity/organization";
 import type { PermissionGrant } from "../entity/permissionDecision";
 import type { Role } from "../entity/role";
+import type { RoleOrganization } from "../entity/roleOrganization";
+import type { RolePermission } from "../entity/rolePermission";
 import type { Tenant } from "../entity/tenant";
 import type { TenantUser } from "../entity/tenantUser";
 import type { TenantUserOrganization } from "../entity/tenantUserOrganization";
@@ -34,8 +36,6 @@ import type { TenantUserOrganizationRepository } from "./adapter-interface/repos
 import type { TenantUserRepository } from "./adapter-interface/repository/TenantUserRepository";
 import type { TenantUserRoleRepository } from "./adapter-interface/repository/TenantUserRoleRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
-
-// In-memory doubles for unit tests. They touch no network, database, filesystem or real clock.
 
 export class FixedClock implements Clock {
 	constructor(private readonly current: Timestamp) {}
@@ -144,6 +144,12 @@ export class InMemoryTenantUserRepository implements TenantUserRepository {
 		);
 	}
 
+	async findAllByTenant(tenantId: string): Promise<readonly TenantUser[]> {
+		return [...this.tenantUsers.values()].filter(
+			(tenantUser) => tenantUser.tenantId === tenantId,
+		);
+	}
+
 	async save(tenantUser: TenantUser): Promise<void> {
 		this.tenantUsers.set(tenantUser.id, tenantUser);
 	}
@@ -151,6 +157,7 @@ export class InMemoryTenantUserRepository implements TenantUserRepository {
 
 export class InMemoryOrganizationRepository implements OrganizationRepository {
 	readonly organizations = new Map<string, Organization>();
+	readonly activeMemberCounts = new Map<string, number>();
 
 	async findById(
 		tenantId: string,
@@ -166,12 +173,63 @@ export class InMemoryOrganizationRepository implements OrganizationRepository {
 		);
 	}
 
+	async findActiveMemberCountsByTenant(
+		tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		const counts = new Map<string, number>();
+		for (const [organizationId, count] of this.activeMemberCounts) {
+			if (this.organizations.get(organizationId)?.tenantId === tenantId) {
+				counts.set(organizationId, count);
+			}
+		}
+		return counts;
+	}
+
 	async save(organization: Organization): Promise<void> {
 		this.organizations.set(organization.id, organization);
 	}
 }
 
 export class InMemoryRoleRepository implements RoleRepository {
+	readonly permissions = new Map<string, readonly RolePermission[]>();
+	readonly roleOrganizations = new Map<string, readonly RoleOrganization[]>();
+
+	async countAssignments(_roleId: string): Promise<number> {
+		return 0;
+	}
+
+	async findByTenant(tenantId: string): Promise<readonly Role[]> {
+		return [...this.roles.values()].filter(
+			(role) => role.tenantId === tenantId,
+		);
+	}
+
+	async findPermissions(roleId: string): Promise<readonly RolePermission[]> {
+		return this.permissions.get(roleId) ?? [];
+	}
+
+	async findRoleOrganizations(
+		roleId: string,
+	): Promise<readonly RoleOrganization[]> {
+		return this.roleOrganizations.get(roleId) ?? [];
+	}
+
+	async saveDefinition(
+		role: Role,
+		permissions: readonly RolePermission[],
+		roleOrganizations: readonly RoleOrganization[],
+	): Promise<void> {
+		this.roles.set(role.id, role);
+		this.permissions.set(role.id, permissions);
+		this.roleOrganizations.set(role.id, roleOrganizations);
+	}
+
+	async findActiveMemberCountsByTenant(
+		_tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		return new Map();
+	}
+
 	readonly roles = new Map<string, Role>();
 
 	async findById(roleId: string): Promise<Role | null> {
@@ -196,6 +254,16 @@ export class InMemoryInvitationRepository implements InvitationRepository {
 				(record) => record.invitation.tokenHash === tokenHash,
 			) ?? null
 		);
+	}
+
+	async findById(
+		tenantId: string,
+		invitationId: string,
+	): Promise<InvitationRecord | null> {
+		const record = this.records.get(invitationId);
+		return record !== undefined && record.invitation.tenantId === tenantId
+			? record
+			: null;
 	}
 
 	async findByTenant(tenantId: string): Promise<readonly InvitationRecord[]> {
@@ -248,6 +316,17 @@ export class InMemorySessionRepository implements SessionRepository {
 	async delete(sessionId: string): Promise<void> {
 		this.sessions.delete(sessionId);
 	}
+
+	async deleteByUserExcept(
+		userId: string,
+		keepSessionId: string | null,
+	): Promise<void> {
+		for (const session of [...this.sessions.values()]) {
+			if (session.userId === userId && session.id !== keepSessionId) {
+				this.sessions.delete(session.id);
+			}
+		}
+	}
 }
 
 export class InMemoryPermissionGrantRepository
@@ -276,6 +355,30 @@ export class InMemoryTenantUserRoleRepository
 	async save(row: TenantUserRole): Promise<void> {
 		this.rows.push(row);
 	}
+
+	async findByTenant(tenantId: string): Promise<readonly TenantUserRole[]> {
+		return this.rows.filter((row) => row.tenantId === tenantId);
+	}
+
+	async findByTenantUser(
+		tenantId: string,
+		tenantUserId: string,
+	): Promise<readonly TenantUserRole[]> {
+		return this.rows.filter(
+			(row) => row.tenantId === tenantId && row.tenantUserId === tenantUserId,
+		);
+	}
+
+	async replaceForTenantUser(
+		tenantId: string,
+		tenantUserId: string,
+		roles: readonly TenantUserRole[],
+	): Promise<void> {
+		const kept = this.rows.filter(
+			(row) => row.tenantId !== tenantId || row.tenantUserId !== tenantUserId,
+		);
+		this.rows.splice(0, this.rows.length, ...kept, ...roles);
+	}
 }
 
 export class InMemoryTenantUserOrganizationRepository
@@ -285,6 +388,38 @@ export class InMemoryTenantUserOrganizationRepository
 
 	async save(row: TenantUserOrganization): Promise<void> {
 		this.rows.push(row);
+	}
+
+	async findByTenant(
+		tenantId: string,
+	): Promise<readonly TenantUserOrganization[]> {
+		return this.rows.filter((row) => row.tenantId === tenantId);
+	}
+
+	async findByTenantUser(
+		tenantId: string,
+		tenantUserId: string,
+	): Promise<readonly TenantUserOrganization[]> {
+		return this.rows.filter(
+			(row) => row.tenantId === tenantId && row.tenantUserId === tenantUserId,
+		);
+	}
+
+	async findByTenantUserIds(
+		tenantUserIds: readonly string[],
+	): Promise<readonly TenantUserOrganization[]> {
+		return this.rows.filter((row) => tenantUserIds.includes(row.tenantUserId));
+	}
+
+	async replaceForTenantUser(
+		tenantId: string,
+		tenantUserId: string,
+		rows: readonly TenantUserOrganization[],
+	): Promise<void> {
+		const kept = this.rows.filter(
+			(row) => row.tenantId !== tenantId || row.tenantUserId !== tenantUserId,
+		);
+		this.rows.splice(0, this.rows.length, ...kept, ...rows);
 	}
 }
 
@@ -300,3 +435,19 @@ export const invitationFixture = (
 	usedAt: null,
 	...overrides,
 });
+
+const notUsedByThisTest = async (): Promise<never> => {
+	throw new Error("not used by this test");
+};
+
+export const notUsedStyleGuideUploadMethods = {
+	deleteReferenceVideo: notUsedByThisTest,
+	deleteReferenceVideoUploadSession: notUsedByThisTest,
+	findReferenceVideoUploadSession: notUsedByThisTest,
+	saveReferenceVideoUploadSession: notUsedByThisTest,
+};
+
+export const notUsedFileStreamMethods = {
+	head: notUsedByThisTest,
+	openStream: notUsedByThisTest,
+};

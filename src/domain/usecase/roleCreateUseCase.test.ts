@@ -37,6 +37,9 @@ class Ids implements IdGenerator {
 	}
 }
 class Organizations implements OrganizationRepository {
+	async findActiveMemberCountsByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	rows: Organization[] = [
 		{ id: "org-a", tenantId: "tenant-a", name: "Org A", status: "active" },
 		{ id: "org-s", tenantId: "tenant-a", name: "Org S", status: "suspended" },
@@ -53,6 +56,11 @@ class Organizations implements OrganizationRepository {
 	async save() {}
 }
 class Roles implements RoleRepository {
+	async findActiveMemberCountsByTenant(
+		_tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		return new Map();
+	}
 	rows: Role[] = [];
 	async findById(id: string) {
 		return this.rows.find((role) => role.id === id) ?? null;

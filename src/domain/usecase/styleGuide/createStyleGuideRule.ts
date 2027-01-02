@@ -25,7 +25,7 @@ export const createStyleGuideRule = async (
 	d: {
 		styleGuides: Pick<StyleGuideRepository, "findById" | "saveRule">;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 	},
 	i: {
 		actor: PermissionActor;

@@ -34,7 +34,7 @@ export const RoleUpdateUseCase =
 		const name = input.name === undefined ? role.name : input.name.trim();
 		const permissions =
 			input.permissions ??
-			((await d.roleRepository.findPermissions?.(role.id)) ?? []).map(
+			(await d.roleRepository.findPermissions(role.id)).map(
 				({ permissionCode, operations, visibleScope }) => ({
 					permissionCode,
 					operations,
@@ -43,7 +43,7 @@ export const RoleUpdateUseCase =
 			);
 		const organizationIds =
 			input.organizationIds ??
-			((await d.roleRepository.findRoleOrganizations?.(role.id)) ?? []).map(
+			(await d.roleRepository.findRoleOrganizations(role.id)).map(
 				(row) => row.organizationId,
 			);
 		const creator = RoleCreateUseCase({
@@ -119,7 +119,7 @@ export const RoleUpdateUseCase =
 			)
 		)
 			return fail({ reason: "wider_than_own_permission" });
-		await d.roleRepository.saveDefinition?.(updated, rows, orgRows);
+		await d.roleRepository.saveDefinition(updated, rows, orgRows);
 		await d.roleRepository.save(updated);
 		return succeed({
 			id: updated.id,

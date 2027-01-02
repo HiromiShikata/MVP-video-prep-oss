@@ -8,7 +8,6 @@ export const errorResponse = (
 	extra: Record<string, unknown> = {},
 ) => c.json({ error: { code, ...extra } }, status);
 
-// Maps every failure reason of a use case to an HTTP status and a stable error code.
 export const failureStatus: Readonly<
 	Record<string, { status: ContentfulStatusCode; code: string }>
 > = {

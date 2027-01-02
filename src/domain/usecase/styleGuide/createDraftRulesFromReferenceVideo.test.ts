@@ -7,6 +7,7 @@ import type { TranscriptionService } from "../adapter-interface/external/Transcr
 import type { ClipObservation } from "../../entity/clipCandidateCheck";
 import type { TranscriptSegment } from "../../entity/sourceMediaTranscript";
 import type { StyleGuideRule } from "../../entity/styleGuideRule";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 const actor: PermissionActor = {
 	isSuperAdmin: false,
 	tenantId: "tenant-a",
@@ -33,7 +34,9 @@ describe("createDraftRulesFromReferenceVideo", () => {
 	it("derives three draft rules from transcript and observation", async () => {
 		const result = await createDraftRulesFromReferenceVideo(
 			{
+				files: { head: async () => ({ size: 1 }) },
 				styleGuides: {
+					findRules: async () => [],
 					findById: async () => ({
 						id: "guide-a",
 						tenantId: "tenant-a",
@@ -44,6 +47,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					saveRule: async () => undefined,
 				},
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 				transcription: {
 					transcribe: async () => ({
 						ok: true,
@@ -86,7 +90,9 @@ describe("createDraftRulesFromReferenceVideo", () => {
 		let saved = false;
 		const result = await createDraftRulesFromReferenceVideo(
 			{
+				files: { head: async () => ({ size: 1 }) },
 				styleGuides: {
+					findRules: async () => [],
 					findById: async () => ({
 						id: "guide-a",
 						tenantId: "tenant-a",
@@ -99,6 +105,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					},
 				},
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 				transcription: {
 					transcribe: async () => ({
 						ok: false,
@@ -158,6 +165,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 		};
 		const result = await createDraftRulesFromReferenceVideo(
 			{
+				files: { head: async () => ({ size: 1 }) },
 				styleGuides: {
 					findById: async () => ({
 						id: "guide-a",
@@ -176,6 +184,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					},
 				},
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 				transcription,
 				imageReader,
 			},
@@ -193,6 +202,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 		const firstIds = result.ok ? result.value.map((rule) => rule.id) : [];
 		const second = await createDraftRulesFromReferenceVideo(
 			{
+				files: { head: async () => ({ size: 1 }) },
 				styleGuides: {
 					findById: async () => ({
 						id: "guide-a",
@@ -211,6 +221,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					},
 				},
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 				transcription,
 				imageReader,
 			},
@@ -256,6 +267,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 		};
 		const result = await createDraftRulesFromReferenceVideo(
 			{
+				files: { head: async () => ({ size: 1 }) },
 				styleGuides: {
 					findById: async () => ({
 						id: "guide-a",
@@ -270,6 +282,7 @@ describe("createDraftRulesFromReferenceVideo", () => {
 					},
 				},
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 				transcription,
 				imageReader,
 			},

@@ -8,6 +8,9 @@ import {
 	runExport,
 } from "./exportClipFile";
 
+const notUsed = (): Promise<never> =>
+	Promise.reject(new Error("not used by this test"));
+
 const actor = {
 	isSuperAdmin: false,
 	tenantId: "tenant-a",
@@ -75,6 +78,7 @@ const dependencies = (
 	};
 	return {
 		deps: {
+			clock: { now: () => "2026-01-01T00:00:00.000Z" },
 			sourceMedia: {
 				findById: async (_tenantId: string, id: string) =>
 					medias.find((item) => item.id === id) ?? null,
@@ -132,8 +136,14 @@ const dependencies = (
 				uploadPart: async () => "etag",
 				completeMultipartUpload: async () => undefined,
 				abortMultipartUpload: async () => undefined,
+				head: notUsed,
+				openStream: notUsed,
 			},
 			tenantUserOrganizations: {
+				save: notUsed,
+				findByTenant: notUsed,
+				findByTenantUser: notUsed,
+				replaceForTenantUser: notUsed,
 				findByTenantUserIds: async (tenantUserIds: readonly string[]) =>
 					tenantUserIds.map((tenantUserId) => ({
 						id: `${tenantUserId}-organization`,

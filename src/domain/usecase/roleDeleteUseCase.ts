@@ -18,7 +18,7 @@ export const RoleDeleteUseCase =
 		if (!role || role.tenantId !== input.actor.tenantId)
 			return fail({ reason: "role_target_not_found" });
 		if (role.kind !== "custom") return fail({ reason: "fixed_role" });
-		if (((await d.roleRepository.countAssignments?.(role.id)) ?? 0) > 0)
+		if ((await d.roleRepository.countAssignments(role.id)) > 0)
 			return fail({ reason: "role_in_use" });
 		await d.roleRepository.delete(role.id);
 		return succeed(null);

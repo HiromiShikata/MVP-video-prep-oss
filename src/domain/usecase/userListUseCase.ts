@@ -18,9 +18,9 @@ export const UserListUseCase =
 	async (input: {
 		actor: PermissionActor;
 	}): Promise<DomainResult<readonly UserView[], { reason: string }>> => {
-		const memberships =
-			(await d.tenantUserRepository.findAllByTenant?.(input.actor.tenantId)) ??
-			[];
+		const memberships = await d.tenantUserRepository.findAllByTenant(
+			input.actor.tenantId,
+		);
 		const values: UserView[] = [];
 		for (const membership of memberships) {
 			const view = await userViewOf(

@@ -124,33 +124,28 @@ describe("streamSourceMediaContent", () => {
 			input,
 		);
 	it.each([
-		[null, 200, "0-6", 7, [0, 1, 2, 3, 4, 5, 6]],
-		["bytes=2-5", 206, "2-5", 4, [2, 3, 4, 5]],
-		["bytes=-3", 206, "4-6", 3, [4, 5, 6]],
-		["bytes=4-", 206, "4-6", 3, [4, 5, 6]],
-	] as const)(
-		"streams %s",
-		async (range, status, contentRange, _size, expected) => {
-			const result = await streamSourceMediaContent(
-				{ sourceMedia: repository(), grants, files: storage() },
-				{ actor, tenantId: "tenant-a", id: "media-a", range },
-			);
-			expect(result.ok).toBe(true);
-			if (result.ok) {
-				expect(result.value.start).toBe(Number(contentRange.split("-")[0]));
-				expect(result.value.end).toBe(Number(contentRange.split("-")[1]));
-				expect(result.value.size).toBe(7);
-				expect(result.value.partial).toBe(status === 206);
-				expect(
-					Array.from(
-						new Uint8Array(
-							await new Response(result.value.stream).arrayBuffer(),
-						),
-					),
-				).toEqual(expected);
-			}
-		},
-	);
+		[null, 200, "0-6", [0, 1, 2, 3, 4, 5, 6]],
+		["bytes=2-5", 206, "2-5", [2, 3, 4, 5]],
+		["bytes=-3", 206, "4-6", [4, 5, 6]],
+		["bytes=4-", 206, "4-6", [4, 5, 6]],
+	] as const)("streams %s", async (range, status, contentRange, expected) => {
+		const result = await streamSourceMediaContent(
+			{ sourceMedia: repository(), grants, files: storage() },
+			{ actor, tenantId: "tenant-a", id: "media-a", range },
+		);
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value.start).toBe(Number(contentRange.split("-")[0]));
+			expect(result.value.end).toBe(Number(contentRange.split("-")[1]));
+			expect(result.value.size).toBe(7);
+			expect(result.value.partial).toBe(status === 206);
+			expect(
+				Array.from(
+					new Uint8Array(await new Response(result.value.stream).arrayBuffer()),
+				),
+			).toEqual(expected);
+		}
+	});
 	it.each([
 		"bytes=999-",
 		"bytes=5-2",

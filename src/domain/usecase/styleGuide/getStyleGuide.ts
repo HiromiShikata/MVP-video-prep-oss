@@ -9,7 +9,7 @@ export const getStyleGuide = async (
 	d: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 	},
 	i: { actor: PermissionActor; tenantId: string; styleGuideId: string },
 ) => {

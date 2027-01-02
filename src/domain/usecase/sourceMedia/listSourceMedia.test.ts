@@ -5,6 +5,7 @@ import type { SourceMedia } from "../../entity/sourceMedia";
 import type { ClipCandidateRepository } from "../adapter-interface/repository/ClipCandidateRepository";
 import type { ClipCandidateCheckRepository } from "../adapter-interface/repository/ClipCandidateCheckRepository";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 
 const actor: PermissionActor = {
 	isSuperAdmin: false,
@@ -68,6 +69,7 @@ describe("listSourceMedia", () => {
 					media("media-b"),
 				]),
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 				clipCandidates,
 				checks,
 			},
@@ -99,6 +101,7 @@ describe("listSourceMedia", () => {
 			{
 				sourceMedia: sourceMediaRepository([media("media-a")]),
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 				clipCandidates: {
 					countProposedBySourceMedia: async () => new Map(),
 				} as unknown as ClipCandidateRepository,

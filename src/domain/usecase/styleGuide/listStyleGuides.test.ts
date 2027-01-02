@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { notUsedStyleGuideUploadMethods } from "../testDoubles";
 import { listStyleGuides } from "./listStyleGuides";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 const actor: PermissionActor = {
 	isSuperAdmin: false,
 	tenantId: "tenant-a",
@@ -18,6 +20,7 @@ const actor: PermissionActor = {
 	],
 };
 const repository = {
+	...notUsedStyleGuideUploadMethods,
 	findAll: async () => [
 		{
 			id: "guide-a",
@@ -41,6 +44,7 @@ describe("listStyleGuides", () => {
 			{
 				styleGuides: repository,
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{ actor, tenantId: "tenant-a" },
 		);

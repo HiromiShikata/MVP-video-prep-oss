@@ -74,6 +74,7 @@ describe("OrganizationListUseCase", () => {
 			organizationRepository: {
 				findById: async () => null,
 				findByTenant: async () => [],
+				findActiveMemberCountsByTenant: async () => new Map(),
 				save: async () => {},
 			},
 		})({

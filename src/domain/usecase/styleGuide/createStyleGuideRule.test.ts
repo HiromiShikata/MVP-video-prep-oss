@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createStyleGuideRule } from "./createStyleGuideRule";
 import type { PermissionActor } from "../../entity/permissionDecision";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 const actor: PermissionActor = {
 	isSuperAdmin: false,
 	tenantId: "tenant-a",
@@ -31,6 +32,7 @@ describe("createStyleGuideRule", () => {
 					saveRule: async () => undefined,
 				},
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{
 				actor,
@@ -54,6 +56,7 @@ describe("createStyleGuideRule", () => {
 					saveRule: async () => undefined,
 				},
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{
 				actor,

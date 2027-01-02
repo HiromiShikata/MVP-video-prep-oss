@@ -10,7 +10,7 @@ export const completeStyleGuideReferenceVideoUpload = async (
 	d: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {
@@ -55,7 +55,7 @@ export const completeStyleGuideReferenceVideoUpload = async (
 		s.storageUploadId,
 		s.uploadedParts,
 	);
-	await d.styleGuides.deleteReferenceVideoUploadSession?.(
+	await d.styleGuides.deleteReferenceVideoUploadSession(
 		i.styleGuideId,
 		i.referenceVideoId,
 	);

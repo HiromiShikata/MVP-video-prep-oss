@@ -35,7 +35,6 @@ export const UserImportCreateUseCase =
 		tokenHasher: TokenHasher;
 		tokenGenerator: TokenGenerator;
 		clock: Clock;
-		tenantUserOrganizationRepository?: unknown;
 	}) =>
 	async (input: {
 		actor: PermissionActor;
@@ -73,10 +72,10 @@ export const UserImportCreateUseCase =
 				role.kind === "superAdmin"
 			)
 				return fail({ reason: "role_not_found" });
-			const permissions =
-				(await d.roleRepository.findPermissions?.(role.id)) ?? [];
-			const roleOrganizations =
-				(await d.roleRepository.findRoleOrganizations?.(role.id)) ?? [];
+			const permissions = await d.roleRepository.findPermissions(role.id);
+			const roleOrganizations = await d.roleRepository.findRoleOrganizations(
+				role.id,
+			);
 			if (
 				!effectivePermissionsOfRole(role, permissions, roleOrganizations).every(
 					(permission) =>

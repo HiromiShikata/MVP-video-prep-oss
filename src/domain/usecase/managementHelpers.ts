@@ -40,13 +40,14 @@ export const userViewOf = async (
 	organizations: TenantUserOrganizationRepository,
 ): Promise<UserView> => {
 	const user = await users.findById(tenantUser.userId);
-	const roleRows =
-		(await roles.findByTenantUser?.(tenantUser.tenantId, tenantUser.id)) ?? [];
-	const organizationRows =
-		(await organizations.findByTenantUser?.(
-			tenantUser.tenantId,
-			tenantUser.id,
-		)) ?? [];
+	const roleRows = await roles.findByTenantUser(
+		tenantUser.tenantId,
+		tenantUser.id,
+	);
+	const organizationRows = await organizations.findByTenantUser(
+		tenantUser.tenantId,
+		tenantUser.id,
+	);
 	return {
 		id: tenantUser.id,
 		userId: tenantUser.userId,
@@ -64,8 +65,8 @@ export const roleDefinition = async (
 ): Promise<RequestedPermission[]> =>
 	effectivePermissionsOfRole(
 		role,
-		(await repository.findPermissions?.(role.id)) ?? [],
-		(await repository.findRoleOrganizations?.(role.id)) ?? [],
+		await repository.findPermissions(role.id),
+		await repository.findRoleOrganizations(role.id),
 	);
 export const permissionDenied = (
 	actor: PermissionActor,

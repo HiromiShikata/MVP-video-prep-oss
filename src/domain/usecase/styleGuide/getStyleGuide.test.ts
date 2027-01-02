@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { notUsedStyleGuideUploadMethods } from "../testDoubles";
 import { getStyleGuide } from "./getStyleGuide";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 const actor: PermissionActor = {
 	isSuperAdmin: false,
 	tenantId: "tenant-a",
@@ -28,6 +30,7 @@ describe("getStyleGuide", () => {
 		const result = await getStyleGuide(
 			{
 				styleGuides: {
+					...notUsedStyleGuideUploadMethods,
 					findById: async () => guide,
 					findRules: async () => [],
 					save: async () => undefined,
@@ -39,6 +42,7 @@ describe("getStyleGuide", () => {
 					findReferenceVideo: async () => null,
 				} satisfies StyleGuideRepository,
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{ actor, tenantId: "tenant-a", styleGuideId: "guide-a" },
 		);
@@ -48,6 +52,7 @@ describe("getStyleGuide", () => {
 		const result = await getStyleGuide(
 			{
 				styleGuides: {
+					...notUsedStyleGuideUploadMethods,
 					findById: async () => null,
 					findRules: async () => [],
 					save: async () => undefined,
@@ -59,6 +64,7 @@ describe("getStyleGuide", () => {
 					findReferenceVideo: async () => null,
 				} satisfies StyleGuideRepository,
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{ actor, tenantId: "tenant-a", styleGuideId: "guide-b" },
 		);

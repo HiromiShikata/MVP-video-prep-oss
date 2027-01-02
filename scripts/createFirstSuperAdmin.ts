@@ -18,7 +18,6 @@ export type FirstSuperAdminInput = {
 
 const sqlText = (value: string): string => `'${value.replaceAll("'", "''")}'`;
 
-// The role is inserted only when no SuperAdmin role exists yet, so the user_roles row always refers to one role.
 export const buildFirstSuperAdminSql = (input: FirstSuperAdminInput): string =>
 	[
 		`INSERT INTO roles (id, tenant_id, name, kind) SELECT ${sqlText(input.superAdminRoleId)}, NULL, 'SuperAdmin', 'superAdmin' WHERE NOT EXISTS (SELECT 1 FROM roles WHERE kind = 'superAdmin');`,

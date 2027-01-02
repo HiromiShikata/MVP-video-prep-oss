@@ -43,8 +43,6 @@ export const streamSourceMediaContent = async (
 		grants.length === 0
 	)
 		return fail({ reason: "forbidden" as const });
-	if (!d.files.head || !d.files.openStream)
-		return fail({ reason: "service_failed" as const });
 	const head = await d.files.head(media.fileKey);
 	if (!head) return fail({ reason: "not_found" as const });
 	const size = head.size;

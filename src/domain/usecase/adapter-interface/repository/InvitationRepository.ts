@@ -12,7 +12,7 @@ export type InvitationRecord = {
 
 export interface InvitationRepository {
 	findByTokenHash(tokenHash: string): Promise<InvitationRecord | null>;
-	findById?(
+	findById(
 		tenantId: string,
 		invitationId: string,
 	): Promise<InvitationRecord | null>;

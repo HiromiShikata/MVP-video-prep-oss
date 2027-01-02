@@ -41,7 +41,7 @@ export type ExportClipFileDependencies = {
 	};
 	exportJobs: ClipExportJobRepository;
 	files: FileStorage;
-	clock?: Clock;
+	clock: Clock;
 	tenantUserOrganizations: MediaOrganizationDependencies["tenantUserOrganizations"];
 };
 
@@ -303,7 +303,7 @@ export const requestExport = async (
 			format: input.request.format,
 		}),
 	};
-	const createdAt = input.createdAt ?? deps.clock?.now();
+	const createdAt = input.createdAt ?? deps.clock.now();
 	const content = await contentFor(deps, job, resolved.value.candidates);
 	if (!content.ok) return content;
 	await deps.exportJobs.save(job, createdAt);
@@ -396,11 +396,11 @@ export const listExports = async (
 	const organizationIdsByMedia = await organizationIdsByMediaId(deps, allMedia);
 	for (const job of jobs) {
 		if (await isExportJobVisible(deps, input, job, organizationIdsByMedia)) {
-			const createdAt = await deps.exportJobs.findCreatedAt?.(
+			const createdAt = await deps.exportJobs.findCreatedAt(
 				input.tenantId,
 				job.id,
 			);
-			if (createdAt === undefined || createdAt === null) {
+			if (createdAt === null) {
 				console.error("export creation time missing", { jobId: job.id });
 				continue;
 			}

@@ -6,7 +6,7 @@ export interface OrganizationRepository {
 		organizationId: string,
 	): Promise<Organization | null>;
 	findByTenant(tenantId: string): Promise<readonly Organization[]>;
-	findActiveMemberCountsByTenant?(
+	findActiveMemberCountsByTenant(
 		tenantId: string,
 	): Promise<ReadonlyMap<string, number>>;
 	save(organization: Organization): Promise<void>;

@@ -15,4 +15,3 @@ export const createApiApp = () =>
 		.route("/tenants", tenantRoutes)
 		.route("/tenants", tenantManagementRoutes)
 		.route("/", invitationRoutes);
-// Tenant-scoped modules for style guides, source media and clips are mounted here, under /tenants, after the identity routes.

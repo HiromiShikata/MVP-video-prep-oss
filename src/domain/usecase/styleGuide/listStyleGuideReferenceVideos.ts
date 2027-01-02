@@ -9,7 +9,7 @@ export const listStyleGuideReferenceVideos = async (
 	dependencies: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 	},
 	input: {
 		actor: PermissionActor;

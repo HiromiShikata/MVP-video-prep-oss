@@ -7,6 +7,7 @@ import type { PermissionActor } from "../../entity/permissionDecision";
 import type { SourceMediaUploadSession } from "../adapter-interface/repository/SourceMediaRepository";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 const actor: PermissionActor = {
 	isSuperAdmin: false,
 	tenantId: "tenant-a",
@@ -73,11 +74,18 @@ const makeDeps = (currentActor: PermissionActor = actor) => {
 		put: async () => undefined,
 		get: async () => null,
 		delete: async () => undefined,
+		head: async (): Promise<never> => {
+			throw new Error("not used by this test");
+		},
+		openStream: async (): Promise<never> => {
+			throw new Error("not used by this test");
+		},
 	};
 	return {
 		sourceMedia: sourceMedia satisfies SourceMediaRepository,
 		files: files satisfies FileStorage,
 		grants: { findByTenantUser: async () => currentActor.grants },
+		tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 		calls,
 		getSession: () => session,
 	};

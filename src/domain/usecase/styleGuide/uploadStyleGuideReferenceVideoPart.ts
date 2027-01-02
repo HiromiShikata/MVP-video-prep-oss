@@ -11,7 +11,7 @@ export const uploadStyleGuideReferenceVideoPart = async (
 	d: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {
@@ -69,7 +69,7 @@ export const uploadStyleGuideReferenceVideoPart = async (
 		...s.uploadedParts.filter((p) => p.partNumber !== i.partNumber),
 		{ partNumber: i.partNumber, etag, sizeBytes: i.bytes.length },
 	];
-	await d.styleGuides.saveReferenceVideoUploadSession?.(
+	await d.styleGuides.saveReferenceVideoUploadSession(
 		i.styleGuideId,
 		i.referenceVideoId,
 		{ ...s, uploadedParts: parts },

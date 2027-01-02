@@ -44,11 +44,12 @@ export const RoleGetUseCase =
 				input.actor.tenantId,
 			)) ?? new Map<string, number>();
 
-		const roleOrganizations =
-			(await d.roleRepository.findRoleOrganizations?.(role.id)) ?? [];
+		const roleOrganizations = await d.roleRepository.findRoleOrganizations(
+			role.id,
+		);
 		const permissions = effectivePermissionsOfRole(
 			role,
-			(await d.roleRepository.findPermissions?.(role.id)) ?? [],
+			await d.roleRepository.findPermissions(role.id),
 			roleOrganizations,
 		);
 		return succeed({

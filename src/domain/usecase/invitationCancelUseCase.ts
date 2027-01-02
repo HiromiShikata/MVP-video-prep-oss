@@ -25,7 +25,7 @@ export const InvitationCancelUseCase =
 		>
 	> => {
 		const record =
-			(await d.invitationRepository.findById?.(
+			(await d.invitationRepository.findById(
 				input.actor.tenantId,
 				input.invitationId,
 			)) ?? null;

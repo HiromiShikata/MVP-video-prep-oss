@@ -10,21 +10,13 @@ import type { TenantUserOrganizationRepository } from "./adapter-interface/repos
 import { resolveOrganizationIdsByTenantUser } from "./organizationScope";
 
 export const organizationIdsFor = async (
-	repository: TenantUserOrganizationRepository | undefined,
+	repository: TenantUserOrganizationRepository,
 	tenantUserIds: readonly string[],
-): Promise<ReadonlyMap<string, readonly string[]>> => {
-	const findByTenantUserIds = repository?.findByTenantUserIds;
-	if (findByTenantUserIds === undefined)
-		return new Map(tenantUserIds.map((id) => [id, [] as readonly string[]]));
-	return resolveOrganizationIdsByTenantUser(
-		{
-			tenantUserOrganizations: {
-				findByTenantUserIds: (ids) => findByTenantUserIds.call(repository, ids),
-			},
-		},
+): Promise<ReadonlyMap<string, readonly string[]>> =>
+	resolveOrganizationIdsByTenantUser(
+		{ tenantUserOrganizations: repository },
 		{ tenantUserIds },
 	);
-};
 export const allowed = async (
 	actor: PermissionActor,
 	tenantId: string,

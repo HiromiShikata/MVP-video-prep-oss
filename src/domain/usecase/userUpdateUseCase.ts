@@ -39,10 +39,10 @@ export const UserUpdateUseCase =
 		);
 		if (!target) return fail({ reason: "tenant_user_not_found" });
 		const currentOrgs = (
-			(await d.tenantUserOrganizationRepository.findByTenantUser?.(
+			await d.tenantUserOrganizationRepository.findByTenantUser(
 				input.actor.tenantId,
 				target.id,
-			)) ?? []
+			)
 		).map((row) => row.organizationId);
 		const requestedOrgs =
 			input.organizationIds === undefined
@@ -76,11 +76,10 @@ export const UserUpdateUseCase =
 			if (org.status === "suspended")
 				return fail({ reason: "organization_suspended" });
 		}
-		const existingRoleRows =
-			(await d.tenantUserRoleRepository.findByTenantUser?.(
-				input.actor.tenantId,
-				target.id,
-			)) ?? [];
+		const existingRoleRows = await d.tenantUserRoleRepository.findByTenantUser(
+			input.actor.tenantId,
+			target.id,
+		);
 		const requestedRoles =
 			input.roleIds === undefined
 				? existingRoleRows.map((row) => row.roleId)
@@ -104,11 +103,11 @@ export const UserUpdateUseCase =
 			roleRows.push(assigned.value);
 		}
 		const ownerRole = (
-			(await d.roleRepository.findByTenant?.(input.actor.tenantId)) ?? []
+			await d.roleRepository.findByTenant(input.actor.tenantId)
 		).find((role) => role.kind === "owner");
-		const currentRoles =
-			(await d.tenantUserRoleRepository.findByTenant?.(input.actor.tenantId)) ??
-			[];
+		const currentRoles = await d.tenantUserRoleRepository.findByTenant(
+			input.actor.tenantId,
+		);
 		if (
 			ownerRole &&
 			currentRoles.some(
@@ -116,11 +115,7 @@ export const UserUpdateUseCase =
 			) &&
 			(input.status === "suspended" ||
 				!requestedRoles.includes(ownerRole.id)) &&
-			(
-				(await d.tenantUserRepository.findAllByTenant?.(
-					input.actor.tenantId,
-				)) ?? []
-			)
+			(await d.tenantUserRepository.findAllByTenant(input.actor.tenantId))
 				.filter((row) => row.status === "active")
 				.filter((row) =>
 					currentRoles.some(
@@ -130,9 +125,7 @@ export const UserUpdateUseCase =
 					),
 				).length +
 				((
-					(await d.tenantUserRepository.findAllByTenant?.(
-						input.actor.tenantId,
-					)) ?? []
+					await d.tenantUserRepository.findAllByTenant(input.actor.tenantId)
 				).some((row) => row.id.startsWith("owner-") && row.id !== target.id)
 					? 1
 					: 0) <=
@@ -170,13 +163,13 @@ export const UserUpdateUseCase =
 				): result is import("../entity/tenantUserOrganization").TenantUserOrganization =>
 					result !== null,
 			);
-		await d.tenantUserOrganizationRepository.replaceForTenantUser?.(
+		await d.tenantUserOrganizationRepository.replaceForTenantUser(
 			input.actor.tenantId,
 			target.id,
 			orgRows,
 		);
 		if (input.roleIds !== undefined)
-			await d.tenantUserRoleRepository.replaceForTenantUser?.(
+			await d.tenantUserRoleRepository.replaceForTenantUser(
 				input.actor.tenantId,
 				target.id,
 				roleRows,

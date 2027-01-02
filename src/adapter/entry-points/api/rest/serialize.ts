@@ -3,7 +3,6 @@ import type { User } from "../../../../domain/entity/user";
 import type { InvitationState } from "../../../../domain/entity/invitation";
 import type { InvitationRecord } from "../../../../domain/usecase/adapter-interface/repository/InvitationRepository";
 
-// Responses never carry password or token hashes.
 export const userView = (user: User) => ({
 	id: user.id,
 	email: user.email,

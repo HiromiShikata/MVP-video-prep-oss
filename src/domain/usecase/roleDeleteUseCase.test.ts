@@ -20,6 +20,11 @@ const actor: PermissionActor = {
 	],
 };
 class Roles implements RoleRepository {
+	async findActiveMemberCountsByTenant(
+		_tenantId: string,
+	): Promise<ReadonlyMap<string, number>> {
+		return new Map();
+	}
 	rows: Role[] = [
 		{ id: "custom", tenantId: "tenant-a", name: "Editor", kind: "custom" },
 		{ id: "owner", tenantId: "tenant-a", name: "Owner", kind: "owner" },

@@ -39,8 +39,6 @@ export type InvitationAcceptanceCreateUseCaseDependencies = {
 	tenantRepository: TenantRepository;
 	userRepository: UserRepository;
 	tenantUserRepository: TenantUserRepository;
-	tenantUserRoleRepository?: unknown;
-	tenantUserOrganizationRepository?: unknown;
 	roleRepository: RoleRepository;
 	organizationRepository: OrganizationRepository;
 	sessionRepository: SessionRepository;
