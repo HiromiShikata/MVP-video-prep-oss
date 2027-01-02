@@ -1403,7 +1403,13 @@ async function contentSet(browser: Browser) {
 			await uiLogin(page, "owner-a@example.com", PWD);
 			await page.getByRole("link", { name: "制作基準" }).click();
 			await page.waitForLoadState("networkidle");
-			await page.getByRole("button", { name: "開く" }).first().click();
+			await page
+				.getByRole("row")
+				.filter({
+					has: page.getByRole("cell", { name: "Guide A", exact: true }),
+				})
+				.getByRole("button", { name: "開く" })
+				.click();
 			await page.waitForLoadState("networkidle");
 			const s = await shot(page, "c6f-rules-ui");
 			await ctx.close();
@@ -3323,27 +3329,35 @@ async function screensSet(browser: Browser) {
 				const errors: string[] = [];
 				page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
 				await uiLogin(page, "owner-a@example.com", PWD);
+				// Below the lg breakpoint the sidebar is hidden until the menu button opens it.
+				const navTo = async (linkName: string) => {
+					const link = page.getByRole("link", { name: linkName });
+					if (!(await link.isVisible())) {
+						await page.getByRole("button", { name: "メニューを開く" }).click();
+					}
+					await link.click();
+				};
 				const openByNavigation: Record<string, () => Promise<void>> = {
 					[`/tenants/${A}`]: async () => {
-						await page.getByRole("link", { name: "ダッシュボード" }).click();
+						await navTo("ダッシュボード");
 					},
 					[`/tenants/${A}/users`]: async () => {
-						await page.getByRole("link", { name: "ユーザーと組織" }).click();
+						await navTo("ユーザーと組織");
 					},
 					[`/tenants/${A}/roles`]: async () => {
-						await page.getByRole("link", { name: "ロールと権限" }).click();
+						await navTo("ロールと権限");
 					},
 					[`/tenants/${A}/settings`]: async () => {
-						await page.getByRole("link", { name: "テナント設定" }).click();
+						await navTo("テナント設定");
 					},
 					[`/tenants/${A}/source-media`]: async () => {
-						await page.getByRole("link", { name: "素材" }).click();
+						await navTo("素材");
 					},
 					[`/tenants/${A}/exports`]: async () => {
-						await page.getByRole("link", { name: "書き出し" }).click();
+						await navTo("書き出し");
 					},
 					[`/tenants/${A}/style-guides`]: async () => {
-						await page.getByRole("link", { name: "制作基準" }).click();
+						await navTo("制作基準");
 					},
 				};
 				const per: string[] = [];
