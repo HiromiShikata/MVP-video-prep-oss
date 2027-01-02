@@ -4,10 +4,12 @@ import {
 	type APIRequestContext,
 	type Browser,
 	chromium,
+	type Page,
 	request as pwRequest,
 } from "playwright";
 import {
 	ALL_SEVEN,
+	FIXTURE,
 	SHOTS,
 	reqLog,
 	type Res,
@@ -31,6 +33,17 @@ import {
 	uploadReference,
 	waitFor,
 } from "./scene-support";
+import {
+	afterSave,
+	awaitScreen,
+	openBreadcrumb,
+	openProfile,
+	openTab,
+	press,
+	pressInRow,
+	rowWith,
+	sectionOpener,
+} from "./screen-navigation";
 
 const GROUP = process.env.SCENE_GROUP ?? "";
 
@@ -2099,1218 +2112,204 @@ async function contentSet(browser: Browser) {
 
 async function screensSet(browser: Browser) {
 	const { scene, results } = makeRecorder(join(OUT, "results-ui-screens.json"));
-	const sa = await pwRequest.newContext();
-	const ownerA = await pwRequest.newContext();
-	const ownerB = await pwRequest.newContext();
-	const editor = await pwRequest.newContext();
-	const viewer = await pwRequest.newContext();
-	const editor2 = await pwRequest.newContext();
-	const anon = await pwRequest.newContext();
-
-	await api(sa, "POST", "/api/session", SA);
-	const tA = await api(sa, "POST", "/api/tenants", {
-		name: "Tenant A",
-		ownerEmail: "owner-a@example.com",
-		sourceMediaRetentionDays: 90,
-	});
-	S.A = tA.body?.tenant?.id;
-	S.tokenOwnerA = tokenOf(tA.text);
-	const tB = await api(sa, "POST", "/api/tenants", {
-		name: "Tenant B",
-		ownerEmail: "owner-b@example.com",
-		sourceMediaRetentionDays: 90,
-	});
-	S.B = tB.body?.tenant?.id;
-	S.tokenOwnerB = tokenOf(tB.text);
-	await api(ownerA, "POST", "/api/invitation-acceptances", {
-		token: S.tokenOwnerA,
-		name: "Owner A",
-		password: PWD,
-	});
-	await api(ownerB, "POST", "/api/invitation-acceptances", {
-		token: S.tokenOwnerB,
-		name: "Owner B",
-		password: PWD,
-	});
-	const A = `${S.A}`;
-	const B = `${S.B}`;
-	resetLog();
-
-	const editorRole = await api(ownerA, "POST", `/api/tenants/${A}/roles`, {
-		name: "Editor",
-		permissions: roleBody([
-			["style_guide", ["view", "create", "edit", "delete"], "tenant"],
-			["media", ["view", "register", "delete"], "tenant"],
-			["clip_subtitle", ["view", "edit", "check"], "tenant"],
-			["export", ["view", "execute"], "tenant"],
-		]),
-		organizationIds: [],
-	});
-	S.editorRole = idOf(editorRole.body?.role) ?? idOf(editorRole.body);
-	const viewerRole = await api(ownerA, "POST", `/api/tenants/${A}/roles`, {
-		name: "Viewer",
-		permissions: roleBody([["style_guide", ["view"], "own"]]),
-		organizationIds: [],
-	});
-	S.viewerRole = idOf(viewerRole.body?.role) ?? idOf(viewerRole.body);
-	const orgSales = await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/organizations`,
-		{ name: "Sales" },
-	);
-	S.org = idOf(orgSales.body?.organization) ?? idOf(orgSales.body);
-	const invite = async (email: string, roleId: string) => {
-		const r = await api(ownerA, "POST", `/api/tenants/${A}/invitations`, {
-			email,
-			roleId,
-			organizationIds: [],
+	const ownerEmail = "owner-a@example.com";
+	const superAdminHome = async (width: number) => {
+		const ctx = await browser.newContext({
+			viewport: { width, height: 900 },
 		});
-		return {
-			id: idOf(r.body?.invitation) ?? idOf(r.body),
-			token: tokenOf(r.text),
-			r,
-		};
+		const page = await ctx.newPage();
+		await uiLogin(page, SA.email, SA.password);
+		await awaitScreen(page, "テナント");
+		return { ctx, page };
 	};
-	const invUi = await invite("editor-ui@example.com", S.editorRole);
-	const invApi = await invite("editor-a@example.com", S.editorRole);
-	const invAcc = await invite("editor-acc@example.com", S.editorRole);
-	await invite("expired-a@example.com", S.editorRole);
-	const invCancel = await invite("cancel-a@example.com", S.editorRole);
-	const invViewer = await invite("viewer-a@example.com", S.viewerRole);
-	S.invUiToken = invUi.token;
-	S.invApiToken = invApi.token;
-	S.invAccToken = invAcc.token;
-	const acceptEditor = await api(
-		editor,
-		"POST",
-		"/api/invitation-acceptances",
-		{
-			token: invApi.token,
-			name: "Editor A",
-			password: PWD,
-		},
-	);
-	const acceptViewer = await api(
-		viewer,
-		"POST",
-		"/api/invitation-acceptances",
-		{
-			token: invViewer.token,
-			name: "Viewer A",
-			password: PWD,
-		},
-	);
-	console.log(
-		`setup: A=${A} B=${B} editorRole=${S.editorRole} viewerRole=${S.viewerRole} editorAccept=${acceptEditor.status} viewerAccept=${acceptViewer.status}`,
-	);
-	resetLog();
-
-	await setupStep(
-		1,
-		"1a",
-		"SuperAdmin creates a tenant; owner invitation link is in the creation response",
-		"SuperAdmin",
-		"201 with acceptUrl",
-		async () => ({
-			ok: tA.status === 201 && !!S.tokenOwnerA,
-			response: `POST /api/tenants -> ${tA.status}; acceptUrl in response: ${!!S.tokenOwnerA}`,
-		}),
-	);
-	await setupStep(
-		1,
-		"1b",
-		"Owner (not SuperAdmin) tries to create a tenant",
-		"Owner A",
-		"403",
-		async () => {
-			const r = await api(ownerA, "POST", "/api/tenants", {
-				name: "Nope",
-				ownerEmail: "nope@example.com",
-				sourceMediaRetentionDays: 90,
-			});
-			return {
-				ok: r.status === 403,
-				response: `POST /api/tenants -> ${r.status}`,
-			};
-		},
-	);
-	await setupStep(
-		1,
-		"1d",
-		"Invitation link is not shown again after creation (list read by owner)",
-		"Owner A",
-		"no token in list",
-		async () => {
-			const r = await api(ownerA, "GET", `/api/tenants/${A}/invitations`);
-			return {
-				ok:
-					r.status === 200 &&
-					!r.text.includes("token=") &&
-					!r.text.includes("acceptUrl"),
-				response: `GET invitations -> ${r.status}; token or acceptUrl in list: ${r.text.includes("token=") || r.text.includes("acceptUrl")}`,
-			};
-		},
-	);
-
-	await setupStep(
-		2,
-		"2b",
-		"Invitee accepts by API and the session is signed in",
-		"Invitee (API)",
-		"lookup 200, accept 201, session 200",
-		async () => {
-			const lk = await api(anon, "POST", "/api/invitation-lookups", {
-				token: S.invAccToken,
-			});
-			const acc = await api(editor2, "POST", "/api/invitation-acceptances", {
-				token: S.invAccToken,
-				name: "Editor Acc",
-				password: PWD,
-			});
-			const s = await api(editor2, "GET", "/api/session");
-			return {
-				ok: lk.status === 200 && acc.status === 201 && s.status === 200,
-				response: `lookup ${lk.status}; accept ${acc.status}; session ${s.status}`,
-			};
-		},
-	);
-	await setupStep(
-		2,
-		"2d",
-		"Cancelled invitation is refused",
-		"Owner A -> Anonymous",
-		"4xx",
-		async () => {
-			const c = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/invitations/${invCancel.id}/cancel`,
-			);
-			const acc = await api(anon, "POST", "/api/invitation-acceptances", {
-				token: invCancel.token,
-				name: "X",
-				password: PWD,
-			});
-			return {
-				ok: c.status < 300 && acc.status >= 400,
-				response: `cancel ${c.status}; accept ${acc.status} ${acc.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		2,
-		"2e",
-		"Used invitation is refused on a second accept",
-		"Anonymous",
-		"4xx",
-		async () => {
-			const acc = await api(anon, "POST", "/api/invitation-acceptances", {
-				token: S.invApiToken,
-				name: "Again",
-				password: PWD,
-			});
-			return {
-				ok: acc.status >= 400,
-				response: `second accept ${acc.status} ${acc.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-
-	await setupStep(
-		3,
-		"3a",
-		"Owner creates a role with all seven permission codes and reads it back",
-		"Owner A",
-		"201, 7 permissions",
-		async () => {
-			const c = await api(ownerA, "POST", `/api/tenants/${A}/roles`, {
-				name: "Full",
-				permissions: ALL_SEVEN,
-				organizationIds: [],
-			});
-			const id = idOf(c.body?.role) ?? idOf(c.body);
-			const g = await api(ownerA, "GET", `/api/tenants/${A}/roles/${id}`);
-			const n =
-				JSON.stringify(g.body ?? {}).match(/"permissionCode"/g)?.length ?? 0;
-			return {
-				ok: c.status === 201 && n >= 7,
-				response: `create ${c.status}; read ${g.status}; permission entries ${n}`,
-			};
-		},
-	);
-	await setupStep(
-		3,
-		"3b",
-		"Owner tries to edit or delete the Owner role",
-		"Owner A",
-		"4xx both",
-		async () => {
-			const list = await api(ownerA, "GET", `/api/tenants/${A}/roles`);
-			const owner = (list.body?.items ?? []).find((r: any) =>
-				/owner|オーナー|super/i.test(String(r.name ?? "")),
-			);
-			if (!owner)
-				return {
-					ok: false,
-					response: `no Owner/SuperAdmin role in list (${list.status})`,
-				};
-			const p = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/roles/${owner.id}`,
-				{ name: "Changed" },
-			);
-			const d = await api(
-				ownerA,
-				"DELETE",
-				`/api/tenants/${A}/roles/${owner.id}`,
-			);
-			return {
-				ok: p.status >= 400 && d.status >= 400,
-				response: `PATCH ${p.status}; DELETE ${d.status}`,
-			};
-		},
-	);
-	await setupStep(
-		3,
-		"3c",
-		"Viewer (no role_permission) creates a role",
-		"Viewer A",
-		"403",
-		async () => {
-			const r = await api(viewer, "POST", `/api/tenants/${A}/roles`, {
-				name: "X",
-				permissions: ALL_SEVEN,
-				organizationIds: [],
-			});
-			return { ok: r.status === 403, response: `POST roles -> ${r.status}` };
-		},
-	);
-
-	await setupStep(
-		4,
-		"4a",
-		"Owner lists users (has view)",
-		"Owner A",
-		"200",
-		async () => {
-			const r = await api(ownerA, "GET", `/api/tenants/${A}/users`);
-			return { ok: r.status === 200, response: `GET users -> ${r.status}` };
-		},
-	);
-	await setupStep(
-		4,
-		"4b",
-		"Editor (no user_invitation.import) posts a CSV import",
-		"Editor A",
-		"403",
-		async () => {
-			const r = await api(editor, "POST", `/api/tenants/${A}/user-imports`, {
-				kind: "users",
-				csv: "email,name,organizationName\nx@example.com,X,Sales",
-				roleId: S.viewerRole,
-			});
-			return {
-				ok: r.status === 403,
-				response: `POST user-imports -> ${r.status} ${r.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		4,
-		"4d",
-		"Owner A asks for tenant B users by API",
-		"Owner A",
-		"404",
-		async () => {
-			const r = await api(ownerA, "GET", `/api/tenants/${B}/users`);
-			return {
-				ok: r.status === 404,
-				response: `GET tenant B users -> ${r.status}`,
-			};
-		},
-	);
-
-	await setupStep(
-		5,
-		"5a",
-		"Owner creates an organization",
-		"Owner A",
-		"201",
-		async () => {
-			const r = await api(ownerA, "POST", `/api/tenants/${A}/organizations`, {
-				name: "Ops",
-			});
-			return {
-				ok: r.status === 201 && orgSales.status === 201,
-				response: `POST organizations (Ops) -> ${r.status}; setup Sales -> ${orgSales.status}`,
-			};
-		},
-	);
-	await setupStep(
-		5,
-		"5b",
-		"Owner moves the editor into the organization and the role",
-		"Owner A",
-		"200",
-		async () => {
-			const list = await api(ownerA, "GET", `/api/tenants/${A}/users`);
-			const u = (list.body?.items ?? []).find(
-				(x: any) => x.email === "editor-a@example.com",
-			);
-			S.editorUser = u?.id ?? u?.tenantUserId;
-			const r = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/users/${S.editorUser}`,
-				{ organizationIds: [S.org], roleIds: [S.editorRole] },
-			);
-			return {
-				ok: r.status === 200 && !!S.editorUser,
-				response: `PATCH user -> ${r.status}; user found ${!!S.editorUser}`,
-			};
-		},
-	);
-	await setupStep(
-		5,
-		"5c",
-		"Editor tries to move a user",
-		"Editor A",
-		"403",
-		async () => {
-			const r = await api(
-				editor,
-				"PATCH",
-				`/api/tenants/${A}/users/${S.editorUser}`,
-				{ status: "suspended" },
-			);
-			return { ok: r.status === 403, response: `PATCH user -> ${r.status}` };
-		},
-	);
-	const openSession = await pwRequest.newContext();
-	await api(openSession, "POST", "/api/session", {
-		email: "editor-a@example.com",
-		password: PWD,
-	});
-	await setupStep(
-		5,
-		"5d",
-		"Owner suspends the editor: the editor's open session ends and tenant data is refused",
-		"Owner A -> Editor",
-		"200; session and data 4xx",
-		async () => {
-			const s1 = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/users/${S.editorUser}`,
-				{ status: "suspended" },
-			);
-			const sess = await api(openSession, "GET", "/api/session");
-			const data = await api(openSession, "GET", `/api/tenants/${A}/users`);
-			return {
-				ok: s1.status === 200 && sess.status >= 400 && data.status >= 400,
-				response: `suspend ${s1.status}; open session read ${sess.status} ${sess.body?.error?.code ?? ""}; tenant data ${data.status} ${data.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		5,
-		"5e",
-		"Suspended user with the correct password is refused as with a wrong password",
-		"Editor (anonymous)",
-		"4xx, same status and code",
-		async () => {
-			const right = await api(
-				await pwRequest.newContext(),
-				"POST",
-				"/api/session",
-				{ email: "editor-a@example.com", password: PWD },
-			);
-			const wrong = await api(
-				await pwRequest.newContext(),
-				"POST",
-				"/api/session",
-				{
-					email: "editor-a@example.com",
-					password: "acceptance-only-wrong-password",
-				},
-			);
-			const ok =
-				right.status >= 400 &&
-				right.status === wrong.status &&
-				right.body?.error?.code === wrong.body?.error?.code;
-			return {
-				ok,
-				response: `correct password ${right.status} ${right.body?.error?.code ?? ""}; wrong password ${wrong.status} ${wrong.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		5,
-		"5f",
-		"Release of the suspension lets the editor sign in again",
-		"Owner A -> Editor",
-		"200; 201",
-		async () => {
-			const back = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/users/${S.editorUser}`,
-				{ status: "active" },
-			);
-			const login = await api(
-				await pwRequest.newContext(),
-				"POST",
-				"/api/session",
-				{ email: "editor-a@example.com", password: PWD },
-			);
-			return {
-				ok: back.status === 200 && login.status === 201,
-				response: `release ${back.status}; sign-in ${login.status}`,
-			};
-		},
-	);
-
-	const g = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, {
-		name: "Guide A",
-	});
-	S.guideA = idOf(g.body?.styleGuide) ?? idOf(g.body);
-	const gB = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, {
-		name: "Guide B (no rules)",
-	});
-	S.guideB = idOf(gB.body?.styleGuide) ?? idOf(gB.body);
-	const gC = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, {
-		name: "Guide C (5 s)",
-	});
-	S.guideC = idOf(gC.body?.styleGuide) ?? idOf(gC.body);
-	await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/style-guides/${S.guideA}/rules`,
-		{ status: "confirmed", value: { itemCode: "duration", targetSeconds: 30 } },
-	);
-	await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/style-guides/${S.guideA}/rules`,
-		{
-			status: "confirmed",
-			value: { itemCode: "subtitle_position", position: "bottom" },
-		},
-	);
-	await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/style-guides/${S.guideC}/rules`,
-		{ status: "confirmed", value: { itemCode: "duration", targetSeconds: 5 } },
-	);
-	resetLog();
-	await setupStep(
-		6,
-		"6a",
-		"Owner creates a style guide and confirmed rules",
-		"Owner A",
-		"201 each",
-		async () => {
-			const r = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, {
-				name: "Guide D",
-			});
-			const rule = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/style-guides/${S.guideA}/rules`,
-				{
-					status: "confirmed",
-					value: { itemCode: "duration", targetSeconds: 30 },
-				},
-			);
-			return {
-				ok: r.status === 201 && rule.status === 201,
-				response: `style guide ${r.status}; rule ${rule.status}`,
-			};
-		},
-	);
-	await setupStep(
-		6,
-		"6b",
-		"Draft rule is confirmed by a person",
-		"Owner A",
-		"201 then 200",
-		async () => {
-			const d = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/style-guides/${S.guideA}/rules`,
-				{ status: "draft", value: { itemCode: "duration", targetSeconds: 25 } },
-			);
-			const id = idOf(d.body?.rule) ?? idOf(d.body);
-			const c = await api(
-				ownerA,
-				"PUT",
-				`/api/tenants/${A}/style-guides/${S.guideA}/rules/${id}`,
-				{
-					status: "confirmed",
-					value: { itemCode: "duration", targetSeconds: 25 },
-				},
-			);
-			return {
-				ok: d.status === 201 && c.status === 200,
-				response: `draft ${d.status}; confirm ${c.status}`,
-			};
-		},
-	);
-	await setupStep(
-		6,
-		"6c",
-		"Reference video registered; draft items generated",
-		"Owner A",
-		"201; draft-rules status recorded",
-		async () => {
-			const v = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/style-guides/${S.guideA}/reference-videos`,
-				{ fileName: "ref.mp4", contentType: "video/mp4", durationSeconds: 20 },
-			);
-			const vid = idOf(v.body?.referenceVideo) ?? idOf(v.body);
-			const up = await uploadReference(
-				ownerA,
-				A,
-				S.guideA as string,
-				vid as string,
-				20,
-			);
-			const dr = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/style-guides/${S.guideA}/reference-videos/${vid}/draft-rules`,
-				{},
-			);
-			const rl = await api(
-				ownerA,
-				"GET",
-				`/api/tenants/${A}/style-guides/${S.guideA}/rules`,
-			);
-			const drafts = (rl.body?.items ?? []).filter(
-				(x: any) => x.status === "draft",
-			).length;
-			return {
-				ok: v.status === 201 && dr.status < 300 && drafts >= 1,
-				response: `register ${v.status}; upload complete ${up.complete}; frame ${up.frame}; draft-rules ${dr.status} ${dr.body?.error?.code ?? ""}; draft rules listed ${drafts}`,
-				note: `draft-rules body: ${dr.text.slice(0, 300)}`,
-			};
-		},
-	);
-	await setupStep(
-		6,
-		"6d",
-		"Viewer (style_guide view only) creates a style guide",
-		"Viewer A",
-		"403",
-		async () => {
-			const r = await api(viewer, "POST", `/api/tenants/${A}/style-guides`, {
-				name: "X",
-			});
-			return {
-				ok: r.status === 403,
-				response: `POST style-guides -> ${r.status}`,
-			};
-		},
-	);
-	await setupStep(
-		6,
-		"6e",
-		"Invalid rule value is refused",
-		"Owner A",
-		"400",
-		async () => {
-			const r = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/style-guides/${S.guideA}/rules`,
-				{ status: "final", value: {} },
-			);
-			return { ok: r.status === 400, response: `POST rules -> ${r.status}` };
-		},
-	);
-
-	await setupStep(
-		7,
-		"7a",
-		"Media registered without the rights check is refused",
-		"Owner A",
-		"4xx",
-		async () => {
-			const r = await api(ownerA, "POST", `/api/tenants/${A}/source-media`, {
-				name: "no-rights",
-				durationSeconds: 20,
-				contentType: "video/mp4",
-				rightsConfirmed: false,
-			});
-			return {
-				ok: r.status >= 400 && r.status < 500,
-				response: `rightsConfirmed false -> ${r.status} ${r.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		7,
-		"7b",
-		"Media registered with the rights field missing is refused",
-		"Owner A",
-		"4xx",
-		async () => {
-			const r = await api(ownerA, "POST", `/api/tenants/${A}/source-media`, {
-				name: "no-field",
-				durationSeconds: 20,
-				contentType: "video/mp4",
-			});
-			return {
-				ok: r.status >= 400 && r.status < 500,
-				response: `no rightsConfirmed -> ${r.status} ${r.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	const mediaUp = await uploadMedia(ownerA, A, "Clip source A", 20, true);
-	S.mediaA = mediaUp?.id;
-
-	await setupStep(
-		8,
-		"8a",
-		"Transcript created from the media",
-		"Owner A",
-		"202, then transcript 200",
-		async () => {
-			const r = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/source-media/${S.mediaA}/transcript`,
-				{},
-			);
-			if (r.status === 202)
-				await waitFor(async () =>
-					/"(complete|completed|failed)"/.test(
-						(await mediaState(ownerA, A, S.mediaA)).text,
-					),
-				);
-			const t = await api(
-				ownerA,
-				"GET",
-				`/api/tenants/${A}/source-media/${S.mediaA}/transcript`,
-			);
-			return {
-				ok: r.status === 202 && t.status === 200,
-				response: `POST transcript ${r.status}; GET transcript ${t.status}`,
-			};
-		},
-	);
-	await setupStep(
-		8,
-		"8b",
-		"Clip candidates generated with title and reason",
-		"Owner A",
-		"202, 5 candidates",
-		async () => {
-			const r = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/source-media/${S.mediaA}/clip-candidates`,
-				{},
-			);
-			if (r.status === 202)
-				await waitFor(async () => {
-					const l = await api(
-						ownerA,
-						"GET",
-						`/api/tenants/${A}/source-media/${S.mediaA}/clip-candidates`,
-					);
-					return (l.body?.items ?? []).length >= 5;
-				});
-			const l = await api(
-				ownerA,
-				"GET",
-				`/api/tenants/${A}/source-media/${S.mediaA}/clip-candidates`,
-			);
-			const items: any[] = l.body?.items ?? [];
-			S.cand = {};
-			for (const it of items) S.cand[String(it.title)] = it.id;
-			return {
-				ok: r.status === 202 && items.length >= 5 && !!S.cand["Normal clip"],
-				response: `POST ${r.status}; candidates ${items.length}; titles ${Object.keys(S.cand).join(" | ").replace(/\t/g, "\\t")}`,
-			};
-		},
-	);
-	const c = (t: string) => S.cand?.[t];
-	await setupStep(
-		8,
-		"8c",
-		"Adopt, exclude and revise candidates",
-		"Owner A",
-		"200 each",
-		async () => {
-			const a1 = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}`,
-				{ action: "adopt" },
-			);
-			const a2 = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/clip-candidates/${c("=1+1")}`,
-				{ action: "adopt" },
-			);
-			const a3 = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/clip-candidates/${c("+1")}`,
-				{ action: "revise", startSeconds: 6, endSeconds: 16 },
-			);
-			const a4 = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/clip-candidates/${c("\tTabbed")}`,
-				{ action: "exclude" },
-			);
-			const a5 = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/clip-candidates/${c("+1")}`,
-				{ action: "adopt" },
-			);
-			return {
-				ok: [a1, a2, a3, a4, a5].every((x) => x.status === 200),
-				response: `adopt ${a1.status}; adopt ${a2.status}; revise ${a3.status}; exclude ${a4.status}; adopt after revise ${a5.status}`,
-			};
-		},
-	);
-	await setupStep(
-		8,
-		"8d",
-		"Unknown action is refused",
-		"Owner A",
-		"400",
-		async () => {
-			const r = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}`,
-				{ action: "bogus" },
-			);
-			return { ok: r.status === 400, response: `PATCH bogus -> ${r.status}` };
-		},
-	);
-	await setupStep(
-		8,
-		"8e",
-		"Owner B changes a candidate of tenant A by direct URL",
-		"Owner B",
-		"404",
-		async () => {
-			const r = await api(
-				ownerB,
-				"PATCH",
-				`/api/tenants/${B}/clip-candidates/${c("Normal clip")}`,
-				{ action: "adopt" },
-			);
-			return {
-				ok: r.status === 404,
-				response: `PATCH candidate via tenant B -> ${r.status}`,
-			};
-		},
-	);
-	await setupStep(
-		8,
-		"8f",
-		"Viewer cannot adopt a candidate",
-		"Viewer A",
-		"403",
-		async () => {
-			const r = await api(
-				viewer,
-				"PATCH",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}`,
-				{ action: "adopt" },
-			);
-			return {
-				ok: r.status === 403,
-				response: `PATCH adopt (viewer) -> ${r.status}; spec requires 403 for an operation the role lacks`,
-			};
-		},
-	);
-
-	await setupStep(
-		9,
-		"9a",
-		"Subtitle draft edited line by line and read back",
-		"Owner A",
-		"200, 2 lines",
-		async () => {
-			const d = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/subtitles`,
-				{},
-			);
-			const p = await api(
-				ownerA,
-				"PUT",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/subtitles`,
-				{
-					lines: [
-						{ startMs: 0, endMs: 2000, text: "First line" },
-						{ startMs: 2000, endMs: 4000, text: "Second line" },
-					],
-				},
-			);
-			const g = await api(
-				ownerA,
-				"GET",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/subtitles`,
-			);
-			await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/clip-candidates/${c("+1")}/subtitles`,
-				{},
-			);
-			await api(
-				ownerA,
-				"PUT",
-				`/api/tenants/${A}/clip-candidates/${c("+1")}/subtitles`,
-				{ lines: [{ startMs: 0, endMs: 2000, text: "Plus line" }] },
-			);
-			return {
-				ok: p.status === 200 && g.text.includes("Second line"),
-				response: `POST ${d.status}; PUT ${p.status}; GET ${g.status}; subtitles for +1 created`,
-			};
-		},
-	);
-	await setupStep(
-		9,
-		"9b",
-		"Check against guide A: duration within limit is 'match'",
-		"Owner A",
-		"match",
-		async () => {
-			await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/checks`,
-				{ styleGuideId: S.guideA },
-			);
-			const g = await api(
-				ownerA,
-				"GET",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/checks`,
-			);
-			return {
-				ok: /"match"/.test(g.text),
-				response: `GET checks ${g.status}; has match ${/"match"/.test(g.text)}`,
-			};
-		},
-	);
-	await setupStep(
-		9,
-		"9c",
-		"Check against guide C (5 s): duration over limit is 'fix'",
-		"Owner A",
-		"fix",
-		async () => {
-			await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/checks`,
-				{ styleGuideId: S.guideC },
-			);
-			const g = await api(
-				ownerA,
-				"GET",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/checks`,
-			);
-			return {
-				ok: /"fix"/.test(g.text),
-				response: `GET checks ${g.status}; has fix ${/"fix"/.test(g.text)}`,
-			};
-		},
-	);
-	await setupStep(
-		9,
-		"9d",
-		"Check against a guide with no rules lists the three items, each undecided",
-		"Owner A",
-		"3 items (duration, subtitle_position, subtitle_chars_per_line), undecided",
-		async () => {
-			await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/checks`,
-				{ styleGuideId: S.guideB },
-			);
-			const g = await api(
-				ownerA,
-				"GET",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/checks`,
-			);
-			const codes = [
-				"duration",
-				"subtitle_position",
-				"subtitle_chars_per_line",
-			].filter((code) => g.text.includes(`"${code}"`)).length;
-			const undecided = (g.text.match(/"undecided"/g) ?? []).length;
-			return {
-				ok: codes === 3 && undecided >= 3,
-				response: `GET checks ${g.status}; item codes listed ${codes} of 3; undecided marks ${undecided}; body ${g.text.slice(0, 160)}`,
-			};
-		},
-	);
-	await setupStep(
-		9,
-		"9e",
-		"Viewer cannot edit subtitles",
-		"Viewer A",
-		"403",
-		async () => {
-			const r = await api(
-				viewer,
-				"PUT",
-				`/api/tenants/${A}/clip-candidates/${c("Normal clip")}/subtitles`,
-				{ lines: [] },
-			);
-			return {
-				ok: r.status === 403,
-				response: `PUT subtitles (viewer) -> ${r.status}; spec requires 403 for an operation the role lacks`,
-			};
-		},
-	);
-	await setupStep(
-		9,
-		"9f",
-		"Tenant B reads subtitles of tenant A by direct URL",
-		"Owner B",
-		"404",
-		async () => {
-			const r = await api(
-				ownerB,
-				"GET",
-				`/api/tenants/${B}/clip-candidates/${c("Normal clip")}/subtitles`,
-			);
-			return {
-				ok: r.status === 404,
-				response: `GET subtitles via tenant B -> ${r.status}`,
-			};
-		},
-	);
-
-	const runExport = async (ctx: APIRequestContext, body: unknown) => {
-		const created = await api(ctx, "POST", `/api/tenants/${A}/exports`, body);
-		const jobId =
-			idOf(created.body?.exportJob) ??
-			idOf(created.body?.job) ??
-			idOf(created.body);
-		if (created.status >= 300 || !jobId)
-			return {
-				created,
-				run: null as Res | null,
-				dl: null as Res | null,
-				jobId,
-			};
-		const run = await api(
-			ctx,
-			"POST",
-			`/api/tenants/${A}/exports/${jobId}/run`,
-			{},
-		);
-		if (run.status >= 300)
-			reqLog.push(`(export run refused: ${run.text.slice(0, 120)})`);
-		await waitFor(
-			async () =>
-				(await api(ctx, "GET", `/api/tenants/${A}/exports/${jobId}/download`))
-					.status === 200,
-			60_000,
-		);
-		const dl = await api(
-			ctx,
-			"GET",
-			`/api/tenants/${A}/exports/${jobId}/download`,
-		);
-		return { created, run, dl, jobId };
+	const acceptInvitation = async (inviteUrl: string, name: string) => {
+		const ctx = await browser.newContext({
+			viewport: { width: 1280, height: 900 },
+		});
+		const page = await ctx.newPage();
+		const invite = new URL(inviteUrl, BASE);
+		await page.goto(`${BASE}${invite.pathname}${invite.search}`);
+		await page.getByLabel("名前").fill(name);
+		await page.locator("#invitation-password").fill(PWD);
+		await page.getByLabel("パスワード（確認）").fill(PWD);
+		await press(page, "登録");
+		await awaitScreen(page, "ダッシュボード");
+		return { ctx, page };
 	};
-	await setupStep(
-		10,
-		"10a",
-		"SRT export of adopted candidates with subtitles downloads",
-		"Owner A",
-		"201, download 200 with SRT timing",
-		async () => {
-			const x = await runExport(ownerA, {
-				format: "srt",
-				clipCandidateIds: [c("Normal clip"), c("+1")],
-			});
-			return {
-				ok: x.dl?.status === 200 && x.dl.text.includes("-->"),
-				response: `create ${x.created.status}; run ${x.run?.status}; download ${x.dl?.status}`,
-			};
-		},
-	);
-	await setupStep(
-		10,
-		"10b",
-		"SRT export with an adopted candidate that has no subtitles is refused",
-		"Owner A",
-		"409 subtitle_lines_missing",
-		async () => {
-			const r = await api(ownerA, "POST", `/api/tenants/${A}/exports`, {
-				format: "srt",
-				clipCandidateIds: [c("Normal clip"), c("=1+1")],
-			});
-			return {
-				ok: r.status === 409,
-				response: `POST exports -> ${r.status} ${r.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		10,
-		"10c",
-		"Export containing an excluded candidate is refused",
-		"Owner A",
-		"4xx",
-		async () => {
-			const r = await api(ownerA, "POST", `/api/tenants/${A}/exports`, {
-				format: "csv",
-				clipCandidateIds: [c("\tTabbed")],
-			});
-			return {
-				ok: r.status >= 400 && r.status < 500,
-				response: `POST exports (excluded) -> ${r.status} ${r.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		10,
-		"10d",
-		"Viewer cannot start an export",
-		"Viewer A",
-		"403",
-		async () => {
-			const r = await api(viewer, "POST", `/api/tenants/${A}/exports`, {
-				format: "csv",
-				clipCandidateIds: [c("Normal clip")],
-			});
-			return {
-				ok: r.status === 403,
-				response: `POST exports (viewer) -> ${r.status} ${r.body?.error?.code ?? ""}`,
-			};
-		},
-	);
+	const shownInviteUrl = async (page: Page) =>
+		(
+			await page.getByText("/invitations/accept?token=").first().textContent()
+		)?.trim() ?? "";
 
-	await setupStep(
-		12,
-		"12a",
-		"Dashboard returns the four counts and they match the lists",
-		"Owner A",
-		"200; counts equal lists",
-		async () => {
-			const d = await api(ownerA, "GET", `/api/tenants/${A}/dashboard`);
-			const l = await api(
-				ownerA,
-				"GET",
-				`/api/tenants/${A}/source-media/${S.mediaA}/clip-candidates`,
-			);
-			const proposed = (l.body?.items ?? []).filter(
-				(x: any) => x.status === "proposed",
-			).length;
-			const dash = d.body?.dashboard ?? d.body ?? {};
-			const ok =
-				d.status === 200 && dash.proposedClipCandidateCount === proposed;
-			return {
-				ok,
-				response: `GET dashboard ${d.status}; proposedClipCandidateCount ${dash.proposedClipCandidateCount} vs list ${proposed}; keys ${Object.keys(dash).join(",")}`,
-			};
-		},
-	);
-	await setupStep(
-		12,
-		"12b",
-		"Viewer dashboard read refused",
-		"Viewer A",
-		"403",
-		async () => {
-			const r = await api(viewer, "GET", `/api/tenants/${A}/dashboard`);
-			const counts = Object.entries(r.body ?? {})
-				.filter(([k]) => /Count$/.test(k))
-				.map(([k, v]) => `${k}=${v}`)
-				.join(" ");
-			return {
-				ok:
-					r.status === 403 || (r.status === 200 && !/Count=[1-9]/.test(counts)),
-				response: `GET dashboard (viewer) -> ${r.status}; counts visible to viewer: ${counts || "none"}`,
-			};
-		},
-	);
-	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("=1+1")}`, {
-		action: "adopt",
-	});
-	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("+1")}`, {
-		action: "adopt",
-	});
-	await api(
-		ownerA,
-		"PATCH",
-		`/api/tenants/${A}/clip-candidates/${c("-Intro")}`,
-		{ action: "adopt" },
-	);
-	await api(
-		ownerA,
-		"PATCH",
-		`/api/tenants/${A}/clip-candidates/${c("\tTabbed")}`,
-		{ action: "adopt" },
-	);
-	await api(
-		ownerA,
-		"PATCH",
-		`/api/tenants/${A}/clip-candidates/${c("\rCarriage start")}`,
-		{ action: "adopt" },
-	);
-	resetLog();
+	const superAdmin = await superAdminHome(1280);
+	const createTenant = async (name: string, email: string) => {
+		const page = superAdmin.page;
+		await sectionOpener(page)("テナント");
+		await press(page, "+ テナントを作成");
+		await page.getByLabel("名前").fill(name);
+		await page.getByLabel("Owner のメールアドレス").fill(email);
+		await page.getByLabel("素材の保存期間（日）").fill("90");
+		await press(page, "確認へ進む");
+		await press(page, "テナントを作成");
+		return shownInviteUrl(page);
+	};
+	const inviteOwnerA = await createTenant("Tenant A", ownerEmail);
+	const inviteOwnerB = await createTenant("Tenant B", "owner-b@example.com");
+	await superAdmin.ctx.close();
+	await (await acceptInvitation(inviteOwnerB, "Owner B")).ctx.close();
+	const owner = await acceptInvitation(inviteOwnerA, "Owner A");
+	const page = owner.page;
+	const open = sectionOpener(page);
+	const dialog = page.getByRole("dialog");
 
-	const screens: Array<[string, string]> = [
-		["login", "/login"],
-		["tenants", "/tenants"],
-		["tenant-new", "/tenants/new"],
-		["invitation-accept", "/invitations/accept?token=none"],
-		["profile", "/profile"],
-		["dashboard", `/tenants/${A}`],
-		["users", `/tenants/${A}/users`],
-		["user-import", `/tenants/${A}/users/imports/new`],
-		["organizations", `/tenants/${A}/organizations`],
-		["organization-import", `/tenants/${A}/organizations/imports/new`],
-		["invitations", `/tenants/${A}/invitations`],
-		["roles", `/tenants/${A}/roles`],
-		["role-detail", `/tenants/${A}/roles/${S.viewerRole}`],
-		["settings", `/tenants/${A}/settings`],
-		["source-media", `/tenants/${A}/source-media`],
-		["source-media-new", `/tenants/${A}/source-media/new`],
-		[
-			"clip-candidates",
-			`/tenants/${A}/source-media/${S.mediaA}/clip-candidates`,
-		],
-		[
-			"clip-subtitles",
-			`/tenants/${A}/clip-candidates/${c("Normal clip")}/subtitles`,
-		],
-		["clip-checks", `/tenants/${A}/clip-candidates/${c("Normal clip")}/checks`],
-		["exports", `/tenants/${A}/exports`],
-		["style-guides", `/tenants/${A}/style-guides`],
-		["style-guide-detail", `/tenants/${A}/style-guides/${S.guideA}`],
-		["style-guide-edit", `/tenants/${A}/style-guides/${S.guideA}/edit`],
-		[
-			"reference-video-new",
-			`/tenants/${A}/style-guides/${S.guideA}/reference-videos/new`,
-		],
-	];
+	const createRole = async (
+		name: string,
+		grants: Array<[string, string[], string]>,
+	) => {
+		await open("ロールと権限");
+		await press(page, "+ ロールを作成");
+		await dialog.getByLabel("名前").fill(name);
+		await dialog.getByRole("button", { name: "作成", exact: true }).click();
+		await awaitScreen(page, name);
+		for (const [permission, operations, range] of grants) {
+			const row = rowWith(page, permission);
+			for (const operation of operations) {
+				await row.getByLabel(operation, { exact: true }).check();
+			}
+			await page
+				.getByLabel(`${permission}の見られる範囲`)
+				.selectOption({ label: range });
+		}
+		await afterSave(page, () => press(page, "保存"));
+	};
+	await createRole("Editor", [
+		["制作基準", ["閲覧", "作成", "編集", "削除"], "全体"],
+		["参考動画と素材", ["閲覧", "登録", "削除"], "全体"],
+		["切り抜きと字幕", ["閲覧", "編集", "照合"], "全体"],
+		["書き出し", ["閲覧", "実行"], "全体"],
+	]);
+	await createRole("Viewer", [["制作基準", ["閲覧"], "自分"]]);
+	await createRole("Full", [["制作基準", ["閲覧"], "全体"]]);
+
+	await open("ユーザーと組織");
+	await press(page, "組織を見る");
+	for (const organization of ["Sales", "Ops"]) {
+		await press(page, "組織を作る");
+		await dialog.getByLabel("組織の名前").fill(organization);
+		await press(page, "作成する");
+		await rowWith(page, organization).waitFor();
+	}
+
+	await open("ユーザーと組織");
+	await press(page, "招待を作成");
+	await awaitScreen(page, "招待");
+	const invite = async (email: string, role: string) => {
+		await press(page, "招待を作成");
+		await dialog.getByLabel("メールアドレス").fill(email);
+		await dialog.getByLabel("ロール").selectOption({ label: role });
+		await press(page, "招待リンクを作成");
+		const url = await shownInviteUrl(page);
+		await press(page, "閉じる");
+		await rowWith(page, email).waitFor();
+		return url;
+	};
+	await invite("editor-ui@example.com", "Editor");
+	const inviteEditor = await invite("editor-a@example.com", "Editor");
+	const inviteSecondEditor = await invite("editor-acc@example.com", "Editor");
+	await invite("expired-a@example.com", "Editor");
+	await invite("cancel-a@example.com", "Editor");
+	const inviteViewer = await invite("viewer-a@example.com", "Viewer");
+	await afterSave(page, () =>
+		pressInRow(page, "cancel-a@example.com", "取り消し"),
+	);
+	for (const [url, name] of [
+		[inviteEditor, "Editor A"],
+		[inviteSecondEditor, "Editor Acc"],
+		[inviteViewer, "Viewer A"],
+	] as const) {
+		await (await acceptInvitation(url, name)).ctx.close();
+	}
+	await open("ユーザーと組織");
+	await pressInRow(page, "editor-a@example.com", "変更");
+	await dialog.getByLabel("Sales", { exact: true }).check();
+	await afterSave(page, () => press(page, "保存"));
+
+	const createGuide = async (name: string) => {
+		await open("制作基準");
+		await press(page, "制作基準を作成");
+		await dialog.getByLabel("名前").fill(name);
+		await dialog.getByRole("button", { name: "作成", exact: true }).click();
+		await awaitScreen(page, name);
+	};
+	const confirmRules = async (duration: string) => {
+		await press(page, "編集");
+		await awaitScreen(page, "制作基準の編集");
+		await page.locator("#style-rule-duration").fill(duration);
+		await page.locator("#style-rule-chars").fill("20");
+		await page.getByLabel("テロップの位置").selectOption({ label: "下" });
+		await page.getByLabel("状態").selectOption({ label: "確定" });
+		await afterSave(page, () => press(page, "保存"));
+	};
+	await createGuide("Guide B (no rules)");
+	await createGuide("Guide C (5 s)");
+	await confirmRules("00:00:05");
+	await createGuide("Guide D");
+	await createGuide("Guide A");
+	await openTab(page, "参考動画");
+	await press(page, "参考動画を登録");
+	await page.locator('input[name="file"]').setInputFiles(FIXTURE);
+	await page.getByText("00:00:20").first().waitFor();
+	await press(page, "登録");
+	await page.waitForURL(/\/style-guides\/[^/]+(\?tab=reference-videos)?$/);
+	await open("制作基準");
+	await pressInRow(page, "Guide A", "開く");
+	await awaitScreen(page, "Guide A");
+	await confirmRules("00:00:30");
+
+	await open("素材");
+	await press(page, "素材を登録");
+	await page.locator("#source-media-name").fill("Clip source A");
+	await page.locator('input[name="file"]').setInputFiles(FIXTURE);
+	await page.locator('input[name="rightsConfirmed"]').check();
+	await press(page, "登録");
+	await awaitScreen(page, "素材");
+	await rowWith(page, "完了").first().waitFor();
+	await pressInRow(page, "Clip source A", "開く");
+	await press(page, "候補を作成");
+	const adopt = page.getByRole("button", { name: "採用", exact: true });
+	await rowWith(page, "Normal clip").waitFor();
+	for (let left = await adopt.count(); left > 0; left -= 1) {
+		await adopt.first().click();
+		await adopt.nth(left - 1).waitFor({ state: "detached" });
+	}
+	for (const [clip, line] of [
+		["Normal clip", "First line"],
+		["+1", "Plus line"],
+	] as const) {
+		await openTab(page, "採用");
+		await pressInRow(page, clip, "字幕");
+		await press(page, "下書きを作成");
+		await page.getByLabel("1行目の文字").fill(line);
+		await afterSave(page, () => press(page, "保存"));
+		await openBreadcrumb(page, "切り抜き候補");
+	}
+	await openTab(page, "採用");
+	await pressInRow(page, "Normal clip", "照合");
+	await press(page, "照合を開始");
+	await page.getByText("制作基準: ").first().waitFor();
+
+	await open("書き出し");
+	for (const clip of ["Normal clip", "+1"]) {
+		await page
+			.locator("label")
+			.filter({ has: page.getByText(clip, { exact: true }) })
+			.getByRole("checkbox")
+			.check();
+	}
+	await press(page, "書き出しを開始");
+	await page.getByRole("link", { name: "ダウンロード" }).first().waitFor();
+	await owner.ctx.close();
+
 	for (const [w, label] of [
 		[1280, "1280"],
 		[390, "390"],
@@ -3322,52 +2321,18 @@ async function screensSet(browser: Browser) {
 			"Owner A (UI)",
 			"heading and text, no overflow, no broken image, no page error",
 			async () => {
-				const ctx = await browser.newContext({
-					viewport: { width: w, height: 900 },
-				});
-				const page = await ctx.newPage();
 				const errors: string[] = [];
-				page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
-				await uiLogin(page, "owner-a@example.com", PWD);
-				const navTo = async (linkName: string) => {
-					const link = page.getByRole("link", { name: linkName });
-					if (!(await link.isVisible())) {
-						await page.getByRole("button", { name: "メニューを開く" }).click();
-					}
-					await link.click();
-				};
-				const openByNavigation: Record<string, () => Promise<void>> = {
-					[`/tenants/${A}`]: async () => {
-						await navTo("ダッシュボード");
-					},
-					[`/tenants/${A}/users`]: async () => {
-						await navTo("ユーザーと組織");
-					},
-					[`/tenants/${A}/roles`]: async () => {
-						await navTo("ロールと権限");
-					},
-					[`/tenants/${A}/settings`]: async () => {
-						await navTo("テナント設定");
-					},
-					[`/tenants/${A}/source-media`]: async () => {
-						await navTo("素材");
-					},
-					[`/tenants/${A}/exports`]: async () => {
-						await navTo("書き出し");
-					},
-					[`/tenants/${A}/style-guides`]: async () => {
-						await navTo("制作基準");
-					},
-				};
 				const per: string[] = [];
-				for (const [name, path] of screens) {
-					errors.length = 0;
-					await (
-						openByNavigation[path] ??
-						(async () => {
-							await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
-						})
-					)();
+				const newPage = async () => {
+					const ctx = await browser.newContext({
+						viewport: { width: w, height: 900 },
+					});
+					const opened = await ctx.newPage();
+					opened.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
+					return { ctx, page: opened };
+				};
+				const capture = async (page: Page, name: string, heading: string) => {
+					await awaitScreen(page, heading);
 					await sleep(500);
 					const layout = await page.evaluate(() => {
 						const vw = document.documentElement.clientWidth;
@@ -3422,12 +2387,112 @@ async function screensSet(browser: Browser) {
 					const shotOk = shotBytes >= 5_000;
 					const detail = `over=${layout.scrollOverflow},wide=${layout.wide},h1=${layout.h1Visible},main=${layout.mainTextLength},text=${layout.textLength},img=${layout.brokenImages},err=${errors.length},shotBytes=${shotBytes}`;
 					per.push(`${name}:${ok && shotOk ? "ok" : `NG(${detail})`}`);
+					errors.length = 0;
+				};
+				const member = await newPage();
+				const page = member.page;
+				await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+				await capture(page, "login", "ログイン");
+				const admin = await newPage();
+				await uiLogin(admin.page, SA.email, SA.password);
+				await capture(admin.page, "tenants", "テナント");
+				await press(admin.page, "+ テナントを作成");
+				await capture(admin.page, "tenant-new", "テナントを作成");
+				await admin.ctx.close();
+				await page.goto(`${BASE}/invitations/accept?token=none`, {
+					waitUntil: "networkidle",
+				});
+				await capture(page, "invitation-accept", "招待の受け入れ");
+				await uiLogin(page, ownerEmail, PWD);
+				await awaitScreen(page, "ダッシュボード");
+				const open = sectionOpener(page);
+				const screens: Array<[string, string, () => Promise<unknown>]> = [
+					["profile", "プロフィール", () => openProfile(page)],
+					["dashboard", "ダッシュボード", () => open("ダッシュボード")],
+					["users", "ユーザーと組織", () => open("ユーザーと組織")],
+					[
+						"user-import",
+						"ユーザーと組織の取り込み",
+						() => press(page, "CSV をインポート"),
+					],
+					[
+						"organizations",
+						"組織",
+						async () => {
+							await open("ユーザーと組織");
+							await press(page, "組織を見る");
+						},
+					],
+					[
+						"organization-import",
+						"組織の取り込み",
+						() => press(page, "CSV をインポート"),
+					],
+					[
+						"invitations",
+						"招待",
+						async () => {
+							await open("ユーザーと組織");
+							await press(page, "招待を作成");
+						},
+					],
+					["roles", "ロールと権限", () => open("ロールと権限")],
+					["role-detail", "Viewer", () => pressInRow(page, "Viewer", "詳細")],
+					["settings", "テナント設定", () => open("テナント設定")],
+					["source-media", "素材", () => open("素材")],
+					["source-media-new", "素材の登録", () => press(page, "素材を登録")],
+					[
+						"clip-candidates",
+						"切り抜き候補",
+						async () => {
+							await open("素材");
+							await pressInRow(page, "Clip source A", "開く");
+						},
+					],
+					[
+						"clip-subtitles",
+						"字幕の編集",
+						async () => {
+							await openTab(page, "採用");
+							await pressInRow(page, "Normal clip", "字幕");
+						},
+					],
+					[
+						"clip-checks",
+						"基準との照合",
+						async () => {
+							await openBreadcrumb(page, "切り抜き候補");
+							await openTab(page, "採用");
+							await pressInRow(page, "Normal clip", "照合");
+						},
+					],
+					["exports", "書き出し", () => open("書き出し")],
+					["style-guides", "制作基準", () => open("制作基準")],
+					[
+						"style-guide-detail",
+						"Guide A",
+						() => pressInRow(page, "Guide A", "開く"),
+					],
+					["style-guide-edit", "制作基準の編集", () => press(page, "編集")],
+					[
+						"reference-video-new",
+						"参考動画の登録",
+						async () => {
+							await openBreadcrumb(page, "制作基準の詳細");
+							await openTab(page, "参考動画");
+							await press(page, "参考動画を登録");
+						},
+					],
+				];
+				for (const [name, heading, go] of screens) {
+					await go();
+					await capture(page, name, heading);
 				}
-				await ctx.close();
+				await member.ctx.close();
 				const bad = per.filter((x) => x.includes(":NG"));
 				return {
 					ok: bad.length === 0,
-					response: `${screens.length} routes checked (23 screen directories and the organization-import route); NG: ${bad.join(", ") || "none"}`,
+					response: `${per.length} routes checked (23 screen directories and the organization-import route); NG: ${bad.join(", ") || "none"}`,
 					note: per.join(" "),
 				};
 			},
@@ -3440,18 +2505,26 @@ async function screensSet(browser: Browser) {
 		"Owner B (UI)",
 		"heading and empty-state text on each screen",
 		async () => {
-			const emptyScreens: Array<[string, string]> = [
-				["source-media", "素材はまだありません"],
-				["style-guides", "制作基準はまだありません"],
-				["organizations", "組織はまだありません"],
-				["exports", "書き出しはまだありません"],
-			];
 			const ctx = await browser.newContext({
 				viewport: { width: 1280, height: 900 },
 			});
 			const page = await ctx.newPage();
 			await uiLogin(page, "owner-b@example.com", PWD);
-			await page.waitForLoadState("networkidle");
+			await awaitScreen(page, "ダッシュボード");
+			const open = sectionOpener(page);
+			const emptyScreens: Array<[string, string, () => Promise<unknown>]> = [
+				["source-media", "素材はまだありません", () => open("素材")],
+				["style-guides", "制作基準はまだありません", () => open("制作基準")],
+				[
+					"organizations",
+					"組織はまだありません",
+					async () => {
+						await open("ユーザーと組織");
+						await press(page, "組織を見る");
+					},
+				],
+				["exports", "書き出しはまだありません", () => open("書き出し")],
+			];
 			const visible = (loc: import("playwright").Locator) =>
 				loc
 					.first()
@@ -3469,10 +2542,8 @@ async function screensSet(browser: Browser) {
 			];
 			let allOk = dashboardHeading && dashboardEmpty;
 			let s: string | undefined = await shot(page, "c13-empty-dashboard");
-			for (const [route, title] of emptyScreens) {
-				await page.goto(`${BASE}/tenants/${B}/${route}`, {
-					waitUntil: "networkidle",
-				});
+			for (const [route, title, go] of emptyScreens) {
+				await go();
 				const heading = await visible(page.locator("h1"));
 				const empty = await visible(page.getByText(title));
 				rows.push(`${route}: heading ${heading}, empty state ${empty}`);
@@ -3484,8 +2555,6 @@ async function screensSet(browser: Browser) {
 		},
 	);
 
-	void anon;
-	void sa;
 	return results;
 }
 
