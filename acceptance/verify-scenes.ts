@@ -3329,7 +3329,6 @@ async function screensSet(browser: Browser) {
 				const errors: string[] = [];
 				page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
 				await uiLogin(page, "owner-a@example.com", PWD);
-				// Below the lg breakpoint the sidebar is hidden until the menu button opens it.
 				const navTo = async (linkName: string) => {
 					const link = page.getByRole("link", { name: linkName });
 					if (!(await link.isVisible())) {
