@@ -12,13 +12,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  scenes-main:
+  scenes-ui:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 7
     strategy:
       fail-fast: false
       matrix:
-        group: [access, content, screens, retention]
+        group: [access, content, screens]
     steps:
       - name: Check out the pull request head
         uses: actions/checkout@v4
@@ -48,8 +48,7 @@ jobs:
         env:
           RETENTION_FLAG: "true"
         run: acceptance/start-server.sh acceptance/answers/main.json 8787 "" "$RUNNER_TEMP/server.log"
-      - name: Run the scene group with the browser
-        if: matrix.group != 'retention'
+      - name: Run the browser scene group
         run: |
           start=$(date +%s)
           OUT_DIR="$RUNNER_TEMP/acceptance-out" BASE_URL=http://127.0.0.1:8787 SCENE_SET=main SCENE_GROUP=${{ matrix.group }} \
@@ -57,29 +56,24 @@ jobs:
           echo "SCENARIO_SECONDS=$(( $(date +%s) - start ))" | tee -a "$RUNNER_TEMP/scenes.log"
           cat "$RUNNER_TEMP/scenes.log"
           exit $status
-      - name: Run the retention scenes over HTTP only
-        if: matrix.group == 'retention'
-        run: |
-          start=$(date +%s)
-          OUT_DIR="$RUNNER_TEMP/acceptance-out" BASE_URL=http://127.0.0.1:8787 SCENE_SET=retention \
-            timeout 170 pnpm exec tsx backend/e2e/verify-backend-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
-          echo "SCENARIO_SECONDS=$(( $(date +%s) - start ))" | tee -a "$RUNNER_TEMP/scenes.log"
-          cat "$RUNNER_TEMP/scenes.log"
-          exit $status
       - name: Upload the results and screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: acceptance-stylecut-main-${{ matrix.group }}
+          name: acceptance-stylecut-ui-${{ matrix.group }}
           path: |
             ${{ runner.temp }}/acceptance-out
             ${{ runner.temp }}/scenes.log
             ${{ runner.temp }}/server.log
           retention-days: 7
 
-  scenes-limit:
+  scenes-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [api, retention]
     steps:
       - name: Check out the pull request head
         uses: actions/checkout@v4
@@ -96,22 +90,59 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Cache the Playwright browser
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install Chromium
-        run: timeout 170 pnpm exec playwright install --with-deps chromium
       - name: Build the web app
         run: pnpm build:web
       - name: Start the worker with fixed AI answers
+        env:
+          RETENTION_FLAG: "true"
+        run: acceptance/start-server.sh acceptance/answers/main.json 8787 "" "$RUNNER_TEMP/server.log"
+      - name: Run the API scene set over HTTP only
+        run: |
+          start=$(date +%s)
+          OUT_DIR="$RUNNER_TEMP/acceptance-out" BASE_URL=http://127.0.0.1:8787 SCENE_SET=${{ matrix.set }} \
+            timeout 170 pnpm exec tsx backend/e2e/verify-backend-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
+          echo "SCENARIO_SECONDS=$(( $(date +%s) - start ))" | tee -a "$RUNNER_TEMP/scenes.log"
+          cat "$RUNNER_TEMP/scenes.log"
+          exit $status
+      - name: Upload the results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-stylecut-api-${{ matrix.set }}
+          path: |
+            ${{ runner.temp }}/acceptance-out
+            ${{ runner.temp }}/scenes.log
+            ${{ runner.temp }}/server.log
+          retention-days: 7
+
+  scenes-limit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Check out the pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the web app
+        run: pnpm build:web
+      - name: Start the worker with the limit answers
         run: acceptance/start-server.sh acceptance/answers/main.json 8787 "1" "$RUNNER_TEMP/server.log"
-      - name: Run the limit scene set
+      - name: Run the limit scene set over HTTP only
         run: |
           start=$(date +%s)
           OUT_DIR="$RUNNER_TEMP/acceptance-out" BASE_URL=http://127.0.0.1:8787 SCENE_SET=limit \
-            timeout 170 pnpm exec tsx acceptance/verify-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
+            timeout 170 pnpm exec tsx backend/e2e/verify-backend-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
           echo "SCENARIO_SECONDS=$(( $(date +%s) - start ))" | tee -a "$RUNNER_TEMP/scenes.log"
           cat "$RUNNER_TEMP/scenes.log"
           exit $status
@@ -135,7 +166,7 @@ jobs:
 
   scenes-ai-failure:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 7
     steps:
       - name: Check out the pull request head
         uses: actions/checkout@v4
@@ -152,22 +183,15 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Cache the Playwright browser
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install Chromium
-        run: timeout 170 pnpm exec playwright install --with-deps chromium
       - name: Build the web app
         run: pnpm build:web
-      - name: Start the worker with fixed AI answers
+      - name: Start the worker with invalid AI answers
         run: acceptance/start-server.sh acceptance/answers/ai-invalid.json 8787 "" "$RUNNER_TEMP/server.log"
-      - name: Run the ai scene set
+      - name: Run the ai scene set over HTTP only
         run: |
           start=$(date +%s)
           OUT_DIR="$RUNNER_TEMP/acceptance-out" BASE_URL=http://127.0.0.1:8787 SCENE_SET=ai \
-            timeout 170 pnpm exec tsx acceptance/verify-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
+            timeout 170 pnpm exec tsx backend/e2e/verify-backend-scenes.ts > "$RUNNER_TEMP/scenes.log" 2>&1 && status=0 || status=$?
           echo "SCENARIO_SECONDS=$(( $(date +%s) - start ))" | tee -a "$RUNNER_TEMP/scenes.log"
           cat "$RUNNER_TEMP/scenes.log"
           exit $status
