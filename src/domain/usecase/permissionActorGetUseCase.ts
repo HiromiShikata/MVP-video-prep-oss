@@ -45,7 +45,6 @@ export const PermissionActorGetUseCase =
 			input.user.id,
 		);
 		if (input.user.accountKind === "superAdmin") {
-			// A SuperAdmin may act on any tenant; a suspended membership still blocks.
 			return succeed({
 				isSuperAdmin,
 				tenantId: input.tenantId,

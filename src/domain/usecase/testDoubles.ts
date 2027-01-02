@@ -32,8 +32,6 @@ import type { TenantUserRepository } from "./adapter-interface/repository/Tenant
 import type { TenantUserRoleRepository } from "./adapter-interface/repository/TenantUserRoleRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
 
-// In-memory doubles for unit tests. They touch no network, database, filesystem or real clock.
-
 export class FixedClock implements Clock {
 	constructor(private readonly current: Timestamp) {}
 

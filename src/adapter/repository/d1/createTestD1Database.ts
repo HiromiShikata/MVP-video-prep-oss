@@ -9,7 +9,6 @@ export type TestD1Database = {
 
 const migrationsDirectory = join(process.cwd(), "migrations");
 
-// Creates a local D1 database in Miniflare and applies every migration in order.
 export const createTestD1Database = async (): Promise<TestD1Database> => {
 	const miniflare = new Miniflare({
 		modules: true,

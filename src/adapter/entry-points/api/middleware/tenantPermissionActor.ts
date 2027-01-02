@@ -11,7 +11,6 @@ export const tenantPermissionActor = createMiddleware<ApiEnvironment>(
 			tenantId,
 		});
 		if (!result.ok) {
-			// A tenant the user does not belong to is reported as missing, so its existence is not revealed.
 			return errorResponse(c, 404, "not_found");
 		}
 		c.set("actor", result.value);
