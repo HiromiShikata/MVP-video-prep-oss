@@ -1669,7 +1669,7 @@ async function screensSet(browser: Browser) {
 				await row.getByLabel(operation, { exact: true }).check();
 			}
 			await page
-				.getByLabel(`${permission}の見られる範囲`)
+				.getByRole("combobox", { name: `${permission}の見られる範囲` })
 				.selectOption({ label: range });
 		}
 		await afterSave(page, () => press(page, "保存"));
@@ -1750,7 +1750,7 @@ async function screensSet(browser: Browser) {
 	await openTab(page, "参考動画");
 	await press(page, "参考動画を登録");
 	await page.locator('input[name="file"]').setInputFiles(FIXTURE);
-	await page.getByText("00:00:20").first().waitFor();
+	await page.getByText("00:00:20").locator("visible=true").first().waitFor();
 	await press(page, "登録");
 	await page.waitForURL(/\/style-guides\/[^/]+(\?tab=reference-videos)?$/);
 	await open("制作基準");
@@ -1781,14 +1781,14 @@ async function screensSet(browser: Browser) {
 		await openTab(page, "採用");
 		await pressInRow(page, clip, "字幕");
 		await press(page, "下書きを作成");
-		await page.getByLabel("1行目の文字").fill(line);
+		await page.getByRole("textbox", { name: "1行目の文字" }).fill(line);
 		await afterSave(page, () => press(page, "保存"));
 		await openBreadcrumb(page, "切り抜き候補");
 	}
 	await openTab(page, "採用");
 	await pressInRow(page, "Normal clip", "照合");
 	await press(page, "照合を開始");
-	await page.getByText("制作基準: ").first().waitFor();
+	await page.getByText("制作基準: ").locator("visible=true").first().waitFor();
 
 	await open("書き出し");
 	for (const clip of ["Normal clip", "+1"]) {
