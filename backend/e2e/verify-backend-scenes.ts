@@ -427,6 +427,123 @@ async function retentionSet() {
 			};
 		},
 	);
+	const runScheduled = () =>
+		execFileSync(
+			"curl",
+			[
+				"-s",
+				"-o",
+				"/dev/null",
+				"-w",
+				"%{http_code}",
+				`${BASE}/cdn-cgi/handler/scheduled?cron=0+0+*+*+*`,
+			],
+			{ encoding: "utf8" },
+		);
+	const createExpiredMedia = async (name: string, state: string) => {
+		const created = await api(
+			ownerA,
+			"POST",
+			`/api/tenants/${A}/source-media`,
+			{
+				name,
+				durationSeconds: 20,
+				contentType: "video/mp4",
+				rightsConfirmed: true,
+			},
+		);
+		const id = idOf(created.body?.sourceMedia) ?? idOf(created.body) ?? "";
+		d1(
+			`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z', processing_state_json = '${state}' WHERE id = '${id}'`,
+		);
+		return { created, id };
+	};
+	const expiredRowCount = (id: string) =>
+		Number(
+			d1(`SELECT COUNT(*) AS n FROM source_media WHERE id = '${id}'`)[0]?.n,
+		);
+	await scene(
+		11,
+		"11e",
+		"Expired media whose processing completed is deleted by the scheduled run",
+		"Scheduler",
+		"create 201, row 0, GET 404",
+		async () => {
+			const m = await createExpiredMedia(
+				"Retention completed",
+				'{"kind":"completed"}',
+			);
+			const code = runScheduled();
+			await waitFor(async () => expiredRowCount(m.id) === 0, 30_000);
+			const get = await api(
+				ownerA,
+				"GET",
+				`/api/tenants/${A}/source-media/${m.id}`,
+			);
+			return {
+				note: `created ${m.created.status}`,
+				ok:
+					m.created.status === 201 &&
+					m.id !== "" &&
+					expiredRowCount(m.id) === 0 &&
+					get.status === 404,
+				response: `create ${m.created.status}; scheduled ${code}; D1 rows ${expiredRowCount(m.id)}; GET ${get.status}`,
+			};
+		},
+	);
+	await scene(
+		11,
+		"11f",
+		"Expired media whose processing failed is deleted by the scheduled run",
+		"Scheduler",
+		"create 201, row 0, GET 404",
+		async () => {
+			const m = await createExpiredMedia(
+				"Retention failed",
+				'{"kind":"failed","reason":"acceptance test"}',
+			);
+			const code = runScheduled();
+			await waitFor(async () => expiredRowCount(m.id) === 0, 30_000);
+			const get = await api(
+				ownerA,
+				"GET",
+				`/api/tenants/${A}/source-media/${m.id}`,
+			);
+			return {
+				note: `created ${m.created.status}`,
+				ok:
+					m.created.status === 201 &&
+					m.id !== "" &&
+					expiredRowCount(m.id) === 0 &&
+					get.status === 404,
+				response: `create ${m.created.status}; scheduled ${code}; D1 rows ${expiredRowCount(m.id)}; GET ${get.status}`,
+			};
+		},
+	);
+	await scene(
+		11,
+		"11g",
+		"Media kept in progress by 11d is deleted by the scheduled run once its processing completes",
+		"Scheduler",
+		"row 0 after the second run, GET 404",
+		async () => {
+			d1(
+				`UPDATE source_media SET processing_state_json = '{"kind":"completed"}' WHERE id = '${inProgressId}'`,
+			);
+			const code = runScheduled();
+			await waitFor(async () => expiredRowCount(inProgressId) === 0, 30_000);
+			const get = await api(
+				ownerA,
+				"GET",
+				`/api/tenants/${A}/source-media/${inProgressId}`,
+			);
+			return {
+				note: "processing state set to completed before the second run",
+				ok: expiredRowCount(inProgressId) === 0 && get.status === 404,
+				response: `scheduled ${code}; D1 rows ${expiredRowCount(inProgressId)}; GET ${get.status}`,
+			};
+		},
+	);
 	await scene(
 		11,
 		"11b",
