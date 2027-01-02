@@ -370,21 +370,15 @@ async function retentionSet() {
 			};
 		},
 	);
-	const inProgressCreated = await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/source-media`,
-		{
-			name: "Retention in progress",
-			durationSeconds: 20,
-			contentType: "video/mp4",
-			rightsConfirmed: true,
-		},
-	);
-	const inProgressId =
-		idOf(inProgressCreated.body?.sourceMedia) ??
-		idOf(inProgressCreated.body) ??
-		"";
+	const uploadWithStoredFiles = async (name: string) => {
+		const filesBefore = r2List();
+		const up = await uploadMedia(ownerA, A, name, 20, true);
+		const files = r2List().filter((f) => !filesBefore.includes(f));
+		return { created: up.created, id: up.id, files };
+	};
+	const inProgress = await uploadWithStoredFiles("Retention in progress");
+	const inProgressCreated = inProgress.created;
+	const inProgressId = inProgress.id;
 	d1(
 		`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z', processing_state_json = '{"kind":"processing","stage":"transcript"}' WHERE id = '${inProgressId}'`,
 	);
@@ -441,22 +435,11 @@ async function retentionSet() {
 			{ encoding: "utf8" },
 		);
 	const createExpiredMedia = async (name: string, state: string) => {
-		const created = await api(
-			ownerA,
-			"POST",
-			`/api/tenants/${A}/source-media`,
-			{
-				name,
-				durationSeconds: 20,
-				contentType: "video/mp4",
-				rightsConfirmed: true,
-			},
-		);
-		const id = idOf(created.body?.sourceMedia) ?? idOf(created.body) ?? "";
+		const media = await uploadWithStoredFiles(name);
 		d1(
-			`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z', processing_state_json = '${state}' WHERE id = '${id}'`,
+			`UPDATE source_media SET retention_expires_at = '2000-01-01T00:00:00.000Z', processing_state_json = '${state}' WHERE id = '${media.id}'`,
 		);
-		return { created, id };
+		return media;
 	};
 	const expiredRowCount = (id: string) =>
 		Number(
@@ -467,12 +450,13 @@ async function retentionSet() {
 		"11e",
 		"Expired media whose processing completed is deleted by the scheduled run",
 		"Scheduler",
-		"create 201, row 0, GET 404",
+		"create 201, row 0, GET 404, every R2 file of the media removed",
 		async () => {
 			const m = await createExpiredMedia(
 				"Retention completed",
 				'{"kind":"completed"}',
 			);
+			const beforeRun = r2List();
 			const code = runScheduled();
 			await waitFor(async () => expiredRowCount(m.id) === 0, 30_000);
 			const get = await api(
@@ -480,14 +464,18 @@ async function retentionSet() {
 				"GET",
 				`/api/tenants/${A}/source-media/${m.id}`,
 			);
+			const removed = r2Removed(beforeRun, r2List());
+			const removedFiles = m.files.filter((f) => removed.includes(f));
 			return {
 				note: `created ${m.created.status}`,
 				ok:
 					m.created.status === 201 &&
 					m.id !== "" &&
 					expiredRowCount(m.id) === 0 &&
-					get.status === 404,
-				response: `create ${m.created.status}; scheduled ${code}; D1 rows ${expiredRowCount(m.id)}; GET ${get.status}`,
+					get.status === 404 &&
+					m.files.length > 0 &&
+					removedFiles.length === m.files.length,
+				response: `create ${m.created.status}; scheduled ${code}; D1 rows ${expiredRowCount(m.id)}; GET ${get.status}; media R2 files ${m.files.length}, removed ${removedFiles.length}`,
 			};
 		},
 	);
@@ -496,12 +484,13 @@ async function retentionSet() {
 		"11f",
 		"Expired media whose processing failed is deleted by the scheduled run",
 		"Scheduler",
-		"create 201, row 0, GET 404",
+		"create 201, row 0, GET 404, every R2 file of the media removed",
 		async () => {
 			const m = await createExpiredMedia(
 				"Retention failed",
 				'{"kind":"failed","reason":"acceptance test"}',
 			);
+			const beforeRun = r2List();
 			const code = runScheduled();
 			await waitFor(async () => expiredRowCount(m.id) === 0, 30_000);
 			const get = await api(
@@ -509,14 +498,18 @@ async function retentionSet() {
 				"GET",
 				`/api/tenants/${A}/source-media/${m.id}`,
 			);
+			const removed = r2Removed(beforeRun, r2List());
+			const removedFiles = m.files.filter((f) => removed.includes(f));
 			return {
 				note: `created ${m.created.status}`,
 				ok:
 					m.created.status === 201 &&
 					m.id !== "" &&
 					expiredRowCount(m.id) === 0 &&
-					get.status === 404,
-				response: `create ${m.created.status}; scheduled ${code}; D1 rows ${expiredRowCount(m.id)}; GET ${get.status}`,
+					get.status === 404 &&
+					m.files.length > 0 &&
+					removedFiles.length === m.files.length,
+				response: `create ${m.created.status}; scheduled ${code}; D1 rows ${expiredRowCount(m.id)}; GET ${get.status}; media R2 files ${m.files.length}, removed ${removedFiles.length}`,
 			};
 		},
 	);
@@ -525,11 +518,12 @@ async function retentionSet() {
 		"11g",
 		"Media kept in progress by 11d is deleted by the scheduled run once its processing completes",
 		"Scheduler",
-		"row 0 after the second run, GET 404",
+		"row 0 after the second run, GET 404, every R2 file of the media removed",
 		async () => {
 			d1(
 				`UPDATE source_media SET processing_state_json = '{"kind":"completed"}' WHERE id = '${inProgressId}'`,
 			);
+			const beforeRun = r2List();
 			const code = runScheduled();
 			await waitFor(async () => expiredRowCount(inProgressId) === 0, 30_000);
 			const get = await api(
@@ -537,10 +531,16 @@ async function retentionSet() {
 				"GET",
 				`/api/tenants/${A}/source-media/${inProgressId}`,
 			);
+			const removed = r2Removed(beforeRun, r2List());
+			const removedFiles = inProgress.files.filter((f) => removed.includes(f));
 			return {
 				note: "processing state set to completed before the second run",
-				ok: expiredRowCount(inProgressId) === 0 && get.status === 404,
-				response: `scheduled ${code}; D1 rows ${expiredRowCount(inProgressId)}; GET ${get.status}`,
+				ok:
+					expiredRowCount(inProgressId) === 0 &&
+					get.status === 404 &&
+					inProgress.files.length > 0 &&
+					removedFiles.length === inProgress.files.length,
+				response: `scheduled ${code}; D1 rows ${expiredRowCount(inProgressId)}; GET ${get.status}; media R2 files ${inProgress.files.length}, removed ${removedFiles.length}`,
 			};
 		},
 	);
