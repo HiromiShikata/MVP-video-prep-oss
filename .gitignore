@@ -1,0 +1,8 @@
+# Environment files and private keys (never commit secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials*.json
