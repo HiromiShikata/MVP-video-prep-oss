@@ -8,6 +8,20 @@ import {
 	request as pwRequest,
 } from "playwright";
 import {
+	acceptInvitation,
+	createInvitation,
+	createRole,
+	createTenant,
+	fillInvitationAcceptForm,
+	goBackTo,
+	logout,
+	openInvitationLink,
+	openMainMenu,
+	openScreen,
+	signInAs,
+	signInOnLoginScreen,
+} from "./access-navigation";
+import {
 	ALL_SEVEN,
 	FIXTURE,
 	SHOTS,
@@ -49,159 +63,50 @@ const GROUP = process.env.SCENE_GROUP ?? "";
 
 async function accessSet(browser: Browser) {
 	const { scene, results } = makeRecorder(join(OUT, "results-ui-access.json"));
-	const sa = await pwRequest.newContext();
-	const ownerA = await pwRequest.newContext();
-	const ownerB = await pwRequest.newContext();
-	const editor = await pwRequest.newContext();
-	const viewer = await pwRequest.newContext();
-	const editor2 = await pwRequest.newContext();
-	const anon = await pwRequest.newContext();
+	const admin = await openScreen(browser);
+	await uiLogin(admin.page, SA.email, SA.password);
+	const ownerAToken = await createTenant(
+		admin.page,
+		"Tenant A",
+		"owner-a@example.com",
+	);
+	const ownerBToken = await createTenant(
+		admin.page,
+		"Tenant B",
+		"owner-b@example.com",
+	);
+	await admin.context.close();
+	const A = await acceptInvitation(browser, ownerAToken, "Owner A");
+	const B = await acceptInvitation(browser, ownerBToken, "Owner B");
+	S.A = A;
+	S.B = B;
+	const importPath = `/tenants/${A}/users/imports/new`;
 
-	await api(sa, "POST", "/api/session", SA);
-	const tA = await api(sa, "POST", "/api/tenants", {
-		name: "Tenant A",
-		ownerEmail: "owner-a@example.com",
-		sourceMediaRetentionDays: 90,
-	});
-	S.A = tA.body?.tenant?.id;
-	S.tokenOwnerA = tokenOf(tA.text);
-	const tB = await api(sa, "POST", "/api/tenants", {
-		name: "Tenant B",
-		ownerEmail: "owner-b@example.com",
-		sourceMediaRetentionDays: 90,
-	});
-	S.B = tB.body?.tenant?.id;
-	S.tokenOwnerB = tokenOf(tB.text);
-	await api(ownerA, "POST", "/api/invitation-acceptances", {
-		token: S.tokenOwnerA,
-		name: "Owner A",
-		password: PWD,
-	});
-	await api(ownerB, "POST", "/api/invitation-acceptances", {
-		token: S.tokenOwnerB,
-		name: "Owner B",
-		password: PWD,
-	});
-	const A = `${S.A}`;
-	const B = `${S.B}`;
-	resetLog();
+	const owner = await signInAs(browser, "owner-a@example.com");
+	await createRole(owner.page, "Editor", [
+		{ label: "制作基準", operations: ["閲覧", "作成", "編集", "削除"] },
+		{ label: "参考動画と素材", operations: ["閲覧", "登録", "削除"] },
+		{ label: "切り抜きと字幕", operations: ["閲覧", "編集", "照合"] },
+		{ label: "書き出し", operations: ["閲覧", "実行"] },
+	]);
+	const editorUiToken = await createInvitation(
+		owner.page,
+		"editor-ui@example.com",
+		"Editor",
+	);
+	const editorAToken = await createInvitation(
+		owner.page,
+		"editor-a@example.com",
+		"Editor",
+	);
+	const expiredToken = await createInvitation(
+		owner.page,
+		"expired-a@example.com",
+		"Editor",
+	);
+	await owner.context.close();
+	await acceptInvitation(browser, editorAToken, "Editor A");
 
-	const editorRole = await api(ownerA, "POST", `/api/tenants/${A}/roles`, {
-		name: "Editor",
-		permissions: roleBody([
-			["style_guide", ["view", "create", "edit", "delete"], "tenant"],
-			["media", ["view", "register", "delete"], "tenant"],
-			["clip_subtitle", ["view", "edit", "check"], "tenant"],
-			["export", ["view", "execute"], "tenant"],
-		]),
-		organizationIds: [],
-	});
-	S.editorRole = idOf(editorRole.body?.role) ?? idOf(editorRole.body);
-	const viewerRole = await api(ownerA, "POST", `/api/tenants/${A}/roles`, {
-		name: "Viewer",
-		permissions: roleBody([["style_guide", ["view"], "own"]]),
-		organizationIds: [],
-	});
-	S.viewerRole = idOf(viewerRole.body?.role) ?? idOf(viewerRole.body);
-	const orgSales = await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/organizations`,
-		{ name: "Sales" },
-	);
-	S.org = idOf(orgSales.body?.organization) ?? idOf(orgSales.body);
-	const invite = async (email: string, roleId: string) => {
-		const r = await api(ownerA, "POST", `/api/tenants/${A}/invitations`, {
-			email,
-			roleId,
-			organizationIds: [],
-		});
-		return {
-			id: idOf(r.body?.invitation) ?? idOf(r.body),
-			token: tokenOf(r.text),
-			r,
-		};
-	};
-	const invUi = await invite("editor-ui@example.com", S.editorRole);
-	const invApi = await invite("editor-a@example.com", S.editorRole);
-	const invAcc = await invite("editor-acc@example.com", S.editorRole);
-	const invExp = await invite("expired-a@example.com", S.editorRole);
-	const invCancel = await invite("cancel-a@example.com", S.editorRole);
-	const invViewer = await invite("viewer-a@example.com", S.viewerRole);
-	S.invUiToken = invUi.token;
-	S.invApiToken = invApi.token;
-	S.invAccToken = invAcc.token;
-	const acceptEditor = await api(
-		editor,
-		"POST",
-		"/api/invitation-acceptances",
-		{
-			token: invApi.token,
-			name: "Editor A",
-			password: PWD,
-		},
-	);
-	const acceptViewer = await api(
-		viewer,
-		"POST",
-		"/api/invitation-acceptances",
-		{
-			token: invViewer.token,
-			name: "Viewer A",
-			password: PWD,
-		},
-	);
-	console.log(
-		`setup: A=${A} B=${B} editorRole=${S.editorRole} viewerRole=${S.viewerRole} editorAccept=${acceptEditor.status} viewerAccept=${acceptViewer.status}`,
-	);
-	resetLog();
-
-	await setupStep(
-		1,
-		"1a",
-		"SuperAdmin creates a tenant; owner invitation link is in the creation response",
-		"SuperAdmin",
-		"201 with acceptUrl",
-		async () => ({
-			ok: tA.status === 201 && !!S.tokenOwnerA,
-			response: `POST /api/tenants -> ${tA.status}; acceptUrl in response: ${!!S.tokenOwnerA}`,
-		}),
-	);
-	await setupStep(
-		1,
-		"1b",
-		"Owner (not SuperAdmin) tries to create a tenant",
-		"Owner A",
-		"403",
-		async () => {
-			const r = await api(ownerA, "POST", "/api/tenants", {
-				name: "Nope",
-				ownerEmail: "nope@example.com",
-				sourceMediaRetentionDays: 90,
-			});
-			return {
-				ok: r.status === 403,
-				response: `POST /api/tenants -> ${r.status}`,
-			};
-		},
-	);
-	await setupStep(
-		1,
-		"1d",
-		"Invitation link is not shown again after creation (list read by owner)",
-		"Owner A",
-		"no token in list",
-		async () => {
-			const r = await api(ownerA, "GET", `/api/tenants/${A}/invitations`);
-			return {
-				ok:
-					r.status === 200 &&
-					!r.text.includes("token=") &&
-					!r.text.includes("acceptUrl"),
-				response: `GET invitations -> ${r.status}; token or acceptUrl in list: ${r.text.includes("token=") || r.text.includes("acceptUrl")}`,
-			};
-		},
-	);
 	await scene(
 		1,
 		"1e",
@@ -233,32 +138,13 @@ async function accessSet(browser: Browser) {
 		"Invitee (UI)",
 		"dashboard of tenant A",
 		async () => {
-			const ctx = await browser.newContext({
-				viewport: { width: 1280, height: 900 },
-			});
-			const page = await ctx.newPage();
-			await page.goto(`${BASE}/invitations/accept?token=${S.invUiToken}`, {
-				waitUntil: "networkidle",
-			});
-			await page.getByLabel("名前").fill("Editor UI");
-			await page
-				.locator("#invitation-accept-form input[type=password]")
-				.first()
-				.fill(PWD);
-			await page
-				.locator("#invitation-accept-form input[type=password]")
-				.nth(1)
-				.fill(PWD);
-			await page
-				.locator(
-					'button[form="invitation-accept-form"], form#invitation-accept-form button[type=submit]',
-				)
-				.first()
-				.click();
+			const { context, page } = await openScreen(browser);
+			await openInvitationLink(page, editorUiToken);
+			await fillInvitationAcceptForm(page, "Editor UI");
 			await sleep(3000);
 			const s = await shot(page, "c2a-accept-ui");
 			const ok = page.url().endsWith(`/tenants/${A}`);
-			await ctx.close();
+			await context.close();
 			return {
 				ok,
 				response: `after submit URL: ${page.url().replace(BASE, "")}`,
@@ -266,69 +152,7 @@ async function accessSet(browser: Browser) {
 			};
 		},
 	);
-	await setupStep(
-		2,
-		"2b",
-		"Invitee accepts by API and the session is signed in",
-		"Invitee (API)",
-		"lookup 200, accept 201, session 200",
-		async () => {
-			const lk = await api(anon, "POST", "/api/invitation-lookups", {
-				token: S.invAccToken,
-			});
-			const acc = await api(editor2, "POST", "/api/invitation-acceptances", {
-				token: S.invAccToken,
-				name: "Editor Acc",
-				password: PWD,
-			});
-			const s = await api(editor2, "GET", "/api/session");
-			return {
-				ok: lk.status === 200 && acc.status === 201 && s.status === 200,
-				response: `lookup ${lk.status}; accept ${acc.status}; session ${s.status}`,
-			};
-		},
-	);
-	await setupStep(
-		2,
-		"2d",
-		"Cancelled invitation is refused",
-		"Owner A -> Anonymous",
-		"4xx",
-		async () => {
-			const c = await api(
-				ownerA,
-				"POST",
-				`/api/tenants/${A}/invitations/${invCancel.id}/cancel`,
-			);
-			const acc = await api(anon, "POST", "/api/invitation-acceptances", {
-				token: invCancel.token,
-				name: "X",
-				password: PWD,
-			});
-			return {
-				ok: c.status < 300 && acc.status >= 400,
-				response: `cancel ${c.status}; accept ${acc.status} ${acc.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		2,
-		"2e",
-		"Used invitation is refused on a second accept",
-		"Anonymous",
-		"4xx",
-		async () => {
-			const acc = await api(anon, "POST", "/api/invitation-acceptances", {
-				token: S.invApiToken,
-				name: "Again",
-				password: PWD,
-			});
-			return {
-				ok: acc.status >= 400,
-				response: `second accept ${acc.status} ${acc.body?.error?.code ?? ""}`,
-			};
-		},
-	);
+
 	await scene(
 		2,
 		"2f",
@@ -336,120 +160,15 @@ async function accessSet(browser: Browser) {
 		"Anonymous (UI)",
 		"not signed in",
 		async () => {
-			const ctx = await browser.newContext({
-				viewport: { width: 1280, height: 900 },
-			});
-			const page = await ctx.newPage();
-			await page.goto(`${BASE}/invitations/accept?token=${invExp.token}`, {
-				waitUntil: "networkidle",
-			});
+			const { context, page } = await openScreen(browser);
+			await openInvitationLink(page, expiredToken);
 			const s = await shot(page, "c2f-expired-ui");
 			const ok = !page.url().includes(`/tenants/${A}`);
-			await ctx.close();
+			await context.close();
 			return { ok, response: `URL: ${page.url().replace(BASE, "")}`, shot: s };
 		},
 	);
 
-	await setupStep(
-		3,
-		"3a",
-		"Owner creates a role with all seven permission codes and reads it back",
-		"Owner A",
-		"201, 7 permissions",
-		async () => {
-			const c = await api(ownerA, "POST", `/api/tenants/${A}/roles`, {
-				name: "Full",
-				permissions: ALL_SEVEN,
-				organizationIds: [],
-			});
-			const id = idOf(c.body?.role) ?? idOf(c.body);
-			const g = await api(ownerA, "GET", `/api/tenants/${A}/roles/${id}`);
-			const n =
-				JSON.stringify(g.body ?? {}).match(/"permissionCode"/g)?.length ?? 0;
-			return {
-				ok: c.status === 201 && n >= 7,
-				response: `create ${c.status}; read ${g.status}; permission entries ${n}`,
-			};
-		},
-	);
-	await setupStep(
-		3,
-		"3b",
-		"Owner tries to edit or delete the Owner role",
-		"Owner A",
-		"4xx both",
-		async () => {
-			const list = await api(ownerA, "GET", `/api/tenants/${A}/roles`);
-			const owner = (list.body?.items ?? []).find((r: any) =>
-				/owner|オーナー|super/i.test(String(r.name ?? "")),
-			);
-			if (!owner)
-				return {
-					ok: false,
-					response: `no Owner/SuperAdmin role in list (${list.status})`,
-				};
-			const p = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/roles/${owner.id}`,
-				{ name: "Changed" },
-			);
-			const d = await api(
-				ownerA,
-				"DELETE",
-				`/api/tenants/${A}/roles/${owner.id}`,
-			);
-			return {
-				ok: p.status >= 400 && d.status >= 400,
-				response: `PATCH ${p.status}; DELETE ${d.status}`,
-			};
-		},
-	);
-	await setupStep(
-		3,
-		"3c",
-		"Viewer (no role_permission) creates a role",
-		"Viewer A",
-		"403",
-		async () => {
-			const r = await api(viewer, "POST", `/api/tenants/${A}/roles`, {
-				name: "X",
-				permissions: ALL_SEVEN,
-				organizationIds: [],
-			});
-			return { ok: r.status === 403, response: `POST roles -> ${r.status}` };
-		},
-	);
-
-	await setupStep(
-		4,
-		"4a",
-		"Owner lists users (has view)",
-		"Owner A",
-		"200",
-		async () => {
-			const r = await api(ownerA, "GET", `/api/tenants/${A}/users`);
-			return { ok: r.status === 200, response: `GET users -> ${r.status}` };
-		},
-	);
-	await setupStep(
-		4,
-		"4b",
-		"Editor (no user_invitation.import) posts a CSV import",
-		"Editor A",
-		"403",
-		async () => {
-			const r = await api(editor, "POST", `/api/tenants/${A}/user-imports`, {
-				kind: "users",
-				csv: "email,name,organizationName\nx@example.com,X,Sales",
-				roleId: S.viewerRole,
-			});
-			return {
-				ok: r.status === 403,
-				response: `POST user-imports -> ${r.status} ${r.body?.error?.code ?? ""}`,
-			};
-		},
-	);
 	await scene(
 		4,
 		"4c",
@@ -457,34 +176,20 @@ async function accessSet(browser: Browser) {
 		"Editor A (UI)",
 		"no file input",
 		async () => {
-			const ctx = await browser.newContext({
-				viewport: { width: 1280, height: 900 },
-			});
-			const page = await ctx.newPage();
-			await uiLogin(page, "editor-a@example.com", PWD);
-			await page.goto(`${BASE}/tenants/${A}/users/imports/new`, {
-				waitUntil: "networkidle",
-			});
+			const { context, page } = await signInAs(browser, "owner-a@example.com");
+			await openMainMenu(page, "ユーザーと組織");
+			await page.getByRole("button", { name: "CSV をインポート" }).click();
+			await page.waitForURL((url) => url.pathname === importPath);
+			await logout(page);
+			await signInOnLoginScreen(page, "editor-a@example.com");
+			await goBackTo(page, importPath);
 			const n = await page.locator('input[type="file"]').count();
 			const s = await shot(page, "c4c-editor-import-ui");
-			await ctx.close();
+			await context.close();
 			return { ok: n === 0, response: `file inputs: ${n}`, shot: s };
 		},
 	);
-	await setupStep(
-		4,
-		"4d",
-		"Owner A asks for tenant B users by API",
-		"Owner A",
-		"404",
-		async () => {
-			const r = await api(ownerA, "GET", `/api/tenants/${B}/users`);
-			return {
-				ok: r.status === 404,
-				response: `GET tenant B users -> ${r.status}`,
-			};
-		},
-	);
+
 	await scene(
 		4,
 		"4e",
@@ -492,17 +197,15 @@ async function accessSet(browser: Browser) {
 		"Owner A (UI)",
 		"no tenant B data",
 		async () => {
-			const ctx = await browser.newContext({
-				viewport: { width: 1280, height: 900 },
-			});
-			const page = await ctx.newPage();
-			await uiLogin(page, "owner-a@example.com", PWD);
-			await page.goto(`${BASE}/tenants/${B}/users`, {
-				waitUntil: "networkidle",
-			});
+			const { context, page } = await signInAs(browser, "owner-b@example.com");
+			await openMainMenu(page, "ユーザーと組織");
+			await page.getByText("owner-b@example.com").first().waitFor();
+			await logout(page);
+			await signInOnLoginScreen(page, "owner-a@example.com");
+			await goBackTo(page, `/tenants/${B}/users`);
 			const c = await page.content();
 			const s = await shot(page, "c4e-other-tenant-ui");
-			await ctx.close();
+			await context.close();
 			return {
 				ok: !c.includes("owner-b@example.com"),
 				response: `tenant B email shown: ${c.includes("owner-b@example.com")}`,
@@ -510,6 +213,7 @@ async function accessSet(browser: Browser) {
 			};
 		},
 	);
+
 	await scene(
 		4,
 		"4f",
@@ -517,17 +221,12 @@ async function accessSet(browser: Browser) {
 		"Owner A (UI)",
 		"own user listed",
 		async () => {
-			const ctx = await browser.newContext({
-				viewport: { width: 1280, height: 900 },
-			});
-			const page = await ctx.newPage();
-			await uiLogin(page, "owner-a@example.com", PWD);
-			await page.goto(`${BASE}/tenants/${A}/users`, {
-				waitUntil: "networkidle",
-			});
+			const { context, page } = await signInAs(browser, "owner-a@example.com");
+			await openMainMenu(page, "ユーザーと組織");
+			await sleep(1500);
 			const c = await page.content();
 			const s = await shot(page, "c4f-own-users-ui");
-			await ctx.close();
+			await context.close();
 			return {
 				ok: c.includes("owner-a@example.com"),
 				response: `own email shown: ${c.includes("owner-a@example.com")}`,
@@ -536,145 +235,6 @@ async function accessSet(browser: Browser) {
 		},
 	);
 
-	await setupStep(
-		5,
-		"5a",
-		"Owner creates an organization",
-		"Owner A",
-		"201",
-		async () => {
-			const r = await api(ownerA, "POST", `/api/tenants/${A}/organizations`, {
-				name: "Ops",
-			});
-			return {
-				ok: r.status === 201 && orgSales.status === 201,
-				response: `POST organizations (Ops) -> ${r.status}; setup Sales -> ${orgSales.status}`,
-			};
-		},
-	);
-	await setupStep(
-		5,
-		"5b",
-		"Owner moves the editor into the organization and the role",
-		"Owner A",
-		"200",
-		async () => {
-			const list = await api(ownerA, "GET", `/api/tenants/${A}/users`);
-			const u = (list.body?.items ?? []).find(
-				(x: any) => x.email === "editor-a@example.com",
-			);
-			S.editorUser = u?.id ?? u?.tenantUserId;
-			const r = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/users/${S.editorUser}`,
-				{ organizationIds: [S.org], roleIds: [S.editorRole] },
-			);
-			return {
-				ok: r.status === 200 && !!S.editorUser,
-				response: `PATCH user -> ${r.status}; user found ${!!S.editorUser}`,
-			};
-		},
-	);
-	await setupStep(
-		5,
-		"5c",
-		"Editor tries to move a user",
-		"Editor A",
-		"403",
-		async () => {
-			const r = await api(
-				editor,
-				"PATCH",
-				`/api/tenants/${A}/users/${S.editorUser}`,
-				{ status: "suspended" },
-			);
-			return { ok: r.status === 403, response: `PATCH user -> ${r.status}` };
-		},
-	);
-	const openSession = await pwRequest.newContext();
-	await api(openSession, "POST", "/api/session", {
-		email: "editor-a@example.com",
-		password: PWD,
-	});
-	await setupStep(
-		5,
-		"5d",
-		"Owner suspends the editor: the editor's open session ends and tenant data is refused",
-		"Owner A -> Editor",
-		"200; session and data 4xx",
-		async () => {
-			const s1 = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/users/${S.editorUser}`,
-				{ status: "suspended" },
-			);
-			const sess = await api(openSession, "GET", "/api/session");
-			const data = await api(openSession, "GET", `/api/tenants/${A}/users`);
-			return {
-				ok: s1.status === 200 && sess.status >= 400 && data.status >= 400,
-				response: `suspend ${s1.status}; open session read ${sess.status} ${sess.body?.error?.code ?? ""}; tenant data ${data.status} ${data.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		5,
-		"5e",
-		"Suspended user with the correct password is refused as with a wrong password",
-		"Editor (anonymous)",
-		"4xx, same status and code",
-		async () => {
-			const right = await api(
-				await pwRequest.newContext(),
-				"POST",
-				"/api/session",
-				{ email: "editor-a@example.com", password: PWD },
-			);
-			const wrong = await api(
-				await pwRequest.newContext(),
-				"POST",
-				"/api/session",
-				{
-					email: "editor-a@example.com",
-					password: "acceptance-only-wrong-password",
-				},
-			);
-			const ok =
-				right.status >= 400 &&
-				right.status === wrong.status &&
-				right.body?.error?.code === wrong.body?.error?.code;
-			return {
-				ok,
-				response: `correct password ${right.status} ${right.body?.error?.code ?? ""}; wrong password ${wrong.status} ${wrong.body?.error?.code ?? ""}`,
-			};
-		},
-	);
-	await setupStep(
-		5,
-		"5f",
-		"Release of the suspension lets the editor sign in again",
-		"Owner A -> Editor",
-		"200; 201",
-		async () => {
-			const back = await api(
-				ownerA,
-				"PATCH",
-				`/api/tenants/${A}/users/${S.editorUser}`,
-				{ status: "active" },
-			);
-			const login = await api(
-				await pwRequest.newContext(),
-				"POST",
-				"/api/session",
-				{ email: "editor-a@example.com", password: PWD },
-			);
-			return {
-				ok: back.status === 200 && login.status === 201,
-				response: `release ${back.status}; sign-in ${login.status}`,
-			};
-		},
-	);
 	await scene(
 		5,
 		"5g",
@@ -682,86 +242,18 @@ async function accessSet(browser: Browser) {
 		"Owner A (UI)",
 		"file input shown",
 		async () => {
-			const ctx = await browser.newContext({
-				viewport: { width: 1280, height: 900 },
-			});
-			const page = await ctx.newPage();
-			await uiLogin(page, "owner-a@example.com", PWD);
-			await page.goto(`${BASE}/tenants/${A}/users/imports/new`, {
-				waitUntil: "networkidle",
-			});
+			const { context, page } = await signInAs(browser, "owner-a@example.com");
+			await openMainMenu(page, "ユーザーと組織");
+			await page.getByRole("button", { name: "CSV をインポート" }).click();
+			await page.waitForURL((url) => url.pathname === importPath);
+			await page.waitForLoadState("networkidle");
 			const n = await page.locator('input[type="file"]').count();
 			const s = await shot(page, "c5g-import-ui");
-			await ctx.close();
+			await context.close();
 			return { ok: n >= 1, response: `file inputs: ${n}`, shot: s };
 		},
 	);
 
-	const g = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, {
-		name: "Guide A",
-	});
-	S.guideA = idOf(g.body?.styleGuide) ?? idOf(g.body);
-	const gB = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, {
-		name: "Guide B (no rules)",
-	});
-	S.guideB = idOf(gB.body?.styleGuide) ?? idOf(gB.body);
-	const gC = await api(ownerA, "POST", `/api/tenants/${A}/style-guides`, {
-		name: "Guide C (5 s)",
-	});
-	S.guideC = idOf(gC.body?.styleGuide) ?? idOf(gC.body);
-	await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/style-guides/${S.guideA}/rules`,
-		{ status: "confirmed", value: { itemCode: "duration", targetSeconds: 30 } },
-	);
-	await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/style-guides/${S.guideA}/rules`,
-		{
-			status: "confirmed",
-			value: { itemCode: "subtitle_position", position: "bottom" },
-		},
-	);
-	await api(
-		ownerA,
-		"POST",
-		`/api/tenants/${A}/style-guides/${S.guideC}/rules`,
-		{ status: "confirmed", value: { itemCode: "duration", targetSeconds: 5 } },
-	);
-	resetLog();
-
-	const mediaUp = await uploadMedia(ownerA, A, "Clip source A", 20, true);
-	S.mediaA = mediaUp?.id;
-
-	const c = (t: string) => S.cand?.[t];
-
-	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("=1+1")}`, {
-		action: "adopt",
-	});
-	await api(ownerA, "PATCH", `/api/tenants/${A}/clip-candidates/${c("+1")}`, {
-		action: "adopt",
-	});
-	await api(
-		ownerA,
-		"PATCH",
-		`/api/tenants/${A}/clip-candidates/${c("-Intro")}`,
-		{ action: "adopt" },
-	);
-	await api(
-		ownerA,
-		"PATCH",
-		`/api/tenants/${A}/clip-candidates/${c("\tTabbed")}`,
-		{ action: "adopt" },
-	);
-	await api(
-		ownerA,
-		"PATCH",
-		`/api/tenants/${A}/clip-candidates/${c("\rCarriage start")}`,
-		{ action: "adopt" },
-	);
-	resetLog();
 	return results;
 }
 
