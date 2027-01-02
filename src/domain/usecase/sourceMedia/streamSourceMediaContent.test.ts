@@ -38,6 +38,16 @@ type StreamSourceMediaContent = (
 			findByTenantUser: () => Promise<PermissionActor["grants"]>;
 		};
 		files: FileStorage;
+		tenantUserOrganizations?: {
+			findByTenantUserIds: (tenantUserIds: readonly string[]) => Promise<
+				readonly {
+					id: string;
+					tenantId: string;
+					tenantUserId: string;
+					organizationId: string;
+				}[]
+			>;
+		};
 	},
 	input: {
 		actor: PermissionActor;
@@ -100,14 +110,19 @@ const storage = (
 const grants = { findByTenantUser: async () => actor.grants };
 
 describe("streamSourceMediaContent", () => {
+	const noRegistrantOrganizations = { findByTenantUserIds: async () => [] };
 	const streamSourceMediaContent = async (
-		...args: Parameters<StreamSourceMediaContent>
+		deps: Parameters<StreamSourceMediaContent>[0],
+		input: Parameters<StreamSourceMediaContent>[1],
 	) =>
 		(
 			(await import(streamSourceMediaContentModule)) as {
 				streamSourceMediaContent: StreamSourceMediaContent;
 			}
-		).streamSourceMediaContent(...args);
+		).streamSourceMediaContent(
+			{ tenantUserOrganizations: noRegistrantOrganizations, ...deps },
+			input,
+		);
 	it.each([
 		[null, 200, "0-6", 7, [0, 1, 2, 3, 4, 5, 6]],
 		["bytes=2-5", 206, "2-5", 4, [2, 3, 4, 5]],
@@ -167,6 +182,63 @@ describe("streamSourceMediaContent", () => {
 					files: storage(),
 				},
 				{ actor, tenantId: "tenant-a", id: "media-a", range: null },
+			),
+		).toEqual({ ok: false, error: { reason: "forbidden" } });
+	});
+	it("checks the view permission against the registrant's organizations", async () => {
+		const registrantOrganizations = {
+			findByTenantUserIds: async () => [
+				{
+					id: "link-a",
+					tenantId: "tenant-a",
+					tenantUserId: "user-b",
+					organizationId: "org-a",
+				},
+			],
+		};
+		const organizationActor = (organizationId: string): PermissionActor => ({
+			...actor,
+			grants: [
+				{
+					roleKind: "custom",
+					permissionCode: "media",
+					operations: ["view"],
+					visibleScope: "organization",
+					roleOrganizationIds: [organizationId],
+				},
+			],
+		});
+		const registeredByOther = { ...media, registeredByTenantUserId: "user-b" };
+		expect(
+			await streamSourceMediaContent(
+				{
+					sourceMedia: repository(registeredByOther),
+					grants: { findByTenantUser: async () => actor.grants },
+					files: storage(),
+					tenantUserOrganizations: registrantOrganizations,
+				},
+				{
+					actor: organizationActor("org-a"),
+					tenantId: "tenant-a",
+					id: "media-a",
+					range: null,
+				},
+			),
+		).toMatchObject({ ok: true, value: { size: 7 } });
+		expect(
+			await streamSourceMediaContent(
+				{
+					sourceMedia: repository(registeredByOther),
+					grants: { findByTenantUser: async () => actor.grants },
+					files: storage(),
+					tenantUserOrganizations: registrantOrganizations,
+				},
+				{
+					actor: organizationActor("org-b"),
+					tenantId: "tenant-a",
+					id: "media-a",
+					range: null,
+				},
 			),
 		).toEqual({ ok: false, error: { reason: "forbidden" } });
 	});

@@ -1,11 +1,121 @@
 import { describe, expect, it } from "vitest";
 import {
 	buildClipTableCsv,
+	buildExportFileName,
 	buildSubtitleSrt,
 	formatClockTimestamp,
 	formatSrtTimestamp,
 	neutralizeSpreadsheetFormula,
 } from "./clipExportJob";
+
+describe("buildExportFileName", () => {
+	it("keeps the first title verbatim and adds the candidate count suffix before the extension", () => {
+		const cases = [
+			{
+				input: {
+					firstTitle: "字幕A",
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: "字幕A.srt",
+			},
+			{
+				input: {
+					firstTitle: "字幕A",
+					additionalCount: 2,
+					format: "srt" as const,
+				},
+				expected: "字幕A ほか 2 件.srt",
+			},
+			{
+				input: {
+					firstTitle: "字幕A",
+					additionalCount: 0,
+					format: "csv" as const,
+				},
+				expected: "字幕A.csv",
+			},
+			...Array.from('/\\:*?"<>|', (character) => ({
+				input: {
+					firstTitle: `A${character}B`,
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: `A${character}B.srt`,
+			})),
+			...Array.from(
+				["\u0000", "\u0001", "\u001f", "\u007f", "\n", "\r"],
+				(character) => ({
+					input: {
+						firstTitle: `A${character}B`,
+						additionalCount: 0,
+						format: "srt" as const,
+					},
+					expected: `A${character}B.srt`,
+				}),
+			),
+			{
+				input: {
+					firstTitle: "  title  ",
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: "  title  .srt",
+			},
+			{
+				input: {
+					firstTitle: `Part 1/2: ${"x".repeat(70)}`,
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: `Part 1/2: ${"x".repeat(70)}.srt`,
+			},
+			{
+				input: {
+					firstTitle: "😀".repeat(61),
+					additionalCount: 1,
+					format: "srt" as const,
+				},
+				expected: `${"😀".repeat(61)} ほか 1 件.srt`,
+			},
+			{
+				input: {
+					firstTitle: "con",
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: "con.srt",
+			},
+			{
+				input: {
+					firstTitle: "CON",
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: "CON.srt",
+			},
+			{
+				input: {
+					firstTitle: "LPT9",
+					additionalCount: 0,
+					format: "csv" as const,
+				},
+				expected: "LPT9.csv",
+			},
+			{
+				input: {
+					firstTitle: " \t\r\n ",
+					additionalCount: 0,
+					format: "srt" as const,
+				},
+				expected: " \t\r\n .srt",
+			},
+		];
+		expect(cases.map(({ input }) => buildExportFileName(input))).toEqual(
+			cases.map(({ expected }) => expected),
+		);
+	});
+});
 
 describe("timestamp formatting", () => {
 	it("formats clock and SRT timestamps with hours, minutes, seconds and milliseconds", () => {

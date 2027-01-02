@@ -69,6 +69,29 @@ describe("R2FileStorage", () => {
 			await dispose();
 		}
 	});
+	it("uploads multipart parts and reads back the exact bytes", async () => {
+		const { env: rawEnv } = await platformEnv();
+		const storage = new R2FileStorage(toEnv(rawEnv).MEDIA);
+		const key = "tenants/tenant-a/source-media/media-a";
+		const parts = [
+			new Uint8Array(5 * 1024 * 1024).fill(1),
+			new Uint8Array([3, 4]),
+		];
+		const uploadId = await storage.createMultipartUpload(key);
+		const uploadedParts = [];
+		for (const [index, bytes] of parts.entries()) {
+			uploadedParts.push({
+				partNumber: index + 1,
+				etag: await storage.uploadPart(key, uploadId, index + 1, bytes),
+			});
+		}
+		await storage.completeMultipartUpload(key, uploadId, uploadedParts);
+		const stored = await storage.get(key);
+		expect(stored).not.toBeNull();
+		const expected = Buffer.concat(parts.map((part) => Buffer.from(part)));
+		expect(Buffer.from(stored ?? new Uint8Array()).equals(expected)).toBe(true);
+	});
+
 	it("aborts a multipart upload without leaving an object", async () => {
 		const { env: rawEnv, dispose } = await platformEnv();
 		const env = toEnv(rawEnv);

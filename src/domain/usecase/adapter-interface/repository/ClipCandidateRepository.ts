@@ -9,5 +9,12 @@ export interface ClipCandidateRepository {
 		tenantId: string,
 		sourceMediaId: string,
 	): Promise<readonly ClipCandidate[]>;
-	save(clipCandidate: ClipCandidate): Promise<void>;
+	insertIfAbsent(
+		tenantId: string,
+		clipCandidate: ClipCandidate,
+	): Promise<boolean>;
+	save(tenantId: string, clipCandidate: ClipCandidate): Promise<void>;
+	countProposedBySourceMedia(
+		tenantId: string,
+	): Promise<ReadonlyMap<string, number>>;
 }

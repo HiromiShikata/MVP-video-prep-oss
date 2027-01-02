@@ -21,7 +21,7 @@ Requires Node.js 22 or later and pnpm 10.
 pnpm install
 ```
 
-`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the unit tests affected by the push.
+`pnpm install` also points git at `.githooks`, whose pre-push hook runs lint, typecheck, and the tests related to the push in both the `unit` and `workers-runtime` projects (see "Test groups" under Commands).
 
 ## Commands
 
@@ -55,6 +55,29 @@ pnpm tsx scripts/createFirstSuperAdmin.ts
 ```
 
 The script refuses to run a second time for the same email, because the user row is unique.
+
+### Deploy
+
+Deploy the production environment with:
+
+```sh
+pnpm exec wrangler deploy --env production
+```
+
+`[env.production.vars]` sets `RETENTION_DELETION_ENABLED` to `"false"`, so the daily run deletes nothing for retention. The daily run still marks stalled processing as failed. The top-level Worker (`wrangler deploy` without `--env`) also keeps the value `"false"`.
+
+#### Enabling retention deletion
+
+Change it only after the owner has approved automatic deletion. In a pull request that cites the approval, set `RETENTION_DELETION_ENABLED = "true"` under `[env.production.vars]` in `wrangler.toml`, merge it, then deploy with the command above. Do not set it under the top-level `[vars]`.
+
+#### What the first run deletes
+
+The daily run at 00:00 UTC, for each source media whose retention period has passed:
+
+- deletes its video, transcripts, clip candidates and subtitles from R2 and D1;
+- deletes every export that holds one of its candidates: the export history entry and its file in R2. An export that combines the subtitles of several media is deleted as a whole, including the parts taken from media that have not expired.
+
+Source media within its retention period, and its candidates and subtitles, are kept. Exports are made again from those candidates.
 
 ## Where code lives
 
