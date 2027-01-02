@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import { statSync } from "node:fs";
 import {
-	type APIRequestContext,
 	type Browser,
 	chromium,
 	type Page,
@@ -43,13 +42,10 @@ import {
 	ALL_SEVEN,
 	FIXTURE,
 	SHOTS,
-	reqLog,
-	type Res,
 	api,
 	BASE,
 	idOf,
 	makeRecorder,
-	mediaState,
 	OUT,
 	PWD,
 	resetLog,
@@ -62,8 +58,6 @@ import {
 	tokenOf,
 	uiLogin,
 	uploadMedia,
-	uploadReference,
-	waitFor,
 } from "./scene-support";
 import {
 	afterSave,
