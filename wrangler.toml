@@ -7,8 +7,6 @@ compatibility_flags = ["nodejs_compat"]
 directory = "./dist/web"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-# API paths always reach the worker, so a download opened by a browser navigation
-# is served by the API and not by the single-page fallback.
 run_worker_first = ["/api/*"]
 
 [[d1_databases]]
@@ -41,7 +39,6 @@ crons = ["0 0 * * *"]
 
 # Retention deletion stays off in every environment until the owner approves it (see README, Deploy).
 [vars]
-# Transcription minutes the whole app may use per UTC day (criterion 6).
 TRANSCRIPTION_DAILY_LIMIT_MINUTES = "180"
 RETENTION_DELETION_ENABLED = "false"
 
@@ -51,6 +48,7 @@ RETENTION_DELETION_ENABLED = "false"
 directory = "./dist/web"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
 
 [[env.production.d1_databases]]
 binding = "DB"

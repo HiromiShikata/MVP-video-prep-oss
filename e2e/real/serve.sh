@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Starts the real worker for the end-to-end run: a fresh local D1, R2 and queue,
-# the migrations, one SuperAdmin, then `wrangler dev` with the fake AI entry.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PORT="${REAL_SERVER_PORT:-8787}"

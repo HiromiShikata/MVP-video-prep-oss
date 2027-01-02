@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# Starts the real worker for the capture: the same steps as e2e/real/serve.sh,
-# and the fake AI answers taken from the content directory when the capture
-# gets one. The answers are passed as a variable, never written into the
-# repository.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PORT="${REAL_SERVER_PORT:-8787}"
-# With content, the header shows no neutral sample name.
 SUPER_ADMIN_NAME="Example SuperAdmin"
 ANSWERS=()
 if [ -n "${CAPTURE_CONTENT_DIR:-}" ]; then
