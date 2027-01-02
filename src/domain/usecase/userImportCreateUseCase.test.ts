@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { PermissionActor } from "../entity/permissionDecision";
 import type { Organization } from "../entity/organization";
 import type { TenantUser } from "../entity/tenantUser";
-import type { TenantUserOrganization } from "../entity/tenantUserOrganization";
 import type { User } from "../entity/user";
 import type { Role } from "../entity/role";
 import type { RolePermission } from "../entity/rolePermission";
@@ -10,7 +9,6 @@ import type { RoleRepository } from "./adapter-interface/repository/RoleReposito
 import type { TokenGenerator } from "./adapter-interface/external/TokenGenerator";
 import type { OrganizationRepository } from "./adapter-interface/repository/OrganizationRepository";
 import type { TenantUserRepository } from "./adapter-interface/repository/TenantUserRepository";
-import type { TenantUserOrganizationRepository } from "./adapter-interface/repository/TenantUserOrganizationRepository";
 import type { UserRepository } from "./adapter-interface/repository/UserRepository";
 import type { UserOrganizationImportRepository } from "./adapter-interface/repository/UserOrganizationImportRepository";
 import type { IdGenerator } from "./adapter-interface/external/IdGenerator";
@@ -64,6 +62,15 @@ class Tokens implements TokenGenerator {
 	}
 }
 class Roles implements RoleRepository {
+	async findByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
+	async findRoleOrganizations(): Promise<never[]> {
+		return [];
+	}
+	async saveDefinition(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	async countAssignments(_roleId: string): Promise<number> {
 		return 0;
 	}
@@ -91,6 +98,9 @@ class Roles implements RoleRepository {
 	}
 }
 class Organizations implements OrganizationRepository {
+	async findActiveMemberCountsByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	rows: Organization[] = [
 		{ id: "org-a", tenantId: "tenant-a", name: "Org A", status: "active" },
 	];
@@ -144,21 +154,6 @@ class TenantUsers implements TenantUserRepository {
 		this.rows.push(row);
 	}
 }
-class TenantUserOrganizations implements TenantUserOrganizationRepository {
-	rows: TenantUserOrganization[] = [];
-	async save(row: TenantUserOrganization) {
-		this.rows.push(row);
-	}
-	async findByTenant(tenantId: string) {
-		return this.rows.filter((row) => row.tenantId === tenantId);
-	}
-	async findByTenantUser(tenantId: string, id: string) {
-		return this.rows.filter(
-			(row) => row.tenantId === tenantId && row.tenantUserId === id,
-		);
-	}
-	async replaceForTenantUser() {}
-}
 class Imports implements UserOrganizationImportRepository {
 	calls: Parameters<UserOrganizationImportRepository["registerBatch"]>[0][] =
 		[];
@@ -172,14 +167,12 @@ const setup = () => {
 	const organizations = new Organizations();
 	const users = new Users();
 	const tenantUsers = new TenantUsers();
-	const tenantUserOrganizations = new TenantUserOrganizations();
 	const imports = new Imports();
 	const roles = new Roles();
 	const create = UserImportCreateUseCase({
 		tenantUserRepository: tenantUsers,
 		userRepository: users,
 		organizationRepository: organizations,
-		tenantUserOrganizationRepository: tenantUserOrganizations,
 		userOrganizationImportRepository: imports,
 		roleRepository: roles,
 		tokenGenerator: new Tokens(),

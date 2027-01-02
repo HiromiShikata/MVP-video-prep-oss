@@ -28,7 +28,7 @@ export const replaceStyleGuideRule = async (
 			"findById" | "findRule" | "saveRule"
 		>;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 	},
 	i: {
 		actor: PermissionActor;

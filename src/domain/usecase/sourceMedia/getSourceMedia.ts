@@ -9,7 +9,7 @@ export const getSourceMedia = async (
 	d: {
 		sourceMedia: SourceMediaRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 	},
 	i: { actor: PermissionActor; tenantId: string; sourceMediaId: string },
 ) => {

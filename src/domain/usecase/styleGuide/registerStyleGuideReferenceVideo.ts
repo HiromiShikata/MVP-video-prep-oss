@@ -11,7 +11,7 @@ export const registerStyleGuideReferenceVideo = async (
 	d: {
 		styleGuides: Pick<StyleGuideRepository, "findById" | "saveReferenceVideo">;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {

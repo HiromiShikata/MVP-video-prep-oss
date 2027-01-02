@@ -1,4 +1,7 @@
 import { AUDIO_CHUNK_SECONDS } from "../../src/domain/usecase/clip/clipConstants";
+import type { Clock } from "../../src/domain/usecase/adapter-interface/external/Clock";
+import type { TenantUserOrganizationRepository } from "../../src/domain/usecase/adapter-interface/repository/TenantUserOrganizationRepository";
+import { FixedClock } from "../../src/domain/usecase/testDoubles";
 import type { ClipCandidate } from "../../src/domain/entity/clipCandidate";
 import type { ClipCheckRun } from "../../src/domain/entity/clipCandidateCheck";
 import type { ClipExportJob } from "../../src/domain/entity/clipExportJob";
@@ -17,6 +20,7 @@ import type { StyleGuide } from "../../src/domain/entity/styleGuide";
 import type { TenantUserOrganization } from "../../src/domain/entity/tenantUserOrganization";
 import type { StyleGuideRule } from "../../src/domain/entity/styleGuideRule";
 import type { TranscriptSegment } from "../../src/domain/entity/sourceMediaTranscript";
+import type { Timestamp } from "../../src/domain/entity/timestamp";
 import { fail, succeed, type DomainResult } from "../../src/domain/result";
 import type {
 	ClipCandidateGenerator,
@@ -155,6 +159,7 @@ export type ClipFakes = {
 		windows: Set<string>;
 		drafts: Map<string, ClipSubtitleDraftWithLines>;
 		exportJobs: Map<string, ClipExportJob>;
+		exportJobCreatedAt: Map<string, Timestamp>;
 		styleGuides: Map<string, StyleGuide>;
 		rules: Map<string, StyleGuideRule[]>;
 		tenantUserOrganizations: TenantUserOrganization[];
@@ -170,11 +175,8 @@ export type ClipFakes = {
 	exportJobs: ClipExportJobRepository;
 	mediaData: SourceMediaDataRepository;
 	styleGuides: Pick<StyleGuideRepository, "findById" | "findRules">;
-	tenantUserOrganizations: {
-		findByTenantUserIds(
-			tenantUserIds: readonly string[],
-		): Promise<readonly TenantUserOrganization[]>;
-	};
+	tenantUserOrganizations: TenantUserOrganizationRepository;
+	clock: Clock;
 	files: FileStorage;
 	queue: ClipJobQueue;
 };
@@ -195,6 +197,7 @@ export const createClipFakes = (): ClipFakes => {
 		windows: new Set(),
 		drafts: new Map(),
 		exportJobs: new Map(),
+		exportJobCreatedAt: new Map(),
 		styleGuides: new Map(),
 		rules: new Map(),
 		tenantUserOrganizations: [],
@@ -353,13 +356,25 @@ export const createClipFakes = (): ClipFakes => {
 			),
 	};
 	const exportJobs: ClipExportJobRepository = {
-		save: (job) => {
+		save: (job, createdAt) => {
 			state.exportJobs.set(job.id, job);
+			if (createdAt !== undefined) {
+				state.exportJobCreatedAt.set(job.id, createdAt);
+			}
 			return Promise.resolve();
 		},
 		findById: (tenant, id) => {
 			const job = state.exportJobs.get(id);
 			return Promise.resolve(job && job.tenantId === tenant ? job : null);
+		},
+		findCreatedAt: (tenant, id) => {
+			const job = state.exportJobs.get(id);
+			const createdAt = state.exportJobCreatedAt.get(id);
+			return Promise.resolve(
+				job && job.tenantId === tenant && createdAt !== undefined
+					? createdAt
+					: null,
+			);
 		},
 		findAll: (tenant) =>
 			Promise.resolve(
@@ -395,6 +410,13 @@ export const createClipFakes = (): ClipFakes => {
 			return Promise.resolve();
 		},
 		get: (fileKey) => Promise.resolve(state.files.get(fileKey) ?? null),
+		head: (fileKey) => {
+			const bytes = state.files.get(fileKey);
+			return Promise.resolve(
+				bytes === undefined ? null : { size: bytes.byteLength },
+			);
+		},
+		openStream: notUsed,
 		delete: (fileKey) => {
 			state.files.delete(fileKey);
 			return Promise.resolve();
@@ -410,17 +432,48 @@ export const createClipFakes = (): ClipFakes => {
 			return Promise.resolve();
 		},
 	};
-	const tenantUserOrganizations: ClipFakes["tenantUserOrganizations"] = {
+	const tenantUserOrganizations: TenantUserOrganizationRepository = {
+		save: (row) => {
+			state.tenantUserOrganizations.push(row);
+			return Promise.resolve();
+		},
+		findByTenant: (tenantId) =>
+			Promise.resolve(
+				state.tenantUserOrganizations.filter(
+					(row) => row.tenantId === tenantId,
+				),
+			),
+		findByTenantUser: (tenantId, tenantUserId) =>
+			Promise.resolve(
+				state.tenantUserOrganizations.filter(
+					(row) =>
+						row.tenantId === tenantId && row.tenantUserId === tenantUserId,
+				),
+			),
 		findByTenantUserIds: (tenantUserIds) =>
 			Promise.resolve(
 				state.tenantUserOrganizations.filter((row) =>
 					tenantUserIds.includes(row.tenantUserId),
 				),
 			),
+		replaceForTenantUser: (tenantId, tenantUserId, rows) => {
+			const kept = state.tenantUserOrganizations.filter(
+				(row) => row.tenantId !== tenantId || row.tenantUserId !== tenantUserId,
+			);
+			state.tenantUserOrganizations.splice(
+				0,
+				state.tenantUserOrganizations.length,
+				...kept,
+				...rows,
+			);
+			return Promise.resolve();
+		},
 	};
+	const clock: Clock = new FixedClock("2026-01-01T00:00:00.000Z");
 	return {
 		state,
 		tenantUserOrganizations,
+		clock,
 		sourceMedia,
 		audioChunks,
 		frames,

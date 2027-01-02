@@ -49,6 +49,9 @@ const grants: PermissionGrant[] = [
 	},
 ];
 class TenantUsers implements TenantUserRepository {
+	async findAllByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	async findById() {
 		return null;
 	}

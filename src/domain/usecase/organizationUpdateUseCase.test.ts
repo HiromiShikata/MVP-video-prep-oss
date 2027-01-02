@@ -20,6 +20,9 @@ const actor: PermissionActor = {
 	],
 };
 class Organizations implements OrganizationRepository {
+	async findActiveMemberCountsByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	rows: Organization[] = [
 		{ id: "org-a", tenantId: "tenant-a", name: "Org A", status: "active" },
 		{ id: "org-b", tenantId: "tenant-a", name: "Org B", status: "suspended" },

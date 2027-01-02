@@ -15,15 +15,13 @@ export const createDraftRulesFromReferenceVideo = async (
 	d: {
 		styleGuides: Pick<
 			StyleGuideRepository,
-			"findById" | "findReferenceVideo" | "saveRule"
-		> & {
-			findRules?: StyleGuideRepository["findRules"];
-		};
+			"findById" | "findReferenceVideo" | "saveRule" | "findRules"
+		>;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 		transcription: TranscriptionService;
 		imageReader: ImageReader;
-		files?: Pick<FileStorage, "head">;
+		files: Pick<FileStorage, "head">;
 	},
 	i: {
 		actor: PermissionActor;
@@ -54,7 +52,7 @@ export const createDraftRulesFromReferenceVideo = async (
 		))
 	)
 		return fail({ reason: "forbidden" as const });
-	if (d.files?.head && !(await d.files.head(video.fileKey)))
+	if (!(await d.files.head(video.fileKey)))
 		return fail({ reason: "upload_incomplete" as const });
 	const transcription = await d.transcription.transcribe({
 		sourceMediaId: video.id,
@@ -89,9 +87,7 @@ export const createDraftRulesFromReferenceVideo = async (
 				observation.value.maxSubtitleCharsPerLine ?? longest?.text.length ?? 1,
 		},
 	];
-	const existing = d.styleGuides.findRules
-		? await d.styleGuides.findRules(i.styleGuideId)
-		: [];
+	const existing = await d.styleGuides.findRules(i.styleGuideId);
 	const refreshed: StyleGuideRule[] = [];
 	for (const value of values) {
 		const sameKind = existing.find(

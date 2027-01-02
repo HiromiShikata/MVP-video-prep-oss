@@ -45,7 +45,7 @@ export const ProfilePasswordUpdateUseCase =
 		}
 		const passwordHash = await dependencies.passwordHasher.hash(policy.value);
 		await dependencies.userRepository.save({ ...user, passwordHash });
-		await dependencies.sessionRepository.deleteByUserExcept?.(
+		await dependencies.sessionRepository.deleteByUserExcept(
 			user.id,
 			input.currentSessionId,
 		);

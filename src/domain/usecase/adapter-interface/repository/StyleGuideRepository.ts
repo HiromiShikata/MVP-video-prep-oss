@@ -19,20 +19,20 @@ export interface StyleGuideRepository {
 		styleGuideId: string,
 		referenceVideoId: string,
 	): Promise<StyleGuideReferenceVideo | null>;
-	findReferenceVideoUploadSession?(
+	findReferenceVideoUploadSession(
 		styleGuideId: string,
 		referenceVideoId: string,
 	): Promise<SourceMediaUploadSession | null>;
-	saveReferenceVideoUploadSession?(
+	saveReferenceVideoUploadSession(
 		styleGuideId: string,
 		referenceVideoId: string,
 		session: SourceMediaUploadSession,
 	): Promise<void>;
-	deleteReferenceVideoUploadSession?(
+	deleteReferenceVideoUploadSession(
 		styleGuideId: string,
 		referenceVideoId: string,
 	): Promise<void>;
-	deleteReferenceVideo?(
+	deleteReferenceVideo(
 		styleGuideId: string,
 		referenceVideoId: string,
 	): Promise<void>;

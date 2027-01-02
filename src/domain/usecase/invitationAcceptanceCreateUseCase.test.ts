@@ -118,8 +118,6 @@ const setup = (
 		tenantRepository,
 		userRepository,
 		tenantUserRepository,
-		tenantUserRoleRepository,
-		tenantUserOrganizationRepository,
 		roleRepository,
 		organizationRepository,
 		sessionRepository,

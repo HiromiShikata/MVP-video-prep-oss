@@ -11,7 +11,7 @@ export const uploadSourceMediaPart = async (
 		sourceMedia: SourceMediaRepository;
 		files: FileStorage;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 	},
 	i: {
 		actor: PermissionActor;

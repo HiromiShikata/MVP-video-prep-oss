@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+	InMemoryTenantUserOrganizationRepository,
+	notUsedStyleGuideUploadMethods,
+} from "../testDoubles";
 import { createStyleGuide } from "./createStyleGuide";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
@@ -20,7 +24,9 @@ const actor: PermissionActor = {
 };
 const deniedActor: PermissionActor = { ...actor, grants: [] };
 const grants = { findByTenantUser: async () => actor.grants };
+const tenantUserOrganizations = new InMemoryTenantUserOrganizationRepository();
 const repository = {
+	...notUsedStyleGuideUploadMethods,
 	findById: async () => null,
 	findRules: async () => [],
 	save: async () => undefined,
@@ -35,7 +41,7 @@ const repository = {
 describe("createStyleGuide", () => {
 	it("creates a style guide for an allowed actor", async () => {
 		const result = await createStyleGuide(
-			{ styleGuides: repository, grants },
+			{ styleGuides: repository, grants, tenantUserOrganizations },
 			{
 				actor,
 				tenantId: "tenant-a",
@@ -52,7 +58,7 @@ describe("createStyleGuide", () => {
 	});
 	it("rejects an actor without create permission", async () => {
 		const result = await createStyleGuide(
-			{ styleGuides: repository, grants },
+			{ styleGuides: repository, grants, tenantUserOrganizations },
 			{
 				actor: deniedActor,
 				tenantId: "tenant-a",

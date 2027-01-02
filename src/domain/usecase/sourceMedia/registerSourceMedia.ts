@@ -12,7 +12,7 @@ export const registerSourceMedia = async (
 		sourceMedia: SourceMediaRepository;
 		tenants: TenantRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 	},
 	i: {
 		actor: PermissionActor;

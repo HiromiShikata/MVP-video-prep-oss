@@ -4,6 +4,8 @@ import type { PermissionActor } from "../../entity/permissionDecision";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
 import type { TenantRepository } from "../adapter-interface/repository/TenantRepository";
 import type { PermissionGrantRepository } from "../adapter-interface/repository/PermissionGrantRepository";
+import type { TenantUserOrganizationRepository } from "../adapter-interface/repository/TenantUserOrganizationRepository";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 const actor: PermissionActor = {
 	isSuperAdmin: false,
 	tenantId: "tenant-a",
@@ -32,6 +34,7 @@ const deps = (
 	sourceMedia: SourceMediaRepository;
 	tenants: TenantRepository;
 	grants: PermissionGrantRepository;
+	tenantUserOrganizations: TenantUserOrganizationRepository;
 } => ({
 	sourceMedia: {
 		findById: async () => null,
@@ -51,6 +54,7 @@ const deps = (
 		save: async () => undefined,
 	},
 	grants: { findByTenantUser: async () => actor.grants },
+	tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 });
 describe("registerSourceMedia", () => {
 	it("registers rights-confirmed media and computes retention", async () => {

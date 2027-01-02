@@ -16,9 +16,9 @@ export const OrganizationListUseCase =
 			input.actor.tenantId,
 		);
 		const memberCounts =
-			(await d.organizationRepository.findActiveMemberCountsByTenant?.(
+			await d.organizationRepository.findActiveMemberCountsByTenant(
 				input.actor.tenantId,
-			)) ?? new Map<string, number>();
+			);
 		const visible = rows
 			.filter((row) => decision(input.actor, [row.id]).allowed)
 			.map((row) => ({

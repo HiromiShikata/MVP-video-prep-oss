@@ -10,7 +10,7 @@ export const startStyleGuideReferenceVideoUpload = async (
 	d: {
 		styleGuides: StyleGuideRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 		files: FileStorage;
 	},
 	i: {

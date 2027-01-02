@@ -54,6 +54,9 @@ class Roles implements RoleRepository {
 	}
 }
 class Organizations implements OrganizationRepository {
+	async findActiveMemberCountsByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	async findById() {
 		return null;
 	}

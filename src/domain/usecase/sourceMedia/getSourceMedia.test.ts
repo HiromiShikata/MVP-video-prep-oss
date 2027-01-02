@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getSourceMedia } from "./getSourceMedia";
 import type { PermissionActor } from "../../entity/permissionDecision";
 import type { SourceMediaRepository } from "../adapter-interface/repository/SourceMediaRepository";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 const actor: PermissionActor = {
 	isSuperAdmin: false,
 	tenantId: "tenant-a",
@@ -32,6 +33,7 @@ describe("getSourceMedia", () => {
 					deleteUploadSession: async () => undefined,
 				} satisfies SourceMediaRepository,
 				grants: { findByTenantUser: async () => actor.grants },
+				tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 			},
 			{ actor, tenantId: "tenant-a", sourceMediaId: "media-b" },
 		);

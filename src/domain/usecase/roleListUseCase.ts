@@ -15,9 +15,7 @@ export const RoleListUseCase =
 			organizationIds: [],
 		});
 		if (!p.ok) return fail({ reason: p.error });
-		const roles = (
-			(await d.roleRepository.findByTenant?.(input.actor.tenantId)) ?? []
-		)
+		const roles = (await d.roleRepository.findByTenant(input.actor.tenantId))
 			.filter((role) => role.kind !== "superAdmin")
 			.sort(
 				(left, right) =>
@@ -31,8 +29,8 @@ export const RoleListUseCase =
 		for (const role of roles) {
 			const permissions = effectivePermissionsOfRole(
 				role,
-				(await d.roleRepository.findPermissions?.(role.id)) ?? [],
-				(await d.roleRepository.findRoleOrganizations?.(role.id)) ?? [],
+				await d.roleRepository.findPermissions(role.id),
+				await d.roleRepository.findRoleOrganizations(role.id),
 			);
 			values.push({
 				id: role.id,

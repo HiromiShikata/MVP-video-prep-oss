@@ -25,6 +25,12 @@ const roles: Role[] = [
 	{ id: "role-b", tenantId: "tenant-b", name: "Other Role", kind: "custom" },
 ];
 class Roles implements RoleRepository {
+	async findByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
+	async saveDefinition(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	async findActiveMemberCountsByTenant(
 		_tenantId: string,
 	): Promise<ReadonlyMap<string, number>> {

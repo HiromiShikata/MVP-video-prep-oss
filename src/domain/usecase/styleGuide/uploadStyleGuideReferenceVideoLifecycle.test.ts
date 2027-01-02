@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { notUsedFileStreamMethods } from "../testDoubles";
 import { abortStyleGuideReferenceVideoUpload } from "./abortStyleGuideReferenceVideoUpload";
 import { completeStyleGuideReferenceVideoUpload } from "./completeStyleGuideReferenceVideoUpload";
 import { startStyleGuideReferenceVideoUpload } from "./startStyleGuideReferenceVideoUpload";
@@ -7,6 +8,7 @@ import type { PermissionActor } from "../../entity/permissionDecision";
 import type { StyleGuideRepository } from "../adapter-interface/repository/StyleGuideRepository";
 import type { FileStorage } from "../adapter-interface/external/FileStorage";
 import type { SourceMediaUploadSession } from "../adapter-interface/repository/StyleGuideRepository";
+import { InMemoryTenantUserOrganizationRepository } from "../testDoubles";
 
 const guide = {
 	id: "guide-a",
@@ -67,6 +69,7 @@ const makeDependencies = () => {
 		deleteReferenceVideo: async () => undefined,
 	};
 	const storage: FileStorage = {
+		...notUsedFileStreamMethods,
 		put: async () => undefined,
 		get: async () => null,
 		delete: async () => undefined,
@@ -98,6 +101,8 @@ describe("style guide reference video upload permissions", () => {
 					{
 						...dependencies,
 						grants: { findByTenantUser: async () => actor.grants },
+						tenantUserOrganizations:
+							new InMemoryTenantUserOrganizationRepository(),
 					},
 					input,
 				)
@@ -109,6 +114,8 @@ describe("style guide reference video upload permissions", () => {
 					{
 						...dependencies,
 						grants: { findByTenantUser: async () => actor.grants },
+						tenantUserOrganizations:
+							new InMemoryTenantUserOrganizationRepository(),
 					},
 					{ ...input, partNumber: 1, bytes: new Uint8Array([1, 2]) },
 				)
@@ -120,6 +127,8 @@ describe("style guide reference video upload permissions", () => {
 					{
 						...dependencies,
 						grants: { findByTenantUser: async () => actor.grants },
+						tenantUserOrganizations:
+							new InMemoryTenantUserOrganizationRepository(),
 					},
 					input,
 				)
@@ -134,10 +143,12 @@ describe("style guide reference video upload permissions", () => {
 		const registerDependencies = {
 			...dependencies,
 			grants: { findByTenantUser: async () => registerActor.grants },
+			tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 		};
 		const viewDependencies = {
 			...dependencies,
 			grants: { findByTenantUser: async () => viewActor.grants },
+			tenantUserOrganizations: new InMemoryTenantUserOrganizationRepository(),
 		};
 		const input = {
 			tenantId: "tenant-a",

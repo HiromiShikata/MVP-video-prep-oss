@@ -17,7 +17,7 @@ export const listSourceMedia = async (
 	d: {
 		sourceMedia: SourceMediaRepository;
 		grants: PermissionGrantRepository;
-		tenantUserOrganizations?: TenantUserOrganizationRepository;
+		tenantUserOrganizations: TenantUserOrganizationRepository;
 		clipCandidates: Pick<ClipCandidateRepository, "countProposedBySourceMedia">;
 		checks: Pick<ClipCandidateCheckRepository, "countFixItemsBySourceMedia">;
 	},

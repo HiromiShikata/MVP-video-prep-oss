@@ -101,6 +101,9 @@ class Users implements UserRepository {
 	async save() {}
 }
 class Organizations implements OrganizationRepository {
+	async findActiveMemberCountsByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	rows: Organization[] = [
 		{ id: "org-a", tenantId: "tenant-a", name: "Org A", status: "active" },
 		{ id: "org-s", tenantId: "tenant-a", name: "Org S", status: "suspended" },
@@ -178,6 +181,9 @@ class RoleRows implements TenantUserRoleRepository {
 	}
 }
 class OrganizationRows implements TenantUserOrganizationRepository {
+	async findByTenantUserIds(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	async save() {}
 	async findByTenant() {
 		return [

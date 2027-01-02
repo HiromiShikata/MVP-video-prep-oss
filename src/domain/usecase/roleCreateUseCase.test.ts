@@ -37,6 +37,9 @@ class Ids implements IdGenerator {
 	}
 }
 class Organizations implements OrganizationRepository {
+	async findActiveMemberCountsByTenant(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	rows: Organization[] = [
 		{ id: "org-a", tenantId: "tenant-a", name: "Org A", status: "active" },
 		{ id: "org-s", tenantId: "tenant-a", name: "Org S", status: "suspended" },

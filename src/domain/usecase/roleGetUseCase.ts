@@ -41,8 +41,8 @@ export const RoleGetUseCase =
 
 		const permissions = effectivePermissionsOfRole(
 			role,
-			(await d.roleRepository.findPermissions?.(role.id)) ?? [],
-			(await d.roleRepository.findRoleOrganizations?.(role.id)) ?? [],
+			await d.roleRepository.findPermissions(role.id),
+			await d.roleRepository.findRoleOrganizations(role.id),
 		);
 		return succeed({
 			role: {

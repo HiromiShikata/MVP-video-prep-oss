@@ -363,6 +363,7 @@ describe("exports", () => {
 		subtitleDrafts: fakes.subtitleDrafts,
 		exportJobs: fakes.exportJobs,
 		files: fakes.files,
+		clock: fakes.clock,
 	});
 
 	it("exports SRT only for an adopted candidate and refuses a proposed one", async () => {

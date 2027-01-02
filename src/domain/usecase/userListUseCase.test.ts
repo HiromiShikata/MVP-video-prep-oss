@@ -117,6 +117,9 @@ class TenantUserRoles implements TenantUserRoleRepository {
 	async replaceForTenantUser() {}
 }
 class TenantUserOrganizations implements TenantUserOrganizationRepository {
+	async findByTenantUserIds(): Promise<never> {
+		throw new Error("not used by this test");
+	}
 	async save() {}
 	async findByTenant() {
 		return [
