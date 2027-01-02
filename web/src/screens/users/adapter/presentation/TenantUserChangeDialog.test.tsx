@@ -56,7 +56,6 @@ const baseProps: TenantUserListViewProps = {
 	onSaveChange: () => {},
 };
 
-/** Whether the checkbox that opens the label `label` is checked; a missing label fails. */
 const isCheckedByLabel = (markup: string, label: string): boolean => {
 	const labelAt = markup.indexOf(`>${label}</label>`);
 	expect(labelAt).toBeGreaterThan(-1);

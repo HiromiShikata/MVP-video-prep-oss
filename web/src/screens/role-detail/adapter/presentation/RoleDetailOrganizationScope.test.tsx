@@ -64,7 +64,6 @@ const withEditor = (
 
 const pickerLabel = 'aria-label="見られる組織"';
 
-/** Whether the checkbox that opens the label `label` is checked; a missing label fails. */
 const isCheckedByLabel = (markup: string, label: string): boolean => {
 	const labelAt = markup.indexOf(`>${label}</label>`);
 	expect(labelAt).toBeGreaterThan(-1);

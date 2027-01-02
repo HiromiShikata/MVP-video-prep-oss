@@ -5,7 +5,6 @@ import { ExportsView, type ExportsViewProps } from "./ExportsView";
 
 const originalTimeZone = process.env.TZ;
 
-/** The history shows the viewer's time zone, so the test fixes it to Tokyo. */
 beforeAll(() => {
 	process.env.TZ = "Asia/Tokyo";
 });

@@ -39,7 +39,6 @@ const viewOnlySession = {
 
 const list = <T>(items: ReadonlyArray<T>) => ({ items, total: items.length });
 
-/** The requests the operations send, captured so each test can assert what left the browser. */
 type Sent = { method: string; path: string; body: unknown };
 
 const recordingApi = (
@@ -147,7 +146,6 @@ const recordingApi = (
 	};
 };
 
-/** Opens a main menu item, on the desktop sidebar or the phone menu. */
 const openSection = async (page: Page, name: string) => {
 	const openMenu = page.getByRole("button", { name: "メニューを開く" });
 	const mainMenu = page.getByRole("navigation", { name: "主要メニュー" });
