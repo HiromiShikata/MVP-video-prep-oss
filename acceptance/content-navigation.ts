@@ -108,7 +108,7 @@ export const openClipCandidates = async (page: Page, mediaName: string) => {
 		})
 		.getByRole("button", { name: "開く" })
 		.click();
-	await page.getByRole("table", { name: "切り抜き候補の一覧" }).waitFor();
+	await page.getByRole("tab", { name: "採用" }).waitFor();
 	await page.waitForLoadState("networkidle");
 };
 
